@@ -3,7 +3,6 @@ package client
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	managementv1 "github.com/lakekeeper/go-lakekeeper/pkg/apis/management/v1"
 )
@@ -116,15 +115,12 @@ func (c *Cedar) ApplyWarehousePolicies(ctx context.Context, warehouseID string, 
 func (c *Cedar) BreakGlassStatus(ctx context.Context, callOpts ...CallOption) (*managementv1.BreakGlassStatusResponse, error) {
 	const op = "get break-glass status"
 	o := resolveCallOptions(callOpts)
-	req := c.api.BreakGlassStatus(ctx)
-	switch {
-	case o.breakGlassSet:
+	if o.breakGlassSet {
 		return nil, notAccepted(op, "WithBreakGlass")
-	case !o.projectSet:
-	case o.projectID == "":
-		return nil, fmt.Errorf("%s: %w", op, ErrEmptyProjectID)
-	default:
-		req = req.ProjectId(o.projectID)
+	}
+	req, err := sendProject(op, c.api.BreakGlassStatus(ctx), o, managementv1.ApiBreakGlassStatusRequest.ProjectId)
+	if err != nil {
+		return nil, err
 	}
 	out, resp, err := req.Execute()
 	return gatedResult(ctx, c.gate, op, out, resp, err)

@@ -98,7 +98,7 @@ type projectScoped[R any] interface {
 // ErrEmptyProjectID (wrapped with op) when an empty one is. Every
 // project-scoped façade method routes its builder through it (or, when it
 // also accepts break-glass, through withProjectAndBreakGlass), so how a
-// project is sent is decided in applyProject only. A WithBreakGlass fails
+// project is sent is decided in sendProject only. A WithBreakGlass fails
 // with ErrCallOptionNotAccepted.
 func withProject[R projectScoped[R]](op string, req R, opts []CallOption) (R, error) {
 	o := resolveCallOptions(opts)
@@ -108,14 +108,24 @@ func withProject[R projectScoped[R]](op string, req R, opts []CallOption) (R, er
 	return applyProject(op, req, o)
 }
 
+// applyProject sends the Project of o as the x-project-id header.
 func applyProject[R projectScoped[R]](op string, req R, o callOptions) (R, error) {
+	return sendProject(op, req, o, func(r R, projectID string) R { return r.XProjectId(projectID) })
+}
+
+// sendProject decides how the Project of o reaches the server: nothing when
+// none is named, ErrEmptyProjectID (wrapped with op) when an empty one is,
+// and otherwise through send, which sets it on the request (as the
+// x-project-id header, or as the project-id query parameter where the spec
+// takes it there).
+func sendProject[R any](op string, req R, o callOptions, send func(R, string) R) (R, error) {
 	switch {
 	case !o.projectSet:
 		return req, nil
 	case o.projectID == "":
 		return req, fmt.Errorf("%s: %w", op, ErrEmptyProjectID)
 	default:
-		return req.XProjectId(o.projectID), nil
+		return send(req, o.projectID), nil
 	}
 }
 
