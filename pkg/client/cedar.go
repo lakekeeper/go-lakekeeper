@@ -21,15 +21,14 @@ var cedarRequirement = requirement{
 // servers its methods fail with an *UnsupportedError (see ErrUnsupported).
 type Cedar struct {
 	api  *managementv1.PermissionsCedarAPIService
-	caps *capabilityCache
+	gate gate
 }
 
 // Schema returns the active Cedar schema, as fragments keyed by file path.
 func (c *Cedar) Schema(ctx context.Context) (*managementv1.GetCedarSchemaResponse, error) {
 	const op = "get cedar schema"
 	out, resp, err := c.api.GetCedarSchema(ctx).Execute()
-	out, err = entityResult(op, out, resp, err)
-	return out, c.caps.diagnose(ctx, cedarRequirement, op, err)
+	return gatedResult(ctx, c.gate, op, out, resp, err)
 }
 
 // ListProjectPolicies lists every Cedar policy stored for a project, with
@@ -44,8 +43,7 @@ func (c *Cedar) ListProjectPolicies(ctx context.Context, callOpts ...CallOption)
 		return nil, err
 	}
 	out, resp, err := req.Execute()
-	out, err = entityResult(op, out, resp, err)
-	return out, c.caps.diagnose(ctx, cedarRequirement, op, err)
+	return gatedResult(ctx, c.gate, op, out, resp, err)
 }
 
 // GetProjectPolicy returns one Cedar policy stored for a project, by name.
@@ -56,8 +54,7 @@ func (c *Cedar) GetProjectPolicy(ctx context.Context, name string, callOpts ...C
 		return nil, err
 	}
 	out, resp, err := req.Execute()
-	out, err = entityResult(op, out, resp, err)
-	return out, c.caps.diagnose(ctx, cedarRequirement, op, err)
+	return gatedResult(ctx, c.gate, op, out, resp, err)
 }
 
 // ApplyProjectPolicies creates, updates and deletes a project's Cedar
@@ -73,8 +70,7 @@ func (c *Cedar) ApplyProjectPolicies(ctx context.Context, req *managementv1.Appl
 		return nil, err
 	}
 	out, resp, err := call.ApplyScopePoliciesRequest(*req).Execute()
-	out, err = entityResult(op, out, resp, err)
-	return out, c.caps.diagnose(ctx, cedarRequirement, op, err)
+	return gatedResult(ctx, c.gate, op, out, resp, err)
 }
 
 // ListWarehousePolicies lists every Cedar policy stored for a warehouse, with
@@ -87,8 +83,7 @@ func (c *Cedar) ListWarehousePolicies(ctx context.Context, warehouseID string, c
 		return nil, err
 	}
 	out, resp, err := req.Execute()
-	out, err = entityResult(op, out, resp, err)
-	return out, c.caps.diagnose(ctx, cedarRequirement, op, err)
+	return gatedResult(ctx, c.gate, op, out, resp, err)
 }
 
 // GetWarehousePolicy returns one Cedar policy stored for a warehouse, by
@@ -96,8 +91,7 @@ func (c *Cedar) ListWarehousePolicies(ctx context.Context, warehouseID string, c
 func (c *Cedar) GetWarehousePolicy(ctx context.Context, warehouseID, name string) (*managementv1.ScopePolicyEntry, error) {
 	const op = "get warehouse cedar policy"
 	out, resp, err := c.api.GetWarehouseScopePolicy(ctx, warehouseID, name).Execute()
-	out, err = entityResult(op, out, resp, err)
-	return out, c.caps.diagnose(ctx, cedarRequirement, op, err)
+	return gatedResult(ctx, c.gate, op, out, resp, err)
 }
 
 // ApplyWarehousePolicies creates, updates and deletes a warehouse's Cedar
@@ -112,8 +106,7 @@ func (c *Cedar) ApplyWarehousePolicies(ctx context.Context, warehouseID string, 
 		return nil, err
 	}
 	out, resp, err := call.ApplyScopePoliciesRequest(*req).Execute()
-	out, err = entityResult(op, out, resp, err)
-	return out, c.caps.diagnose(ctx, cedarRequirement, op, err)
+	return gatedResult(ctx, c.gate, op, out, resp, err)
 }
 
 // BreakGlassStatus reports whether a break-glass request by the caller would
@@ -134,6 +127,5 @@ func (c *Cedar) BreakGlassStatus(ctx context.Context, callOpts ...CallOption) (*
 		req = req.ProjectId(o.projectID)
 	}
 	out, resp, err := req.Execute()
-	out, err = entityResult(op, out, resp, err)
-	return out, c.caps.diagnose(ctx, cedarRequirement, op, err)
+	return gatedResult(ctx, c.gate, op, out, resp, err)
 }

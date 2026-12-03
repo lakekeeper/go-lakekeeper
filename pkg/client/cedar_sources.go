@@ -14,8 +14,7 @@ import (
 func (c *Cedar) PolicySources(ctx context.Context) (*managementv1.ListCedarPolicySourcesResponse, error) {
 	const op = "list cedar policy sources"
 	out, resp, err := c.api.ListCedarPolicySources(ctx).Execute()
-	out, err = entityResult(op, out, resp, err)
-	return out, c.caps.diagnose(ctx, cedarRequirement, op, err)
+	return gatedResult(ctx, c.gate, op, out, resp, err)
 }
 
 // EntitySources lists the sources the server's additional Cedar entities
@@ -23,8 +22,7 @@ func (c *Cedar) PolicySources(ctx context.Context) (*managementv1.ListCedarPolic
 func (c *Cedar) EntitySources(ctx context.Context) (*managementv1.ListCedarEntitySourcesResponse, error) {
 	const op = "list cedar entity sources"
 	out, resp, err := c.api.ListCedarEntitySources(ctx).Execute()
-	out, err = entityResult(op, out, resp, err)
-	return out, c.caps.diagnose(ctx, cedarRequirement, op, err)
+	return gatedResult(ctx, c.gate, op, out, resp, err)
 }
 
 // ListServerPolicies returns one page of the server's active Cedar policies
@@ -39,8 +37,7 @@ func (c *Cedar) ListServerPolicies(ctx context.Context, query *managementv1.List
 		query = &managementv1.ListCedarPoliciesQuery{}
 	}
 	out, resp, err := c.api.ListCedarPolicies(ctx).ListCedarPoliciesQuery(*query).Execute()
-	out, err = entityResult(op, out, resp, err)
-	return out, c.caps.diagnose(ctx, cedarRequirement, op, err)
+	return gatedResult(ctx, c.gate, op, out, resp, err)
 }
 
 // ResolveEntities returns the Cedar entities the server derives for an
@@ -56,6 +53,5 @@ func (c *Cedar) ResolveEntities(ctx context.Context, req *managementv1.ResolveCe
 		return nil, errors.New(op + ": request must not be nil")
 	}
 	out, resp, err := c.api.ResolveCedarEntities(ctx).ResolveCedarEntitiesRequest(*req).Execute()
-	out, err = entityResult(op, out, resp, err)
-	return out, c.caps.diagnose(ctx, cedarRequirement, op, err)
+	return gatedResult(ctx, c.gate, op, out, resp, err)
 }

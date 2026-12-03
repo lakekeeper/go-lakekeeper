@@ -48,8 +48,7 @@ func (c *Cedar) ListProjectPredefinedPolicies(ctx context.Context, opts *Predefi
 		return nil, err
 	}
 	out, resp, err := withPredefinedPoliciesOptions(req, opts).Execute()
-	out, err = entityResult(op, out, resp, err)
-	return out, c.caps.diagnose(ctx, cedarRequirement, op, err)
+	return gatedResult(ctx, c.gate, op, out, resp, err)
 }
 
 // SetProjectPredefinedPolicies enables or disables predefined Cedar policies
@@ -66,8 +65,7 @@ func (c *Cedar) SetProjectPredefinedPolicies(ctx context.Context, changes []mana
 	}
 	req = req.SetPredefinedPoliciesRequest(*managementv1.NewSetPredefinedPoliciesRequest(changes))
 	out, resp, err := withPredefinedPoliciesOptions(req, opts).Execute()
-	out, err = entityResult(op, out, resp, err)
-	return out, c.caps.diagnose(ctx, cedarRequirement, op, err)
+	return gatedResult(ctx, c.gate, op, out, resp, err)
 }
 
 // ResetProjectPredefinedPolicies drops every decision a project has recorded
@@ -80,7 +78,7 @@ func (c *Cedar) ResetProjectPredefinedPolicies(ctx context.Context, callOpts ...
 		return err
 	}
 	resp, err := req.Execute()
-	return c.caps.diagnose(ctx, cedarRequirement, op, WrapAPIError(op, err, resp))
+	return gatedError(ctx, c.gate, op, err, resp)
 }
 
 // ListWarehousePredefinedPolicies lists the predefined Cedar policies a
@@ -92,8 +90,7 @@ func (c *Cedar) ListWarehousePredefinedPolicies(ctx context.Context, warehouseID
 		return nil, err
 	}
 	out, resp, err := withPredefinedPoliciesOptions(req, opts).Execute()
-	out, err = entityResult(op, out, resp, err)
-	return out, c.caps.diagnose(ctx, cedarRequirement, op, err)
+	return gatedResult(ctx, c.gate, op, out, resp, err)
 }
 
 // SetWarehousePredefinedPolicies enables or disables predefined Cedar
@@ -110,8 +107,7 @@ func (c *Cedar) SetWarehousePredefinedPolicies(ctx context.Context, warehouseID 
 	}
 	req = req.SetPredefinedPoliciesRequest(*managementv1.NewSetPredefinedPoliciesRequest(changes))
 	out, resp, err := withPredefinedPoliciesOptions(req, opts).Execute()
-	out, err = entityResult(op, out, resp, err)
-	return out, c.caps.diagnose(ctx, cedarRequirement, op, err)
+	return gatedResult(ctx, c.gate, op, out, resp, err)
 }
 
 // ResetWarehousePredefinedPolicies drops every decision a warehouse has
@@ -119,5 +115,5 @@ func (c *Cedar) SetWarehousePredefinedPolicies(ctx context.Context, warehouseID 
 func (c *Cedar) ResetWarehousePredefinedPolicies(ctx context.Context, warehouseID string) error {
 	const op = "reset warehouse predefined cedar policies"
 	resp, err := c.api.ResetWarehousePredefinedPolicies(ctx, warehouseID).Execute()
-	return c.caps.diagnose(ctx, cedarRequirement, op, WrapAPIError(op, err, resp))
+	return gatedError(ctx, c.gate, op, err, resp)
 }

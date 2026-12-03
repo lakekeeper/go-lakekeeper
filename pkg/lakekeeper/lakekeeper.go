@@ -148,8 +148,8 @@ type (
 	AuthzBackend = client.AuthzBackend
 	// Queue is a task queue, by its server name.
 	Queue = client.Queue
-	// UnsupportedError is the error a capability-gated façade returns when
-	// the server's capabilities explain why it rejected the operation.
+	// UnsupportedError is the error a façade returns when the server's
+	// capabilities explain why it rejected the operation.
 	UnsupportedError = client.UnsupportedError
 	// UnsupportedReason says why the server does not offer an operation.
 	UnsupportedReason = client.UnsupportedReason

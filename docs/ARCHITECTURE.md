@@ -303,8 +303,8 @@ authorization backend. `client.Capabilities` describes one server:
 `c.Capabilities(ctx)` returns it. The client fetches the server info for
 it once and keeps it for its lifetime; a failed fetch is not kept.
 
-**Diagnosis is lazy.** A capability-gated façade, such as `c.Cedar`, sends
-its request without checking anything first, so a successful call costs
+**Diagnosis is lazy.** Every façade sends its request without checking
+anything first, so a successful call costs
 exactly one request. Only when the server answers 404 or 405 does the
 client consult the capabilities (fetching them on first use):
 
@@ -339,6 +339,13 @@ body, the answer to a route the server does not know; a not-found with an
 error body is the server answering a route it knows, which an older server
 sends for a missing resource too.
 
+The Lakekeeper façades (`c.Warehouses`, `c.Projects`, `c.Roles`, `c.Users`,
+`c.Server`, `c.Permissions` and the Lakekeeper queues of `c.TaskQueues`)
+need nothing but a server recent enough for the Lakekeeper spec, which
+either edition can be. Only `server-too-old` can explain their failures,
+so a 404 or 405 with an error body (a missing warehouse, say) is returned
+without a server info fetch.
+
 The capabilities are read from the raw server info, so they are there even
 when the generated model rejects it, as it does for an older server that
 lacks a property the spec requires. `Server.Info` fills them too: after it,
@@ -366,5 +373,5 @@ command to warn once per run about a server outside the range (see
 
 An `UnsupportedError` does not unwrap to the server's `APIError`, so code
 that treats a 404 as "resource gone" never reads an unsupported operation
-as a missing resource. Each gated façade declares what it needs once, next
-to its type; see [PACKAGES.md](PACKAGES.md#capabilities-and-errunsupported).
+as a missing resource. Each façade declares what it needs once, next to
+its type; see [PACKAGES.md](PACKAGES.md#capabilities-and-errunsupported).

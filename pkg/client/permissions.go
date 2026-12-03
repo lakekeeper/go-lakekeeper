@@ -85,7 +85,8 @@ func withRelations[R relationFiltered[R, E], O ~relationOptions[E], E any](req R
 // WarehousePermissions manages the permissions of a warehouse. The
 // warehouse id selects the project, so these calls take no project option.
 type WarehousePermissions struct {
-	api *managementv1.PermissionsOpenfgaAPIService
+	api  *managementv1.PermissionsOpenfgaAPIService
+	gate gate
 }
 
 // GetWarehouseAccessByIDOptions holds the query parameters of
@@ -100,7 +101,7 @@ type GetWarehouseAccessByIDOptions struct {
 // Access returns the allowed actions on a warehouse.
 func (p *WarehousePermissions) Access(ctx context.Context, warehouseID string, opts *GetWarehouseAccessByIDOptions) (*managementv1.GetWarehouseAccessResponse, error) {
 	out, resp, err := withPrincipal(p.api.GetWarehouseAccessById(ctx, warehouseID), opts).Execute()
-	return entityResult("get warehouse access", out, resp, err)
+	return gatedResult(ctx, p.gate, "get warehouse access", out, resp, err)
 }
 
 // GetWarehouseAssignmentsByIDOptions holds the query parameters of
@@ -114,7 +115,7 @@ type GetWarehouseAssignmentsByIDOptions struct {
 // Assignments lists the assignments on a warehouse.
 func (p *WarehousePermissions) Assignments(ctx context.Context, warehouseID string, opts *GetWarehouseAssignmentsByIDOptions) (*managementv1.GetWarehouseAssignmentsResponse, error) {
 	out, resp, err := withRelations(p.api.GetWarehouseAssignmentsById(ctx, warehouseID), opts).Execute()
-	return entityResult("get warehouse assignments", out, resp, err)
+	return gatedResult(ctx, p.gate, "get warehouse assignments", out, resp, err)
 }
 
 // Grant writes assignments on a warehouse.
@@ -132,13 +133,14 @@ func (p *WarehousePermissions) update(ctx context.Context, op, warehouseID strin
 		return errNoAssignments(op)
 	}
 	resp, err := p.api.UpdateWarehouseAssignmentsById(ctx, warehouseID).UpdateWarehouseAssignmentsRequest(req).Execute()
-	return WrapAPIError(op, err, resp)
+	return gatedError(ctx, p.gate, op, err, resp)
 }
 
 // RolePermissions manages the permissions of a role. The role id selects
 // the project, so these calls take no project option.
 type RolePermissions struct {
-	api *managementv1.PermissionsOpenfgaAPIService
+	api  *managementv1.PermissionsOpenfgaAPIService
+	gate gate
 }
 
 // GetAuthorizerRoleActionsOptions holds the query parameters of
@@ -153,7 +155,7 @@ type GetAuthorizerRoleActionsOptions struct {
 // Access returns the allowed authorizer actions on a role.
 func (p *RolePermissions) Access(ctx context.Context, roleID string, opts *GetAuthorizerRoleActionsOptions) (*managementv1.GetOpenFGARoleActionsResponse, error) {
 	out, resp, err := withPrincipal(p.api.GetAuthorizerRoleActions(ctx, roleID), opts).Execute()
-	return entityResult("get role access", out, resp, err)
+	return gatedResult(ctx, p.gate, "get role access", out, resp, err)
 }
 
 // GetRoleAssignmentsByIDOptions holds the query parameters of
@@ -166,7 +168,7 @@ type GetRoleAssignmentsByIDOptions struct {
 // Assignments lists the assignments on a role.
 func (p *RolePermissions) Assignments(ctx context.Context, roleID string, opts *GetRoleAssignmentsByIDOptions) (*managementv1.GetRoleAssignmentsResponse, error) {
 	out, resp, err := withRelations(p.api.GetRoleAssignmentsById(ctx, roleID), opts).Execute()
-	return entityResult("get role assignments", out, resp, err)
+	return gatedResult(ctx, p.gate, "get role assignments", out, resp, err)
 }
 
 // Grant writes assignments on a role.
@@ -184,7 +186,7 @@ func (p *RolePermissions) update(ctx context.Context, op, roleID string, req man
 		return errNoAssignments(op)
 	}
 	resp, err := p.api.UpdateRoleAssignmentsById(ctx, roleID).UpdateRoleAssignmentsRequest(req).Execute()
-	return WrapAPIError(op, err, resp)
+	return gatedError(ctx, p.gate, op, err, resp)
 }
 
 // ProjectPermissions manages the permissions of a project, named by the
@@ -192,7 +194,8 @@ func (p *RolePermissions) update(ctx context.Context, op, roleID string, req man
 // default project without it; Grant and Revoke change permissions, so they
 // require it and return ErrProjectRequired otherwise.
 type ProjectPermissions struct {
-	api *managementv1.PermissionsOpenfgaAPIService
+	api  *managementv1.PermissionsOpenfgaAPIService
+	gate gate
 }
 
 // GetProjectAccessOptions holds the query parameters of
@@ -212,7 +215,7 @@ func (p *ProjectPermissions) Access(ctx context.Context, opts *GetProjectAccessO
 		return nil, err
 	}
 	out, resp, err := withPrincipal(req, opts).Execute()
-	return entityResult(op, out, resp, err)
+	return gatedResult(ctx, p.gate, op, out, resp, err)
 }
 
 // GetProjectAssignmentsOptions holds the query parameters of
@@ -231,7 +234,7 @@ func (p *ProjectPermissions) Assignments(ctx context.Context, opts *GetProjectAs
 		return nil, err
 	}
 	out, resp, err := withRelations(req, opts).Execute()
-	return entityResult(op, out, resp, err)
+	return gatedResult(ctx, p.gate, op, out, resp, err)
 }
 
 // Grant writes assignments on the project named by WithProject, which is
@@ -255,14 +258,15 @@ func (p *ProjectPermissions) update(ctx context.Context, op string, req manageme
 		return err
 	}
 	resp, err := call.UpdateProjectAssignmentsRequest(req).Execute()
-	return WrapAPIError(op, err, resp)
+	return gatedError(ctx, p.gate, op, err, resp)
 }
 
 // ServerPermissions manages the permissions of the server. The server is
 // a single resource, so these calls take neither an id nor a project
 // option.
 type ServerPermissions struct {
-	api *managementv1.PermissionsOpenfgaAPIService
+	api  *managementv1.PermissionsOpenfgaAPIService
+	gate gate
 }
 
 // GetServerAccessOptions holds the query parameters of
@@ -277,7 +281,7 @@ type GetServerAccessOptions struct {
 // Access returns the allowed actions on the server.
 func (p *ServerPermissions) Access(ctx context.Context, opts *GetServerAccessOptions) (*managementv1.GetServerAccessResponse, error) {
 	out, resp, err := withPrincipal(p.api.GetServerAccess(ctx), opts).Execute()
-	return entityResult("get server access", out, resp, err)
+	return gatedResult(ctx, p.gate, "get server access", out, resp, err)
 }
 
 // GetServerAssignmentsOptions holds the query parameters of
@@ -291,7 +295,7 @@ type GetServerAssignmentsOptions struct {
 // Assignments lists the assignments on the server.
 func (p *ServerPermissions) Assignments(ctx context.Context, opts *GetServerAssignmentsOptions) (*managementv1.GetServerAssignmentsResponse, error) {
 	out, resp, err := withRelations(p.api.GetServerAssignments(ctx), opts).Execute()
-	return entityResult("get server assignments", out, resp, err)
+	return gatedResult(ctx, p.gate, "get server assignments", out, resp, err)
 }
 
 // Grant writes assignments on the server.
@@ -309,5 +313,5 @@ func (p *ServerPermissions) update(ctx context.Context, op string, req managemen
 		return errNoAssignments(op)
 	}
 	resp, err := p.api.UpdateServerAssignments(ctx).UpdateServerAssignmentsRequest(req).Execute()
-	return WrapAPIError(op, err, resp)
+	return gatedError(ctx, p.gate, op, err, resp)
 }

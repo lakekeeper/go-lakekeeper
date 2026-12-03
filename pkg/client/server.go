@@ -11,9 +11,9 @@ import (
 // Server is a one-call façade over ServerAPIService.
 type Server struct {
 	api *managementv1.ServerAPIService
-	// caps is the Client's capability cache, which every server info
+	// gate.caps is the Client's capability cache, which every server info
 	// fetch fills.
-	caps *capabilityCache
+	gate gate
 }
 
 // Info returns the server's bootstrap state and version metadata. It also
@@ -21,8 +21,8 @@ type Server struct {
 // Capabilities call costs no request.
 func (s *Server) Info(ctx context.Context) (*managementv1.ServerInfo, error) {
 	info, caps, err := s.fetchInfo(ctx)
-	if caps != nil && s.caps != nil {
-		s.caps.record(caps)
+	if caps != nil && s.gate.caps != nil {
+		s.gate.caps.record(caps)
 	}
 	return info, err
 }
@@ -55,5 +55,5 @@ func (s *Server) Bootstrap(ctx context.Context, req *managementv1.BootstrapReque
 		return errors.New(op + ": request must not be nil")
 	}
 	resp, err := s.api.Bootstrap(ctx).BootstrapRequest(*req).Execute()
-	return WrapAPIError(op, err, resp)
+	return gatedError(ctx, s.gate, op, err, resp)
 }

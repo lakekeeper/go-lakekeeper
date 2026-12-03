@@ -196,20 +196,20 @@ func TestTaskQueues_SetNilRequestFailsWithoutRequest(t *testing.T) {
 		"set optimize queue config: request must not be nil")
 }
 
-// Lakekeeper queues are not gated: a 404 is returned as is, without a
-// server info request.
-func TestTaskQueues_TabularPurgeConfig_NotFoundIsNotDiagnosed(t *testing.T) {
+// A Lakekeeper queue's empty 404 on a server on the Lakekeeper spec release
+// is not explained by the capabilities: it is returned as it is.
+func TestTaskQueues_TabularPurgeConfig_NotFoundOnCurrentServerStaysAPIError(t *testing.T) {
 	t.Parallel()
 	mux, c := testutil.ServerMux(t)
 	testutil.Respond(t, mux, "GET "+whQueuePath+"tabular_purge/config", http.StatusNotFound, nil)
-	info := testutil.Respond(t, mux, "GET /management/v1/info", http.StatusOK, lakekeeperInfo())
+	testutil.Respond(t, mux, "GET /management/v1/info", http.StatusOK, lakekeeperInfo())
 
 	_, err := c.TaskQueues.TabularPurgeConfig(t.Context(), "wh-1")
 
+	require.NotErrorIs(t, err, client.ErrUnsupported)
 	var apiErr *client.APIError
 	require.ErrorAs(t, err, &apiErr)
 	assert.Equal(t, http.StatusNotFound, apiErr.StatusCode)
-	assert.Zero(t, info.Len(), "server info requests")
 }
 
 func TestTaskQueues_SoftDeletionConfig_ReturnsConfig(t *testing.T) {

@@ -122,21 +122,22 @@ func NewWithAuthSource(ctx context.Context, baseURL string, as core.AuthSource, 
 	api := managementv1.NewAPIClient(cfg)
 	server := &Server{api: api.ServerAPI}
 	caps := &capabilityCache{server: server}
-	server.caps = caps
+	lakekeeper := gate{caps: caps, req: lakekeeperRequirement}
+	server.gate = lakekeeper
 	c := &Client{
 		APIClient:  api,
-		Warehouses: &Warehouses{api: api.WarehouseAPI},
-		Projects:   &Projects{api: api.ProjectAPI},
-		Roles:      &Roles{api: api.RoleAPI},
-		Users:      &Users{api: api.UserAPI},
+		Warehouses: &Warehouses{api: api.WarehouseAPI, gate: lakekeeper},
+		Projects:   &Projects{api: api.ProjectAPI, gate: lakekeeper},
+		Roles:      &Roles{api: api.RoleAPI, gate: lakekeeper},
+		Users:      &Users{api: api.UserAPI, gate: lakekeeper},
 		Server:     server,
 		Permissions: &Permissions{
-			Warehouses: &WarehousePermissions{api: api.PermissionsOpenfgaAPI},
-			Roles:      &RolePermissions{api: api.PermissionsOpenfgaAPI},
-			Projects:   &ProjectPermissions{api: api.PermissionsOpenfgaAPI},
-			Server:     &ServerPermissions{api: api.PermissionsOpenfgaAPI},
+			Warehouses: &WarehousePermissions{api: api.PermissionsOpenfgaAPI, gate: lakekeeper},
+			Roles:      &RolePermissions{api: api.PermissionsOpenfgaAPI, gate: lakekeeper},
+			Projects:   &ProjectPermissions{api: api.PermissionsOpenfgaAPI, gate: lakekeeper},
+			Server:     &ServerPermissions{api: api.PermissionsOpenfgaAPI, gate: lakekeeper},
 		},
-		Cedar:        &Cedar{api: api.PermissionsCedarAPI, caps: caps},
+		Cedar:        &Cedar{api: api.PermissionsCedarAPI, gate: gate{caps: caps, req: cedarRequirement}},
 		TaskQueues:   &TaskQueues{api: api.TasksAPI, caps: caps},
 		capabilities: caps,
 		baseURL:      parsed,

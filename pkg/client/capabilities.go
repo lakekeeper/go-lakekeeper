@@ -112,17 +112,16 @@ func capabilitiesFromBody(body []byte) *Capabilities {
 }
 
 // Capabilities returns what the server can do. The server info behind it is
-// fetched on the first call (or the first diagnosed failure of a gated
-// façade) and cached for the life of the Client; a failed fetch is not
-// cached. Each call returns a fresh copy.
+// fetched on the first call (or the first diagnosed failure of a façade)
+// and cached for the life of the Client; a failed fetch is not cached. Each call returns a fresh copy.
 func (c *Client) Capabilities(ctx context.Context) (*Capabilities, error) {
 	return c.capabilities.get(ctx)
 }
 
 // CachedCapabilities returns the capabilities an earlier server info fetch
 // read (Server.Info, WithInitialBootstrap, Capabilities, or the diagnosis of
-// a gated façade's failure), and false when none has. It sends no request,
-// so tooling can, for example, warn about a server outside
+// a façade's failure), and false when none has. It sends no request, so
+// tooling can, for example, warn about a server outside
 // SupportedVersions without an extra round trip, as lkctl does. It returns
 // a fresh copy.
 func (c *Client) CachedCapabilities() (*Capabilities, bool) {
@@ -175,9 +174,10 @@ func (c *Capabilities) clone() *Capabilities {
 	return &out
 }
 
-// requirement is what a capability-gated façade operation needs from the
-// server. Each gated façade declares its requirement once, next to the
-// façade type (cedarRequirement for Cedar), and passes it to diagnose.
+// requirement is what a façade operation needs from the server. Each façade
+// declares its requirement once, next to the façade type (cedarRequirement
+// for Cedar, lakekeeperRequirement for the Lakekeeper façades), and holds it
+// in its gate.
 type requirement struct {
 	// feature names what the operation belongs to, for UnsupportedError.
 	feature string
@@ -187,6 +187,18 @@ type requirement struct {
 	authzBackend AuthzBackend
 	// queue, when set, is the task queue it needs the server to run.
 	queue Queue
+}
+
+// lakekeeperRequirement is what every operation of the Lakekeeper spec
+// needs: a server on a Lakekeeper version at least that spec's release.
+// Either edition meets it, and nothing but server-too-old can explain its
+// failures.
+var lakekeeperRequirement = requirement{feature: "Lakekeeper Management API"}
+
+// gatesOnCapability reports whether r needs more than a recent enough
+// server: an edition, an authorization backend or a task queue.
+func (r requirement) gatesOnCapability() bool {
+	return r.lakekeeperPlus || r.authzBackend != "" || r.queue != ""
 }
 
 // unmet returns why caps do not meet r, or "" when they do. apiErr is the
@@ -241,35 +253,60 @@ func (r requirement) newerThan(caps *Capabilities, apiErr *APIError) (string, bo
 // mayExplain reports whether the server's answer is one the capabilities
 // may explain: 404 or 405, the answers to an unknown operation, and, for a
 // task-queue operation, a 400 QueueNotFound, which Lakekeeper sends for a
-// queue it does not know when setting a queue configuration.
+// queue it does not know when setting a queue configuration. A 404 or 405
+// with a Lakekeeper error body can only be explained by a capability other
+// than the version (see newerThan), so for a requirement without one it
+// costs no server info fetch.
 func (r requirement) mayExplain(apiErr *APIError) bool {
 	switch apiErr.StatusCode {
 	case http.StatusNotFound, http.StatusMethodNotAllowed:
-		return true
+		return apiErr.Model == nil || r.gatesOnCapability()
 	case http.StatusBadRequest:
 		return r.queue != "" && apiErr.Model != nil && apiErr.Model.GetType() == "QueueNotFound"
 	}
 	return false
 }
 
-// diagnose finishes a gated façade call. Successful calls (err == nil) and
+// diagnose finishes a façade call. Successful calls (err == nil) and
 // failures the capabilities cannot explain (see mayExplain) pass through
 // without a request. For the others (404, 405, and a task queue's 400
-// QueueNotFound) it consults the cached capabilities: when they explain the failure
-// it returns an *UnsupportedError, otherwise (a genuine not-found, or the
-// capabilities cannot be fetched) the original error unchanged.
+// QueueNotFound) it consults the cached capabilities: when they explain the
+// failure it returns an *UnsupportedError, otherwise (a genuine not-found,
+// or the capabilities cannot be fetched) the original error unchanged. A
+// nil cache diagnoses nothing.
 func (cc *capabilityCache) diagnose(ctx context.Context, req requirement, op string, err error) error {
 	var apiErr *APIError
-	if !errors.As(err, &apiErr) || !req.mayExplain(apiErr) {
+	if cc == nil || !errors.As(err, &apiErr) || !req.mayExplain(apiErr) {
 		return err
 	}
-	caps, capsErr := cc.get(ctx)
-	if capsErr != nil {
-		return err
+	if unsupported := cc.unsupported(ctx, req, op, apiErr); unsupported != nil {
+		return unsupported
+	}
+	return err
+}
+
+// confirm checks a successful answer the server may give although it does
+// not offer the operation. When the capabilities do not meet req it returns
+// an *UnsupportedError without an APIError; otherwise, or when the
+// capabilities cannot be fetched, nil.
+func (cc *capabilityCache) confirm(ctx context.Context, req requirement, op string) error {
+	if cc == nil {
+		return nil
+	}
+	return cc.unsupported(ctx, req, op, nil)
+}
+
+// unsupported returns an *UnsupportedError for the server's answer apiErr
+// (nil for a successful one) when the capabilities do not meet req, and nil
+// when they do or cannot be fetched.
+func (cc *capabilityCache) unsupported(ctx context.Context, req requirement, op string, apiErr *APIError) error {
+	caps, err := cc.get(ctx)
+	if err != nil {
+		return nil
 	}
 	reason, sentence := req.unmet(caps, apiErr)
 	if reason == "" {
-		return err
+		return nil
 	}
 	return &UnsupportedError{
 		Feature:  req.feature,
@@ -279,6 +316,27 @@ func (cc *capabilityCache) diagnose(ctx context.Context, req requirement, op str
 		op:       op,
 		sentence: sentence,
 	}
+}
+
+// gate is what a façade needs to diagnose its failed calls: the Client's
+// capability cache and the requirement its operations share. Every façade
+// finishes its calls through gatedResult or gatedError.
+type gate struct {
+	caps *capabilityCache
+	req  requirement
+}
+
+// gatedResult finishes a façade call that returns an entity: entityResult,
+// then diagnose.
+func gatedResult[T any](ctx context.Context, g gate, op string, out *T, resp *http.Response, err error) (*T, error) {
+	out, err = entityResult(op, out, resp, err)
+	return out, g.caps.diagnose(ctx, g.req, op, err)
+}
+
+// gatedError finishes a façade call without a result: WrapAPIError, then
+// diagnose.
+func gatedError(ctx context.Context, g gate, op string, err error, resp *http.Response) error {
+	return g.caps.diagnose(ctx, g.req, op, WrapAPIError(op, err, resp))
 }
 
 // ErrUnsupported matches every *UnsupportedError with errors.Is: the server
@@ -304,10 +362,10 @@ const (
 	ReasonServerTooOld UnsupportedReason = "server-too-old"
 )
 
-// UnsupportedError is the error a capability-gated façade returns when the
-// server rejects the operation as unknown (404 or 405, or a task queue's
-// 400 QueueNotFound or empty configuration) and the server's
-// capabilities explain why. Match it with errors.Is(err, ErrUnsupported)
+// UnsupportedError is the error a façade returns when the server rejects
+// the operation as unknown (404 or 405, or a task queue's 400
+// QueueNotFound or empty configuration) and the server's capabilities
+// explain why. Match it with errors.Is(err, ErrUnsupported)
 // or errors.As(err, &unsupported).
 //
 // It does not unwrap to the server's *APIError, so a caller that treats a

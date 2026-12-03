@@ -348,8 +348,7 @@ authorization backend and task queues. It is fetched once per client and
 cached. [ARCHITECTURE.md](ARCHITECTURE.md#editions-and-capabilities)
 describes editions, capabilities and the lazy diagnosis.
 
-A capability-gated façade (`c.Cedar`) that the server rejects with 404 or
-405 returns an `*client.UnsupportedError` when the capabilities explain
+A façade call that the server rejects with 404 or 405 returns an `*client.UnsupportedError` when the capabilities explain
 why, and the original `*APIError` otherwise:
 
 | Field | Meaning |
@@ -384,16 +383,18 @@ diagnosis), and false when none has, so a tool can warn without a request
 of its own. See
 [ARCHITECTURE.md](ARCHITECTURE.md#supported-versions).
 
-**Adding a gated façade.** What an operation needs is declared once, as a
-`requirement` value next to the façade type (`cedarRequirement` in
-`pkg/client/cedar.go`: Lakekeeper+ and the `cedar` backend). The façade
-holds the client's shared capability cache, sends its request, and passes
-the wrapped error through `caps.diagnose(ctx, requirement, op, err)`:
+**Diagnosing a new façade.** What an operation needs is declared once, as a
+`requirement` value next to the façade type: `cedarRequirement` in
+`pkg/client/cedar.go` (Lakekeeper+ and the `cedar` backend), or the shared
+`lakekeeperRequirement` (a server recent enough for the Lakekeeper spec)
+for the Lakekeeper façades. The façade holds a `gate`, the client's
+capability cache with that requirement, set when `client.New` builds it,
+and finishes every call through `gatedResult` (a call with a result) or
+`gatedError` (one without), which wrap the error and diagnose it:
 
 ```go
 out, resp, err := c.api.GetCedarSchema(ctx).Execute()
-out, err = entityResult(op, out, resp, err)
-return out, c.caps.diagnose(ctx, cedarRequirement, op, err)
+return gatedResult(ctx, c.gate, op, out, resp, err)
 ```
 
 A requirement can also name a task queue (`queue`); the Lakekeeper+ queue
@@ -425,7 +426,8 @@ Each queue has a `client.Queue` constant (`QueueTabularPurge`,
 `QueueOptimize`, `QueueRemoveOrphanFiles`), its name in the server info's
 `queues`. The Lakekeeper+ queues are capability-gated: on Lakekeeper they fail
 with `not-lakekeeper-plus`, and on a Lakekeeper+ server whose `queues`
-lack the queue with `queue-not-configured`.
+lack the queue with `queue-not-configured`. The Lakekeeper queues are
+diagnosed like the other Lakekeeper façades, with `server-too-old` only.
 
 `ScheduleExpireSnapshots`, `ScheduleOptimize` and `ScheduleRemoveOrphanFiles`
 schedule a task of their queue for one entity of a warehouse and return
