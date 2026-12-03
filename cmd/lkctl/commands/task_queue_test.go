@@ -55,6 +55,17 @@ func TestTaskQueueSet_Heartbeat(t *testing.T) {
 	assert.JSONEq(t, `{"queue-config":{},"max-seconds-since-last-heartbeat":3600}`, string(set.Last(t).Body))
 }
 
+func TestTaskQueueSet_Int32FieldOutOfRangeFailsWithoutRequest(t *testing.T) {
+	t.Parallel()
+	baseURL := noServer(t)
+
+	_, err := runLkctl(t, baseURL, "task-queue", "expire-snapshots", "set", "wh-1",
+		"--min-snapshots-to-keep", "3000000000")
+
+	require.EqualError(t, err,
+		`invalid argument "3000000000" for "--min-snapshots-to-keep" flag: value out of range for int32`)
+}
+
 func TestTaskQueueGet_TextShowsUnsetFields(t *testing.T) {
 	t.Parallel()
 	mux, baseURL := testutil.NewServer(t)

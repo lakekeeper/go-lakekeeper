@@ -1,20 +1,25 @@
 package commands
 
 import (
+	"fmt"
+	"net/http"
 	"reflect"
 	"strings"
 	"testing"
 
-	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	managementv1 "github.com/lakekeeper/go-lakekeeper/pkg/apis/management/v1"
 	"github.com/lakekeeper/go-lakekeeper/pkg/client"
+	"github.com/lakekeeper/go-lakekeeper/pkg/testutil"
 )
 
-// The `set` flags of each queue are kept by hand, for their usage text.
-// They must match the queue-config fields of the generated Set… request:
-// the same JSON names, each with the flag type of its field.
+// The `set` flags of each queue are kept by hand, for their usage text, and
+// bound to the generated setters of the queue-config, so the compiler checks
+// that a flag's type fits its field. It does not check their names: every
+// field of the generated queue-config needs a flag named after its JSON name
+// that sets that field, and only that field.
 func TestTaskQueueFields_MatchTheGeneratedQueueConfig(t *testing.T) {
 	t.Parallel()
 	requests := map[client.Queue]any{
@@ -36,47 +41,62 @@ func TestTaskQueueFields_MatchTheGeneratedQueueConfig(t *testing.T) {
 		if !assert.True(t, ok, q.queue) {
 			continue
 		}
-		assert.Equal(t, generatedFlagTypes(config.Type), handKeptFlagTypes(q), q.queue)
+		for _, name := range generatedFieldNames(config.Type) {
+			t.Run(string(q.queue)+"/"+name, func(t *testing.T) {
+				t.Parallel()
+				assertFlagSetsField(t, q, name)
+			})
+		}
 	}
 }
 
-// generatedFlagTypes maps each JSON name of a queue-config struct to the
-// flag type its field takes; a free-form map has none.
-func generatedFlagTypes(config reflect.Type) map[string]string {
-	types := map[string]string{}
+// generatedFieldNames returns the JSON names of a queue-config struct's
+// fields; a free-form map has none.
+func generatedFieldNames(config reflect.Type) []string {
 	if config.Kind() != reflect.Struct {
-		return types
+		return nil
 	}
+	var names []string
 	for i := range config.NumField() {
-		field := config.Field(i)
-		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
+		name, _, _ := strings.Cut(config.Field(i).Tag.Get("json"), ",")
 		if name == "" || name == "-" || name == "queue-name" {
 			continue
 		}
-		// *bool, *int64, …, or NullableBool, NullableInt32, …
-		ft := field.Type
-		if ft.Kind() == reflect.Pointer {
-			ft = ft.Elem()
-		}
-		typ := strings.ToLower(strings.TrimPrefix(ft.Name(), "Nullable"))
-		switch typ {
-		case "int32", "int64":
-			types[name] = "int64"
-		default:
-			types[name] = typ
-		}
+		names = append(names, name)
 	}
-	return types
+	return names
 }
 
-// handKeptFlagTypes maps each of a queue's fields to the type of the flag
-// its kind defines.
-func handKeptFlagTypes(q taskQueue) map[string]string {
-	types := map[string]string{}
-	cmd := &cobra.Command{}
-	for _, f := range q.fields {
-		f.kind.define(cmd, f.name, f.usage)
-		types[f.name] = cmd.Flags().Lookup(f.name).Value.Type()
+// queueFlagValues maps a flag type to an argument for the flag, which is
+// also the JSON of the value it sends.
+var queueFlagValues = map[string]string{
+	"bool":   "true",
+	"int64":  "7",
+	"string": `"P7D"`,
+}
+
+// assertFlagSetsField runs q's set with only the flag of the queue-config
+// field name, and asserts that the request sets that field, and only that.
+func assertFlagSetsField(t *testing.T, q taskQueue, name string) {
+	t.Helper()
+	set, _, err := NewCommand().Find([]string{"task-queue", q.use, "set"})
+	require.NoError(t, err)
+	flag := set.Flags().Lookup(name)
+	require.NotNil(t, flag, "%s set has no --%s", q.use, name)
+	value, ok := queueFlagValues[flag.Value.Type()]
+	require.True(t, ok, "no value for a %s flag", flag.Value.Type())
+
+	mux, baseURL := testutil.NewServer(t)
+	args := []string{"task-queue", q.use, "set", "--" + name + "=" + strings.Trim(value, `"`)}
+	path := "/management/v1/project/task-queue/"
+	if q.scope == warehouseQueue {
+		args = append(args, "wh-1")
+		path = whQueue
 	}
-	return types
+	sets := testutil.Respond(t, mux, "POST "+path+string(q.queue)+"/config", http.StatusNoContent, nil)
+
+	_, err = runLkctl(t, baseURL, args...)
+
+	require.NoError(t, err)
+	assert.JSONEq(t, fmt.Sprintf(`{"queue-config":{%q:%s}}`, name, value), string(sets.Last(t).Body))
 }

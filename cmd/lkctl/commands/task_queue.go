@@ -1,11 +1,10 @@
 package commands
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -20,34 +19,84 @@ import (
 // queue-config.
 const heartbeatField = "max-seconds-since-last-heartbeat"
 
-// queueFieldKind is the type of a queue-config field: how its `set` flag is
-// defined, and how the flag's value is read back.
-type queueFieldKind struct {
+// flagKind is how the `set` flag of a queue-config field of type V is
+// defined, and its value read back.
+type flagKind[V any] struct {
 	define func(cmd *cobra.Command, name, usage string)
-	read   func(cmd *cobra.Command, name string) (any, error)
+	read   func(cmd *cobra.Command, name string) (V, error)
 }
 
 var (
-	boolField = queueFieldKind{
+	boolFlag = flagKind[bool]{
 		define: func(cmd *cobra.Command, name, usage string) { cmd.Flags().Bool(name, false, usage) },
-		read:   func(cmd *cobra.Command, name string) (any, error) { return cmd.Flags().GetBool(name) },
+		read:   func(cmd *cobra.Command, name string) (bool, error) { return cmd.Flags().GetBool(name) },
 	}
-	int64Field = queueFieldKind{
+	int64Flag = flagKind[int64]{
 		define: func(cmd *cobra.Command, name, usage string) { cmd.Flags().Int64(name, 0, usage) },
-		read:   func(cmd *cobra.Command, name string) (any, error) { return cmd.Flags().GetInt64(name) },
+		read:   func(cmd *cobra.Command, name string) (int64, error) { return cmd.Flags().GetInt64(name) },
 	}
-	stringField = queueFieldKind{
+	// int32Flag is an int64 flag, like the flags of the other integer
+	// fields, for an int32 field; a value outside int32 fails, worded like
+	// the flag's own parse errors.
+	int32Flag = flagKind[int32]{
+		define: func(cmd *cobra.Command, name, usage string) { cmd.Flags().Int64(name, 0, usage) },
+		read: func(cmd *cobra.Command, name string) (int32, error) {
+			v, err := cmd.Flags().GetInt64(name)
+			if err != nil {
+				return 0, err
+			}
+			if v < math.MinInt32 || v > math.MaxInt32 {
+				return 0, fmt.Errorf("invalid argument \"%d\" for \"--%s\" flag: value out of range for int32", v, name)
+			}
+			return int32(v), nil
+		},
+	}
+	stringFlag = flagKind[string]{
 		define: func(cmd *cobra.Command, name, usage string) { cmd.Flags().String(name, "", usage) },
-		read:   func(cmd *cobra.Command, name string) (any, error) { return cmd.Flags().GetString(name) },
+		read:   func(cmd *cobra.Command, name string) (string, error) { return cmd.Flags().GetString(name) },
 	}
 )
 
-// queueField is one field of a queue-config. Its name is the JSON name, and
-// also the name of its `set` flag.
-type queueField struct {
-	name  string
-	kind  queueFieldKind
-	usage string
+// queueField is one field of the queue-config Q: its `set` flag, named after
+// the field's JSON name, bound to the field's generated accessors.
+// queueFieldOf builds it.
+type queueField[Q any] struct {
+	name   string
+	define func(cmd *cobra.Command)
+	// set sets the field in cfg to the value of its flag.
+	set func(cmd *cobra.Command, cfg *Q) error
+	// value is the field's value in cfg as text output prints it.
+	value func(cfg *Q) string
+}
+
+// queueFieldOf builds the field name of the queue-config Q, with a flag of
+// kind, from the field's generated setter and Get…Ok accessor.
+func queueFieldOf[Q, V any](kind flagKind[V], name, usage string, set func(*Q, V), get func(*Q) (*V, bool)) queueField[Q] {
+	return queueField[Q]{
+		name:   name,
+		define: func(cmd *cobra.Command) { kind.define(cmd, name, usage) },
+		set: func(cmd *cobra.Command, cfg *Q) error {
+			v, err := kind.read(cmd, name)
+			if err != nil {
+				return err
+			}
+			set(cfg, v)
+			return nil
+		},
+		value: func(cfg *Q) string {
+			v, _ := get(cfg)
+			return queueValue(v)
+		},
+	}
+}
+
+// queueValue is a configuration value as text output prints it: "unset"
+// for one left unset, which inherits the server default.
+func queueValue[V any](v *V) string {
+	if v == nil {
+		return "unset"
+	}
+	return fmt.Sprint(*v)
 }
 
 // queueTarget is what a queue command acts on: the client, and the
@@ -93,10 +142,7 @@ type taskQueue struct {
 	short  string
 	plus   bool // a Lakekeeper+ queue
 	scope  *queueScope
-	fields []queueField
-	get    func(ctx context.Context, t queueTarget) (any, error)
-	// set decodes body, the JSON of the queue's Set… request, and sends it.
-	set func(ctx context.Context, t queueTarget, body []byte) error
+	config queueConfig
 	// scheduler schedules tasks on the queue; nil for a queue without
 	// scheduling.
 	scheduler *queueScheduler
@@ -114,110 +160,187 @@ var taskQueues = []taskQueue{
 	{
 		use: "tabular-purge", queue: client.QueueTabularPurge, scope: warehouseQueue,
 		short: "Configure the tabular_purge queue of a warehouse",
-		get:   warehouseGet((*client.TaskQueues).TabularPurgeConfig),
-		set:   warehouseSet((*client.TaskQueues).SetTabularPurgeConfig),
+		config: newQueueConfig(map[string]any{},
+			warehouseGet((*client.TaskQueues).TabularPurgeConfig),
+			warehouseSet((*client.TaskQueues).SetTabularPurgeConfig)),
 	},
 	{
 		use: "soft-deletion", queue: client.QueueSoftDeletion, scope: warehouseQueue,
 		short: "Configure the soft_deletion queue of a warehouse",
-		get:   warehouseGet((*client.TaskQueues).SoftDeletionConfig),
-		set:   warehouseSet((*client.TaskQueues).SetSoftDeletionConfig),
+		config: newQueueConfig(map[string]any{},
+			warehouseGet((*client.TaskQueues).SoftDeletionConfig),
+			warehouseSet((*client.TaskQueues).SetSoftDeletionConfig)),
 	},
 	{
 		use: "task-log-cleanup", queue: client.QueueTaskLogCleanup, scope: projectQueue,
 		short: "Configure the task_log_cleanup queue of a project",
-		fields: []queueField{
-			{"cleanup-period", stringField, "How often the cleanup runs, as an ISO 8601 duration (e.g. P1D)"},
-			{"retention-period", stringField, "How long task logs are kept, as an ISO 8601 duration (e.g. P90D)"},
-		},
-		get: projectGet((*client.TaskQueues).TaskLogCleanupConfig),
-		set: projectSet((*client.TaskQueues).SetTaskLogCleanupConfig),
+		config: newQueueConfig(managementv1.TaskLogCleanupConfig{},
+			projectGet((*client.TaskQueues).TaskLogCleanupConfig),
+			projectSet((*client.TaskQueues).SetTaskLogCleanupConfig),
+			queueFieldOf(stringFlag, "cleanup-period", "How often the cleanup runs, as an ISO 8601 duration (e.g. P1D)",
+				(*managementv1.TaskLogCleanupConfig).SetCleanupPeriod,
+				(*managementv1.TaskLogCleanupConfig).GetCleanupPeriodOk),
+			queueFieldOf(stringFlag, "retention-period", "How long task logs are kept, as an ISO 8601 duration (e.g. P90D)",
+				(*managementv1.TaskLogCleanupConfig).SetRetentionPeriod,
+				(*managementv1.TaskLogCleanupConfig).GetRetentionPeriodOk),
+		),
 	},
 	{
 		use: "expire-snapshots", queue: client.QueueExpireSnapshots, scope: warehouseQueue, plus: true,
 		short: "Configure the expire_snapshots queue of a warehouse",
-		fields: []queueField{
-			{"enable-expire-snapshots", boolField, "Expire snapshots of all tables in the warehouse"},
-			{"max-snapshot-age-ms", int64Field, "Maximum age of a snapshot before it expires, in milliseconds"},
-			{"max-ref-age-ms", int64Field, "Maximum age of a snapshot reference other than main, in milliseconds"},
-			{"min-snapshots-to-expire", int64Field, "Minimum number of expirable snapshots before a run starts"},
-			{"min-snapshots-to-keep", int64Field, "Minimum number of snapshots to keep per table and branch"},
-			{"disable-min-age-check", boolField, "Allow ages below 24 hours"},
-		},
-		get: warehouseGet((*client.TaskQueues).ExpireSnapshotsConfig),
-		set: warehouseSet((*client.TaskQueues).SetExpireSnapshotsConfig),
+		config: newQueueConfig(managementv1.ExpireSnapshotsQueueConfig{},
+			warehouseGet((*client.TaskQueues).ExpireSnapshotsConfig),
+			warehouseSet((*client.TaskQueues).SetExpireSnapshotsConfig),
+			queueFieldOf(boolFlag, "enable-expire-snapshots", "Expire snapshots of all tables in the warehouse",
+				(*managementv1.ExpireSnapshotsQueueConfig).SetEnableExpireSnapshots,
+				(*managementv1.ExpireSnapshotsQueueConfig).GetEnableExpireSnapshotsOk),
+			queueFieldOf(int64Flag, "max-snapshot-age-ms", "Maximum age of a snapshot before it expires, in milliseconds",
+				(*managementv1.ExpireSnapshotsQueueConfig).SetMaxSnapshotAgeMs,
+				(*managementv1.ExpireSnapshotsQueueConfig).GetMaxSnapshotAgeMsOk),
+			queueFieldOf(int64Flag, "max-ref-age-ms", "Maximum age of a snapshot reference other than main, in milliseconds",
+				(*managementv1.ExpireSnapshotsQueueConfig).SetMaxRefAgeMs,
+				(*managementv1.ExpireSnapshotsQueueConfig).GetMaxRefAgeMsOk),
+			queueFieldOf(int32Flag, "min-snapshots-to-expire", "Minimum number of expirable snapshots before a run starts",
+				(*managementv1.ExpireSnapshotsQueueConfig).SetMinSnapshotsToExpire,
+				(*managementv1.ExpireSnapshotsQueueConfig).GetMinSnapshotsToExpireOk),
+			queueFieldOf(int32Flag, "min-snapshots-to-keep", "Minimum number of snapshots to keep per table and branch",
+				(*managementv1.ExpireSnapshotsQueueConfig).SetMinSnapshotsToKeep,
+				(*managementv1.ExpireSnapshotsQueueConfig).GetMinSnapshotsToKeepOk),
+			queueFieldOf(boolFlag, "disable-min-age-check", "Allow ages below 24 hours",
+				(*managementv1.ExpireSnapshotsQueueConfig).SetDisableMinAgeCheck,
+				(*managementv1.ExpireSnapshotsQueueConfig).GetDisableMinAgeCheckOk),
+		),
 		scheduler: newQueueScheduler(managementv1.NewScheduleExpireSnapshotsTaskRequest,
 			(*client.TaskQueues).ScheduleExpireSnapshots, nil),
 	},
 	{
 		use: "optimize", queue: client.QueueOptimize, scope: warehouseQueue, plus: true,
 		short: "Configure the optimize queue of a warehouse",
-		fields: []queueField{
-			{"enable-optimize", boolField, "Optimize all tables in the warehouse"},
-			{"enable-compaction", boolField, "Compact data files; unset follows enable-optimize"},
-			{"enable-rewrite-manifests", boolField, "Rewrite manifests; unset follows enable-optimize"},
-			{"target-file-size-bytes", int64Field, "Size of the data and delete files written"},
-			{"target-manifest-size-bytes", int64Field, "Size of the manifests written"},
-		},
-		get: warehouseGet((*client.TaskQueues).OptimizeConfig),
-		set: warehouseSet((*client.TaskQueues).SetOptimizeConfig),
+		config: newQueueConfig(managementv1.OptimizeQueueConfig{},
+			warehouseGet((*client.TaskQueues).OptimizeConfig),
+			warehouseSet((*client.TaskQueues).SetOptimizeConfig),
+			queueFieldOf(boolFlag, "enable-optimize", "Optimize all tables in the warehouse",
+				(*managementv1.OptimizeQueueConfig).SetEnableOptimize,
+				(*managementv1.OptimizeQueueConfig).GetEnableOptimizeOk),
+			queueFieldOf(boolFlag, "enable-compaction", "Compact data files; unset follows enable-optimize",
+				(*managementv1.OptimizeQueueConfig).SetEnableCompaction,
+				(*managementv1.OptimizeQueueConfig).GetEnableCompactionOk),
+			queueFieldOf(boolFlag, "enable-rewrite-manifests", "Rewrite manifests; unset follows enable-optimize",
+				(*managementv1.OptimizeQueueConfig).SetEnableRewriteManifests,
+				(*managementv1.OptimizeQueueConfig).GetEnableRewriteManifestsOk),
+			queueFieldOf(int64Flag, "target-file-size-bytes", "Size of the data and delete files written",
+				(*managementv1.OptimizeQueueConfig).SetTargetFileSizeBytes,
+				(*managementv1.OptimizeQueueConfig).GetTargetFileSizeBytesOk),
+			queueFieldOf(int64Flag, "target-manifest-size-bytes", "Size of the manifests written",
+				(*managementv1.OptimizeQueueConfig).SetTargetManifestSizeBytes,
+				(*managementv1.OptimizeQueueConfig).GetTargetManifestSizeBytesOk),
+		),
 		scheduler: newQueueScheduler(managementv1.NewScheduleOptimizeTaskRequest,
 			(*client.TaskQueues).ScheduleOptimize, setOptimizeSteps),
 	},
 	{
 		use: "remove-orphan-files", queue: client.QueueRemoveOrphanFiles, scope: warehouseQueue, plus: true,
 		short: "Configure the remove_orphan_files queue of a warehouse",
-		fields: []queueField{
-			{"enable-remove-orphan-files", boolField, "Schedule orphan-file removal for all tables in the warehouse"},
-			{"default-older-than-ms", int64Field, "Remove only files older than this, in milliseconds"},
-			{"disable-min-older-than-check", boolField, "Allow default-older-than-ms below 24 hours"},
-			{"dry-run", boolField, "Find orphan files without deleting them"},
-			{"max-run-time-seconds", int64Field, "Maximum duration of one task attempt, in seconds"},
-			{"maximum-interval-seconds", int64Field, "Upper bound on the interval between runs, in seconds"},
-			{"target-reclaim-bytes", int64Field, "Orphan bytes a run should find; sets the interval between runs"},
-		},
-		get: warehouseGet((*client.TaskQueues).RemoveOrphanFilesConfig),
-		set: warehouseSet((*client.TaskQueues).SetRemoveOrphanFilesConfig),
+		config: newQueueConfig(managementv1.RemoveOrphanFilesQueueConfig{},
+			warehouseGet((*client.TaskQueues).RemoveOrphanFilesConfig),
+			warehouseSet((*client.TaskQueues).SetRemoveOrphanFilesConfig),
+			queueFieldOf(boolFlag, "enable-remove-orphan-files", "Schedule orphan-file removal for all tables in the warehouse",
+				(*managementv1.RemoveOrphanFilesQueueConfig).SetEnableRemoveOrphanFiles,
+				(*managementv1.RemoveOrphanFilesQueueConfig).GetEnableRemoveOrphanFilesOk),
+			queueFieldOf(int64Flag, "default-older-than-ms", "Remove only files older than this, in milliseconds",
+				(*managementv1.RemoveOrphanFilesQueueConfig).SetDefaultOlderThanMs,
+				(*managementv1.RemoveOrphanFilesQueueConfig).GetDefaultOlderThanMsOk),
+			queueFieldOf(boolFlag, "disable-min-older-than-check", "Allow default-older-than-ms below 24 hours",
+				(*managementv1.RemoveOrphanFilesQueueConfig).SetDisableMinOlderThanCheck,
+				(*managementv1.RemoveOrphanFilesQueueConfig).GetDisableMinOlderThanCheckOk),
+			queueFieldOf(boolFlag, "dry-run", "Find orphan files without deleting them",
+				(*managementv1.RemoveOrphanFilesQueueConfig).SetDryRun,
+				(*managementv1.RemoveOrphanFilesQueueConfig).GetDryRunOk),
+			queueFieldOf(int64Flag, "max-run-time-seconds", "Maximum duration of one task attempt, in seconds",
+				(*managementv1.RemoveOrphanFilesQueueConfig).SetMaxRunTimeSeconds,
+				(*managementv1.RemoveOrphanFilesQueueConfig).GetMaxRunTimeSecondsOk),
+			queueFieldOf(int64Flag, "maximum-interval-seconds", "Upper bound on the interval between runs, in seconds",
+				(*managementv1.RemoveOrphanFilesQueueConfig).SetMaximumIntervalSeconds,
+				(*managementv1.RemoveOrphanFilesQueueConfig).GetMaximumIntervalSecondsOk),
+			queueFieldOf(int64Flag, "target-reclaim-bytes", "Orphan bytes a run should find; sets the interval between runs",
+				(*managementv1.RemoveOrphanFilesQueueConfig).SetTargetReclaimBytes,
+				(*managementv1.RemoveOrphanFilesQueueConfig).GetTargetReclaimBytesOk),
+		),
 		scheduler: newQueueScheduler(managementv1.NewScheduleRemoveOrphanFilesTaskRequest,
 			(*client.TaskQueues).ScheduleRemoveOrphanFiles, nil),
 	},
 }
 
+// queueConfigResponse is what every generated Get… queue-config response
+// has; Q is its queue-config.
+type queueConfigResponse[Q any] interface {
+	GetMaxSecondsSinceLastHeartbeatOk() (*int64, bool)
+	GetQueueConfig() Q
+}
+
+// queueConfigRequest is what every generated Set… queue-config request has:
+// it is a *S, and Q is its queue-config.
+type queueConfigRequest[S, Q any] interface {
+	*S
+	SetMaxSecondsSinceLastHeartbeat(v int64)
+	SetQueueConfig(v Q)
+}
+
+// queueConfig makes a queue's get and set commands. newQueueConfig binds
+// them to the generated models of the queue's configuration.
+type queueConfig struct {
+	newGetCmd func(opts *clientOptions, q taskQueue) *cobra.Command
+	newSetCmd func(opts *clientOptions, q taskQueue) *cobra.Command
+}
+
+// newQueueConfig binds a queue's get and set to the generated models of its
+// configuration: get reads the response R, set sends the request PS, and
+// fields are the fields of their queue-config Q. empty is the queue-config
+// with every field unset; a free-form map has no fields, so set sends it as
+// it is.
+func newQueueConfig[Q, S any, R queueConfigResponse[Q], PS queueConfigRequest[S, Q]](
+	empty Q,
+	get func(context.Context, queueTarget) (R, error),
+	set func(context.Context, queueTarget, PS) error,
+	fields ...queueField[Q],
+) queueConfig {
+	// Text output prints the fields in name order.
+	slices.SortFunc(fields, func(a, b queueField[Q]) int { return strings.Compare(a.name, b.name) })
+	return queueConfig{
+		newGetCmd: func(opts *clientOptions, q taskQueue) *cobra.Command {
+			return newQueueGetCmd(opts, q, get, fields)
+		},
+		newSetCmd: func(opts *clientOptions, q taskQueue) *cobra.Command {
+			return newQueueSetCmd(opts, q, empty, set, fields)
+		},
+	}
+}
+
 // warehouseGet adapts the read of a warehouse queue's configuration.
-func warehouseGet[T any](get func(*client.TaskQueues, context.Context, string) (*T, error)) func(context.Context, queueTarget) (any, error) {
-	return func(ctx context.Context, t queueTarget) (any, error) {
+func warehouseGet[R any](get func(*client.TaskQueues, context.Context, string) (R, error)) func(context.Context, queueTarget) (R, error) {
+	return func(ctx context.Context, t queueTarget) (R, error) {
 		return get(t.c.TaskQueues, ctx, t.warehouseID)
 	}
 }
 
 // projectGet adapts the read of a project queue's configuration.
-func projectGet[T any](get func(*client.TaskQueues, context.Context, ...client.CallOption) (*T, error)) func(context.Context, queueTarget) (any, error) {
-	return func(ctx context.Context, t queueTarget) (any, error) {
+func projectGet[R any](get func(*client.TaskQueues, context.Context, ...client.CallOption) (R, error)) func(context.Context, queueTarget) (R, error) {
+	return func(ctx context.Context, t queueTarget) (R, error) {
 		return get(t.c.TaskQueues, ctx, t.callOpts...)
 	}
 }
 
-// warehouseSet adapts the set of a warehouse queue's configuration: it
-// decodes the request from the body built from the flags.
-func warehouseSet[T any](set func(*client.TaskQueues, context.Context, string, *T) error) func(context.Context, queueTarget, []byte) error {
-	return func(ctx context.Context, t queueTarget, body []byte) error {
-		var req T
-		if err := json.Unmarshal(body, &req); err != nil {
-			return err
-		}
-		return set(t.c.TaskQueues, ctx, t.warehouseID, &req)
+// warehouseSet adapts the set of a warehouse queue's configuration.
+func warehouseSet[PS any](set func(*client.TaskQueues, context.Context, string, PS) error) func(context.Context, queueTarget, PS) error {
+	return func(ctx context.Context, t queueTarget, req PS) error {
+		return set(t.c.TaskQueues, ctx, t.warehouseID, req)
 	}
 }
 
-// projectSet adapts the set of a project queue's configuration, as
-// warehouseSet does.
-func projectSet[T any](set func(*client.TaskQueues, context.Context, *T, ...client.CallOption) error) func(context.Context, queueTarget, []byte) error {
-	return func(ctx context.Context, t queueTarget, body []byte) error {
-		var req T
-		if err := json.Unmarshal(body, &req); err != nil {
-			return err
-		}
-		return set(t.c.TaskQueues, ctx, &req, t.callOpts...)
+// projectSet adapts the set of a project queue's configuration.
+func projectSet[PS any](set func(*client.TaskQueues, context.Context, PS, ...client.CallOption) error) func(context.Context, queueTarget, PS) error {
+	return func(ctx context.Context, t queueTarget, req PS) error {
+		return set(t.c.TaskQueues, ctx, req, t.callOpts...)
 	}
 }
 
@@ -298,15 +421,17 @@ func newQueueCmd(opts *clientOptions, q taskQueue) *cobra.Command {
 			return cmd.Help()
 		},
 	}
-	cmd.AddCommand(newQueueGetCmd(opts, q))
-	cmd.AddCommand(newQueueSetCmd(opts, q))
+	cmd.AddCommand(q.config.newGetCmd(opts, q))
+	cmd.AddCommand(q.config.newSetCmd(opts, q))
 	if q.scheduler != nil {
 		cmd.AddCommand(newQueueScheduleCmd(opts, q))
 	}
 	return cmd
 }
 
-func newQueueGetCmd(opts *clientOptions, q taskQueue) *cobra.Command {
+func newQueueGetCmd[Q any, R queueConfigResponse[Q]](
+	opts *clientOptions, q taskQueue, get func(context.Context, queueTarget) (R, error), fields []queueField[Q],
+) *cobra.Command {
 	var (
 		output  string
 		project string
@@ -328,16 +453,17 @@ func newQueueGetCmd(opts *clientOptions, q taskQueue) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			cfg, err := q.get(ctx, queueTarget{c, firstArg(args), projectFlagOptions(cmd, project)})
+			resp, err := get(ctx, queueTarget{c, firstArg(args), projectFlagOptions(cmd, project)})
 			if err != nil {
 				return err
 			}
 
 			switch output {
 			case "json":
-				return printJSON(cmd.OutOrStdout(), cfg)
+				return printJSON(cmd.OutOrStdout(), resp)
 			case "text":
-				return printQueueConfig(cmd.OutOrStdout(), q, cfg)
+				printQueueConfig(cmd.OutOrStdout(), resp, fields)
+				return nil
 			default:
 				return fmt.Errorf("unknown output format: %s", output)
 			}
@@ -349,7 +475,9 @@ func newQueueGetCmd(opts *clientOptions, q taskQueue) *cobra.Command {
 	return cmd
 }
 
-func newQueueSetCmd(opts *clientOptions, q taskQueue) *cobra.Command {
+func newQueueSetCmd[Q, S any, PS queueConfigRequest[S, Q]](
+	opts *clientOptions, q taskQueue, empty Q, set func(context.Context, queueTarget, PS) error, fields []queueField[Q],
+) *cobra.Command {
 	var project string
 	short := "Set the " + string(q.queue) + " queue configuration"
 	if q.plus {
@@ -364,7 +492,7 @@ func newQueueSetCmd(opts *clientOptions, q taskQueue) *cobra.Command {
 			"The configuration replaces the stored one.",
 		Args: q.scope.args,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			body, err := queueSetBody(cmd, q)
+			req, err := queueSetRequest[Q, S, PS](cmd, empty, fields)
 			if err != nil {
 				return err
 			}
@@ -373,7 +501,7 @@ func newQueueSetCmd(opts *clientOptions, q taskQueue) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if err := q.set(ctx, queueTarget{c, firstArg(args), projectFlagOptions(cmd, project)}, body); err != nil {
+			if err := set(ctx, queueTarget{c, firstArg(args), projectFlagOptions(cmd, project)}, req); err != nil {
 				return err
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Task queue %s configuration set%s\n", q.queue, q.scope.setFor(args))
@@ -383,8 +511,8 @@ func newQueueSetCmd(opts *clientOptions, q taskQueue) *cobra.Command {
 
 	cmd.Flags().Int64(heartbeatField, 0,
 		"Seconds without a heartbeat after which a running task counts as lost")
-	for _, f := range q.fields {
-		f.kind.define(cmd, f.name, f.usage)
+	for _, f := range fields {
+		f.define(cmd)
 	}
 	q.scope.addFlags(cmd, &project)
 	return cmd
@@ -462,67 +590,41 @@ func optimizeStepNames() string {
 	return strings.Join(names, ", ")
 }
 
-// queueSetBody builds the JSON of a queue's Set… request from the flags the
-// user gave, and only those.
-func queueSetBody(cmd *cobra.Command, q taskQueue) ([]byte, error) {
-	flags := cmd.Flags()
-	queueConfig := map[string]any{}
-	for _, f := range q.fields {
-		if !flags.Changed(f.name) {
+// queueSetRequest builds a queue's Set… request from the flags given, and
+// only those: a field whose flag is not given stays unset, and inherits the
+// server default.
+func queueSetRequest[Q, S any, PS queueConfigRequest[S, Q]](cmd *cobra.Command, empty Q, fields []queueField[Q]) (PS, error) {
+	cfg := empty
+	for _, f := range fields {
+		if !cmd.Flags().Changed(f.name) {
 			continue
 		}
-		v, err := f.kind.read(cmd, f.name)
+		if err := f.set(cmd, &cfg); err != nil {
+			return nil, err
+		}
+	}
+	req := PS(new(S))
+	req.SetQueueConfig(cfg)
+	if cmd.Flags().Changed(heartbeatField) {
+		v, err := cmd.Flags().GetInt64(heartbeatField)
 		if err != nil {
 			return nil, err
 		}
-		queueConfig[f.name] = v
+		req.SetMaxSecondsSinceLastHeartbeat(v)
 	}
-	body := map[string]any{"queue-config": queueConfig}
-	if flags.Changed(heartbeatField) {
-		v, err := flags.GetInt64(heartbeatField)
-		if err != nil {
-			return nil, err
-		}
-		body[heartbeatField] = v
-	}
-	return json.Marshal(body)
+	return req, nil
 }
 
 // printQueueConfig prints the heartbeat setting, then every field of the
-// queue in name order, as "<name>: <value>", with "unset" for a field the
-// configuration leaves unset.
-func printQueueConfig(w io.Writer, q taskQueue, cfg any) error {
-	raw, err := json.Marshal(cfg)
-	if err != nil {
-		return err
+// queue-config in name order, as "<name>: <value>", with "unset" for a field
+// the configuration leaves unset.
+func printQueueConfig[Q any](w io.Writer, resp queueConfigResponse[Q], fields []queueField[Q]) {
+	heartbeat, _ := resp.GetMaxSecondsSinceLastHeartbeatOk()
+	fmt.Fprintf(w, "%s: %s\n", heartbeatField, queueValue(heartbeat))
+	cfg := resp.GetQueueConfig()
+	for _, f := range fields {
+		fmt.Fprintf(w, "%s: %s\n", f.name, f.value(&cfg))
 	}
-	var decoded struct {
-		Heartbeat   any            `json:"max-seconds-since-last-heartbeat"`
-		QueueConfig map[string]any `json:"queue-config"`
-	}
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.UseNumber()
-	if err := dec.Decode(&decoded); err != nil {
-		return err
-	}
-
-	fmt.Fprintf(w, "%s: %s\n", heartbeatField, queueValue(decoded.Heartbeat))
-	names := make([]string, 0, len(q.fields))
-	for _, f := range q.fields {
-		names = append(names, f.name)
-	}
-	slices.Sort(names)
-	for _, name := range names {
-		fmt.Fprintf(w, "%s: %s\n", name, queueValue(decoded.QueueConfig[name]))
-	}
-	return nil
-}
-
-func queueValue(v any) string {
-	if v == nil {
-		return "unset"
-	}
-	return fmt.Sprint(v)
 }
 
 func firstArg(args []string) string {
