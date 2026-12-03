@@ -59,16 +59,42 @@ type queueTarget struct {
 	callOpts    []client.CallOption
 }
 
+// queueScope is what a queue is configured per: a warehouse, named by the
+// argument of get and set, or a project, chosen with -p. warehouseQueue and
+// projectQueue are its two values.
+type queueScope struct {
+	argUse string               // usage of the argument of get and set
+	args   cobra.PositionalArgs // accepts it
+	// addFlags adds the flags of get and set: -p for a project. A
+	// warehouse names its project, so it adds none.
+	addFlags func(cmd *cobra.Command, project *string)
+	// setFor is how set's message names what it set the configuration for.
+	setFor func(args []string) string
+}
+
+var (
+	warehouseQueue = &queueScope{
+		argUse:   " <warehouse-id>",
+		args:     cobra.ExactArgs(1),
+		addFlags: func(*cobra.Command, *string) {},
+		setFor:   func(args []string) string { return " for warehouse " + args[0] },
+	}
+	projectQueue = &queueScope{
+		args:     cobra.NoArgs,
+		addFlags: addProjectFlag,
+		setFor:   func([]string) string { return "" },
+	}
+)
+
 // taskQueue describes one task queue for the `task-queue` commands.
 type taskQueue struct {
-	use   string       // command name
-	queue client.Queue // the server's name for the queue
-	short string
-	plus  bool // a Lakekeeper+ queue
-	// project: the queue is configured per project (-p), not per warehouse.
-	project bool
-	fields  []queueField
-	get     func(ctx context.Context, t queueTarget) (any, error)
+	use    string       // command name
+	queue  client.Queue // the server's name for the queue
+	short  string
+	plus   bool // a Lakekeeper+ queue
+	scope  *queueScope
+	fields []queueField
+	get    func(ctx context.Context, t queueTarget) (any, error)
 	// set decodes body, the JSON of the queue's Set… request, and sends it.
 	set func(ctx context.Context, t queueTarget, body []byte) error
 	// schedule schedules a task on the queue; nil for a queue without
@@ -88,19 +114,19 @@ type queueSchedule struct {
 
 var taskQueues = []taskQueue{
 	{
-		use: "tabular-purge", queue: client.QueueTabularPurge,
+		use: "tabular-purge", queue: client.QueueTabularPurge, scope: warehouseQueue,
 		short: "Configure the tabular_purge queue of a warehouse",
 		get:   warehouseGet((*client.TaskQueues).TabularPurgeConfig),
 		set:   warehouseSet((*client.TaskQueues).SetTabularPurgeConfig),
 	},
 	{
-		use: "soft-deletion", queue: client.QueueSoftDeletion,
+		use: "soft-deletion", queue: client.QueueSoftDeletion, scope: warehouseQueue,
 		short: "Configure the soft_deletion queue of a warehouse",
 		get:   warehouseGet((*client.TaskQueues).SoftDeletionConfig),
 		set:   warehouseSet((*client.TaskQueues).SetSoftDeletionConfig),
 	},
 	{
-		use: "task-log-cleanup", queue: client.QueueTaskLogCleanup, project: true,
+		use: "task-log-cleanup", queue: client.QueueTaskLogCleanup, scope: projectQueue,
 		short: "Configure the task_log_cleanup queue of a project",
 		fields: []queueField{
 			{"cleanup-period", stringField, "How often the cleanup runs, as an ISO 8601 duration (e.g. P1D)"},
@@ -110,7 +136,7 @@ var taskQueues = []taskQueue{
 		set: projectSet((*client.TaskQueues).SetTaskLogCleanupConfig),
 	},
 	{
-		use: "expire-snapshots", queue: client.QueueExpireSnapshots, plus: true,
+		use: "expire-snapshots", queue: client.QueueExpireSnapshots, scope: warehouseQueue, plus: true,
 		short: "Configure the expire_snapshots queue of a warehouse",
 		fields: []queueField{
 			{"enable-expire-snapshots", boolField, "Expire snapshots of all tables in the warehouse"},
@@ -126,7 +152,7 @@ var taskQueues = []taskQueue{
 			(*client.TaskQueues).ScheduleExpireSnapshots),
 	},
 	{
-		use: "optimize", queue: client.QueueOptimize, plus: true,
+		use: "optimize", queue: client.QueueOptimize, scope: warehouseQueue, plus: true,
 		short: "Configure the optimize queue of a warehouse",
 		fields: []queueField{
 			{"enable-optimize", boolField, "Optimize all tables in the warehouse"},
@@ -142,7 +168,7 @@ var taskQueues = []taskQueue{
 			(*client.TaskQueues).ScheduleOptimize),
 	},
 	{
-		use: "remove-orphan-files", queue: client.QueueRemoveOrphanFiles, plus: true,
+		use: "remove-orphan-files", queue: client.QueueRemoveOrphanFiles, scope: warehouseQueue, plus: true,
 		short: "Configure the remove_orphan_files queue of a warehouse",
 		fields: []queueField{
 			{"enable-remove-orphan-files", boolField, "Schedule orphan-file removal for all tables in the warehouse"},
@@ -264,32 +290,22 @@ func newQueueCmd(opts *clientOptions, q taskQueue) *cobra.Command {
 	return cmd
 }
 
-// queueArgs returns the positional arguments of a queue's get and set:
-// a warehouse id, or none for a project queue.
-func queueArgs(q taskQueue) (string, cobra.PositionalArgs) {
-	if q.project {
-		return "", cobra.NoArgs
-	}
-	return " <warehouse-id>", cobra.ExactArgs(1)
-}
-
 func newQueueGetCmd(opts *clientOptions, q taskQueue) *cobra.Command {
 	var (
 		output  string
 		project string
 	)
-	use, args := queueArgs(q)
 	short := "Print the " + string(q.queue) + " queue configuration"
 	if q.plus {
 		short = lakekeeperPlus(short)
 	}
 
 	cmd := &cobra.Command{
-		Use:   "get" + use,
+		Use:   "get" + q.scope.argUse,
 		Short: short,
 		Long: short + "\n\n" +
 			"Text output prints every field; a field shown as unset inherits the server default.",
-		Args: args,
+		Args: q.scope.args,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 			c, err := newClient(ctx, opts)
@@ -313,27 +329,24 @@ func newQueueGetCmd(opts *clientOptions, q taskQueue) *cobra.Command {
 	}
 
 	cmd.Flags().StringVarP(&output, "output", "o", "text", "Output format. One of: json|text")
-	if q.project {
-		addProjectFlag(cmd, &project)
-	}
+	q.scope.addFlags(cmd, &project)
 	return cmd
 }
 
 func newQueueSetCmd(opts *clientOptions, q taskQueue) *cobra.Command {
 	var project string
-	use, args := queueArgs(q)
 	short := "Set the " + string(q.queue) + " queue configuration"
 	if q.plus {
 		short = lakekeeperPlus(short)
 	}
 
 	cmd := &cobra.Command{
-		Use:   "set" + use,
+		Use:   "set" + q.scope.argUse,
 		Short: short,
 		Long: short + "\n\n" +
 			"Only the flags given are sent; every other field is left unset and inherits the server default. " +
 			"The configuration replaces the stored one.",
-		Args: args,
+		Args: q.scope.args,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			body, err := queueSetBody(cmd, q)
 			if err != nil {
@@ -347,11 +360,7 @@ func newQueueSetCmd(opts *clientOptions, q taskQueue) *cobra.Command {
 			if err := q.set(ctx, queueTarget{c, firstArg(args), projectFlagOptions(cmd, project)}, body); err != nil {
 				return err
 			}
-			if q.project {
-				fmt.Fprintf(cmd.OutOrStdout(), "Task queue %s configuration set\n", q.queue)
-			} else {
-				fmt.Fprintf(cmd.OutOrStdout(), "Task queue %s configuration set for warehouse %s\n", q.queue, args[0])
-			}
+			fmt.Fprintf(cmd.OutOrStdout(), "Task queue %s configuration set%s\n", q.queue, q.scope.setFor(args))
 			return nil
 		},
 	}
@@ -361,9 +370,7 @@ func newQueueSetCmd(opts *clientOptions, q taskQueue) *cobra.Command {
 	for _, f := range q.fields {
 		f.kind.define(cmd, f.name, f.usage)
 	}
-	if q.project {
-		addProjectFlag(cmd, &project)
-	}
+	q.scope.addFlags(cmd, &project)
 	return cmd
 }
 
