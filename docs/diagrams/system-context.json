@@ -3,14 +3,14 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "System context: go-lakekeeper",
-    "output": ".archify/architecture-system-context-20261125-134517/system-context.html",
+    "output": ".archify/architecture-system-context-20261203-142339/system-context.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:lakekeeper/go-lakekeeper.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "ba562aa91fcec34dad0b356e9b46d1188be748f9"
+      "revision": "3a97c2f541a67db40cd374366433deac80b628b1"
     },
     "legend": {
       "entries": {
@@ -33,7 +33,7 @@
       "pos": [625, 40],
       "size": [150, 64],
       "sources": [
-        { "path": "cmd/lkctl/commands/client.go", "line": 93, "end_line": 117, "label": "newClient builds a *client.Client" },
+        { "path": "cmd/lkctl/commands/client.go", "line": 107, "end_line": 138, "label": "newClient builds a *client.Client" },
         { "path": ".golangci.yml", "line": 46, "end_line": 64, "label": "forbidigo: cmd/ calls façades only" }
       ]
     },
@@ -70,7 +70,7 @@
       "size": [340, 64],
       "sources": [
         { "path": "pkg/client/client.go", "line": 44, "end_line": 74, "label": "Client: façades + embedded APIClient" },
-        { "path": "pkg/client/client.go", "line": 238, "end_line": 260, "label": "auth round-tripper under retries" },
+        { "path": "pkg/client/client.go", "line": 229, "end_line": 251, "label": "auth round-tripper under retries" },
         { "path": "pkg/core/transport.go", "line": 8, "end_line": 38, "label": "AuthRoundTripper sets the header" }
       ]
     },
@@ -83,7 +83,7 @@
       "pos": [970, 200],
       "size": [150, 64],
       "sources": [
-        { "path": "pkg/client/client.go", "line": 172, "end_line": 200, "label": "CatalogV1 delegates to iceberg-go" },
+        { "path": "pkg/client/client.go", "line": 173, "end_line": 201, "label": "CatalogV1 delegates to iceberg-go" },
         { "path": "go.mod", "line": 8, "end_line": 8, "label": "iceberg-go dependency" }
       ]
     },
@@ -95,7 +95,7 @@
       "pos": [550, 380],
       "size": [150, 64],
       "sources": [
-        { "path": "pkg/client/client.go", "line": 114, "end_line": 144, "label": "façades wrap the generated services" },
+        { "path": "pkg/client/client.go", "line": 114, "end_line": 145, "label": "façades wrap the generated services" },
         { "path": "pkg/apis/management/v1/client.go", "line": 315, "end_line": 338, "label": "callAPI sends through the client's HTTP client" }
       ]
     },
@@ -132,7 +132,7 @@
       "pos": [970, 560],
       "size": [150, 64],
       "sources": [
-        { "path": "pkg/client/client.go", "line": 194, "end_line": 199, "label": "catalog URL and warehouse" }
+        { "path": "pkg/client/client.go", "line": 195, "end_line": 200, "label": "catalog URL and warehouse" }
       ]
     },
     {

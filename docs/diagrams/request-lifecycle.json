@@ -3,14 +3,14 @@
   "diagram_type": "sequence",
   "meta": {
     "title": "Request lifecycle: one façade call",
-    "output": ".archify/sequence-request-lifecycle-20261125-134529/request-lifecycle.html",
+    "output": ".archify/sequence-request-lifecycle-20261203-142348/request-lifecycle.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:lakekeeper/go-lakekeeper.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "ba562aa91fcec34dad0b356e9b46d1188be748f9"
+      "revision": "3a97c2f541a67db40cd374366433deac80b628b1"
     },
     "legend": {
       "entries": {
@@ -44,8 +44,8 @@
       "sources": [
         {
           "path": "pkg/client/projects.go",
-          "line": 57,
-          "end_line": 60,
+          "line": 58,
+          "end_line": 61,
           "label": "Projects.List"
         },
         {
@@ -55,10 +55,10 @@
           "label": "WrapAPIError"
         },
         {
-          "path": "pkg/client/errors.go",
-          "line": 118,
-          "end_line": 129,
-          "label": "entityResult"
+          "path": "pkg/client/capabilities.go",
+          "line": 329,
+          "end_line": 334,
+          "label": "gatedResult"
         }
       ]
     },
@@ -77,7 +77,7 @@
         {
           "path": "pkg/client/client.go",
           "line": 122,
-          "end_line": 129,
+          "end_line": 130,
           "label": "façade wraps service"
         }
       ]
@@ -110,8 +110,8 @@
       "sources": [
         {
           "path": "pkg/client/client.go",
-          "line": 238,
-          "end_line": 282,
+          "line": 229,
+          "end_line": 273,
           "label": "newHTTPClient"
         },
         {
@@ -275,7 +275,7 @@
       "y": 710,
       "label": "result or error",
       "variant": "return",
-      "note": "WrapAPIError: APIError, other errors wrapped with %w"
+      "note": "gatedResult: WrapAPIError, then diagnose"
     }
   ],
   "activations": [
@@ -343,6 +343,7 @@
         "A 2xx response decodes into the typed result",
         "An error status becomes one APIError with status code, raw body and decoded error model, also the last 429 or 5xx once retries are used up",
         "Transport and context errors, and a 2xx body that fails to decode, are wrapped with %w, not turned into APIError",
+        "A 404 or 405 that the server's capabilities explain becomes an UnsupportedError instead; diagnose fetches the server info at most once per client",
         "Escape-hatch callers enter at the generated service and can call WrapAPIError themselves"
       ]
     }

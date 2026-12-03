@@ -3,14 +3,14 @@
   "diagram_type": "class",
   "meta": {
     "title": "Domain model: server, projects and assignments",
-    "output": ".archify/class-domain-model-20261125-132103/domain-model.html",
+    "output": ".archify/class-domain-model-20261203-142344/domain-model.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:lakekeeper/go-lakekeeper.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "b3fb0e39dc74aa8a6487ad81e32b147ec12098c5"
+      "revision": "3a97c2f541a67db40cd374366433deac80b628b1"
     }
   },
   "layout": {
@@ -43,8 +43,8 @@
         },
         {
           "path": "pkg/client/users.go",
-          "line": 15,
-          "end_line": 23,
+          "line": 16,
+          "end_line": 24,
           "label": "Users.Create takes no project"
         }
       ]
@@ -75,8 +75,8 @@
         },
         {
           "path": "pkg/client/server.go",
-          "line": 11,
-          "end_line": 28,
+          "line": 12,
+          "end_line": 29,
           "label": "Server.Info"
         },
         {
@@ -103,8 +103,8 @@
         },
         {
           "path": "pkg/client/projects.go",
-          "line": 29,
-          "end_line": 40,
+          "line": 30,
+          "end_line": 41,
           "label": "Projects.Get falls back to it"
         }
       ]
@@ -135,8 +135,8 @@
         },
         {
           "path": "pkg/client/roles.go",
-          "line": 18,
-          "end_line": 31,
+          "line": 19,
+          "end_line": 32,
           "label": "Roles.Create in a project"
         }
       ]
@@ -167,8 +167,8 @@
         },
         {
           "path": "pkg/client/projects.go",
-          "line": 19,
-          "end_line": 28,
+          "line": 20,
+          "end_line": 29,
           "label": "Projects.Create"
         }
       ]
@@ -199,8 +199,8 @@
         },
         {
           "path": "pkg/client/warehouses.go",
-          "line": 18,
-          "end_line": 34,
+          "line": 19,
+          "end_line": 35,
           "label": "Warehouses.Create in a project"
         }
       ]
