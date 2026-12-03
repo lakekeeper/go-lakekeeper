@@ -33,28 +33,42 @@ type clientOptions struct {
 	k8sTokenPath string
 	bootstrap    bool
 	debug        bool
+}
 
-	// stderr receives the supported-version warning; the root command sets
-	// it to its own stderr.
-	stderr io.Writer
-	// client is the client newClient built for this run, for the
-	// supported-version check.
+// runState is the state of one lkctl run, apart from its flags: the client
+// newClient built, which the supported-version check reads after the
+// command. checkSupportedVersionsAfter puts one in the context of each run.
+type runState struct {
 	client *client.Client
 }
 
-// checkSupportedVersions warns on stderr when the server is outside the
-// versions this lkctl supports. NewCommand runs it once per run, after the
-// command. It reads only the capabilities of a server info the command
-// fetched anyway, so it adds no request, and it never fails the command.
-func (o *clientOptions) checkSupportedVersions() {
-	if o.client == nil || o.stderr == nil {
+type runStateKey struct{}
+
+// withRunState returns ctx carrying r.
+func withRunState(ctx context.Context, r *runState) context.Context {
+	return context.WithValue(ctx, runStateKey{}, r)
+}
+
+// recordClient records c in the run state ctx carries, if any.
+func recordClient(ctx context.Context, c *client.Client) {
+	if r, ok := ctx.Value(runStateKey{}).(*runState); ok {
+		r.client = c
+	}
+}
+
+// checkSupportedVersions warns on w when the server is outside the versions
+// this lkctl supports. NewCommand runs it once per run, after the command.
+// It reads only the capabilities of a server info the command fetched
+// anyway, so it adds no request, and it never fails the command.
+func (r *runState) checkSupportedVersions(w io.Writer) {
+	if r.client == nil {
 		return
 	}
-	caps, ok := o.client.CachedCapabilities()
+	caps, ok := r.client.CachedCapabilities()
 	if !ok || caps.InSupportedVersions() {
 		return
 	}
-	fmt.Fprintf(o.stderr, "Warning: server is %s; this %s supports %s\n",
+	fmt.Fprintf(w, "Warning: server is %s; this %s supports %s\n",
 		caps, cliName, caps.SupportedVersions())
 }
 
@@ -107,7 +121,7 @@ func newClient(ctx context.Context, opts *clientOptions) (*client.Client, error)
 	if err != nil {
 		return nil, err
 	}
-	opts.client = c
+	recordClient(ctx, c)
 	if opts.bootstrap {
 		// Bootstrapping after construction rather than with
 		// client.WithInitialBootstrap keeps the client, so the

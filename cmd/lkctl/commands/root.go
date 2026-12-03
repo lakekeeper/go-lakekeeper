@@ -33,8 +33,7 @@ func NewCommand() *cobra.Command {
 		SilenceErrors:     true,
 		SilenceUsage:      true,
 		DisableAutoGenTag: true,
-		PersistentPreRun: func(cmd *cobra.Command, _ []string) {
-			opts.stderr = cmd.ErrOrStderr()
+		PersistentPreRun: func(*cobra.Command, []string) {
 			log.SetFormatter(&log.TextFormatter{DisableColors: true, FullTimestamp: true})
 			if opts.debug {
 				log.SetLevel(log.DebugLevel)
@@ -85,24 +84,27 @@ func NewCommand() *cobra.Command {
 	cmd.AddCommand(newWarehouseCmd(&opts))
 	cmd.AddCommand(newWhoamiCmd(&opts))
 
-	checkSupportedVersionsAfter(cmd, &opts)
+	checkSupportedVersionsAfter(cmd)
 	return cmd
 }
 
-// checkSupportedVersionsAfter makes every command in the tree run the
-// supported-version check after its own work, whether that succeeded or
-// failed, so the warning comes before main prints the error.
-func checkSupportedVersionsAfter(cmd *cobra.Command, opts *clientOptions) {
+// checkSupportedVersionsAfter makes every command in the tree run with a
+// fresh run state in its context, then the supported-version check on its
+// stderr after its own work, whether that succeeded or failed, so the
+// warning comes before main prints the error.
+func checkSupportedVersionsAfter(cmd *cobra.Command) {
 	for _, sub := range cmd.Commands() {
-		checkSupportedVersionsAfter(sub, opts)
+		checkSupportedVersionsAfter(sub)
 	}
 	run := cmd.RunE
 	if run == nil {
 		return
 	}
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
+		state := &runState{}
+		cmd.SetContext(withRunState(cmd.Context(), state))
 		err := run(cmd, args)
-		opts.checkSupportedVersions()
+		state.checkSupportedVersions(cmd.ErrOrStderr())
 		return err
 	}
 }
