@@ -97,11 +97,9 @@ type taskQueue struct {
 	get    func(ctx context.Context, t queueTarget) (any, error)
 	// set decodes body, the JSON of the queue's Set… request, and sends it.
 	set func(ctx context.Context, t queueTarget, body []byte) error
-	// schedule schedules a task on the queue; nil for a queue without
+	// scheduler schedules tasks on the queue; nil for a queue without
 	// scheduling.
-	schedule func(ctx context.Context, t queueTarget, s queueSchedule) (*managementv1.ScheduleTaskResponse, error)
-	// steps: schedule takes optimize steps (--step).
-	steps bool
+	scheduler *queueScheduler
 }
 
 // queueSchedule is what `schedule` sends: the entity, and optionally when
@@ -148,8 +146,8 @@ var taskQueues = []taskQueue{
 		},
 		get: warehouseGet((*client.TaskQueues).ExpireSnapshotsConfig),
 		set: warehouseSet((*client.TaskQueues).SetExpireSnapshotsConfig),
-		schedule: warehouseSchedule(managementv1.NewScheduleExpireSnapshotsTaskRequest,
-			(*client.TaskQueues).ScheduleExpireSnapshots),
+		scheduler: newQueueScheduler(managementv1.NewScheduleExpireSnapshotsTaskRequest,
+			(*client.TaskQueues).ScheduleExpireSnapshots, nil),
 	},
 	{
 		use: "optimize", queue: client.QueueOptimize, scope: warehouseQueue, plus: true,
@@ -161,11 +159,10 @@ var taskQueues = []taskQueue{
 			{"target-file-size-bytes", int64Field, "Size of the data and delete files written"},
 			{"target-manifest-size-bytes", int64Field, "Size of the manifests written"},
 		},
-		get:   warehouseGet((*client.TaskQueues).OptimizeConfig),
-		set:   warehouseSet((*client.TaskQueues).SetOptimizeConfig),
-		steps: true,
-		schedule: warehouseSchedule(managementv1.NewScheduleOptimizeTaskRequest,
-			(*client.TaskQueues).ScheduleOptimize),
+		get: warehouseGet((*client.TaskQueues).OptimizeConfig),
+		set: warehouseSet((*client.TaskQueues).SetOptimizeConfig),
+		scheduler: newQueueScheduler(managementv1.NewScheduleOptimizeTaskRequest,
+			(*client.TaskQueues).ScheduleOptimize, setOptimizeSteps),
 	},
 	{
 		use: "remove-orphan-files", queue: client.QueueRemoveOrphanFiles, scope: warehouseQueue, plus: true,
@@ -181,8 +178,8 @@ var taskQueues = []taskQueue{
 		},
 		get: warehouseGet((*client.TaskQueues).RemoveOrphanFilesConfig),
 		set: warehouseSet((*client.TaskQueues).SetRemoveOrphanFilesConfig),
-		schedule: warehouseSchedule(managementv1.NewScheduleRemoveOrphanFilesTaskRequest,
-			(*client.TaskQueues).ScheduleRemoveOrphanFiles),
+		scheduler: newQueueScheduler(managementv1.NewScheduleRemoveOrphanFilesTaskRequest,
+			(*client.TaskQueues).ScheduleRemoveOrphanFiles, nil),
 	},
 }
 
@@ -229,25 +226,44 @@ type scheduleRequest interface {
 	SetScheduledFor(v time.Time)
 }
 
-// warehouseSchedule adapts scheduling a task on a Lakekeeper+ queue: it
-// builds the request with newRequest, sets --scheduled-for, and the steps
-// when the request takes them (optimize).
-func warehouseSchedule[R scheduleRequest](
+// queueScheduler schedules tasks on a Lakekeeper+ queue of a warehouse.
+// newQueueScheduler builds it.
+type queueScheduler struct {
+	schedule func(ctx context.Context, t queueTarget, s queueSchedule) (*managementv1.ScheduleTaskResponse, error)
+	// steps: the tasks take optimize steps, so schedule has --step.
+	steps bool
+}
+
+// newQueueScheduler adapts scheduling a task on a Lakekeeper+ queue: it
+// builds the request with newRequest and sets --scheduled-for. setSteps sets
+// the --step values on the request of a queue whose tasks take optimize
+// steps; it is nil for the others, whose schedule has no --step.
+func newQueueScheduler[R scheduleRequest](
 	newRequest func(managementv1.WarehouseTaskEntityId) R,
 	schedule func(*client.TaskQueues, context.Context, string, R) (*managementv1.ScheduleTaskResponse, error),
-) func(context.Context, queueTarget, queueSchedule) (*managementv1.ScheduleTaskResponse, error) {
-	return func(ctx context.Context, t queueTarget, s queueSchedule) (*managementv1.ScheduleTaskResponse, error) {
-		req := newRequest(s.entity)
-		if s.scheduledFor != nil {
-			req.SetScheduledFor(*s.scheduledFor)
-		}
-		if withSteps, ok := any(req).(interface {
-			SetPayload(v managementv1.ScheduleOptimizeTaskRequestPayload)
-		}); ok && len(s.steps) > 0 {
-			withSteps.SetPayload(managementv1.ScheduleOptimizeTaskRequestPayload{Steps: s.steps})
-		}
-		return schedule(t.c.TaskQueues, ctx, t.warehouseID, req)
+	setSteps func(R, []managementv1.OptimizeStep),
+) *queueScheduler {
+	return &queueScheduler{
+		steps: setSteps != nil,
+		schedule: func(ctx context.Context, t queueTarget, s queueSchedule) (*managementv1.ScheduleTaskResponse, error) {
+			req := newRequest(s.entity)
+			if s.scheduledFor != nil {
+				req.SetScheduledFor(*s.scheduledFor)
+			}
+			// Only --step gives steps, and only a setSteps adds --step.
+			if len(s.steps) > 0 {
+				setSteps(req, s.steps)
+			}
+			return schedule(t.c.TaskQueues, ctx, t.warehouseID, req)
+		},
 	}
+}
+
+// setOptimizeSteps sets the steps an optimize task runs.
+func setOptimizeSteps(req *managementv1.ScheduleOptimizeTaskRequest, steps []managementv1.OptimizeStep) {
+	payload := managementv1.NewScheduleOptimizeTaskRequestPayload()
+	payload.SetSteps(steps)
+	req.SetPayload(*payload)
 }
 
 func newTaskQueueCmd(opts *clientOptions) *cobra.Command {
@@ -284,7 +300,7 @@ func newQueueCmd(opts *clientOptions, q taskQueue) *cobra.Command {
 	}
 	cmd.AddCommand(newQueueGetCmd(opts, q))
 	cmd.AddCommand(newQueueSetCmd(opts, q))
-	if q.schedule != nil {
+	if q.scheduler != nil {
 		cmd.AddCommand(newQueueScheduleCmd(opts, q))
 	}
 	return cmd
@@ -381,18 +397,14 @@ func newQueueScheduleCmd(opts *clientOptions, q taskQueue) *cobra.Command {
 		steps        []string
 	)
 	short := lakekeeperPlus("Schedule a " + string(q.queue) + " task for a table")
-	long := short + "\n\n" +
-		"The task runs on the next worker poll, or at --scheduled-for (RFC 3339, within about a year). " +
-		"The warehouse and table configuration still apply; the server rejects the task when they disable it."
-	if q.steps {
-		long += "\n\nWithout --step the server runs its default steps. Steps: " + optimizeStepNames() + "."
-	}
 
 	cmd := &cobra.Command{
 		Use:   "schedule <warehouse-id> <table-id>",
 		Short: short,
-		Long:  long,
-		Args:  cobra.ExactArgs(2),
+		Long: short + "\n\n" +
+			"The task runs on the next worker poll, or at --scheduled-for (RFC 3339, within about a year). " +
+			"The warehouse and table configuration still apply; the server rejects the task when they disable it.",
+		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s := queueSchedule{
 				entity: managementv1.WarehouseTaskEntityIdTableAsWarehouseTaskEntityId(
@@ -421,7 +433,7 @@ func newQueueScheduleCmd(opts *clientOptions, q taskQueue) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			resp, err := q.schedule(ctx, queueTarget{c: c, warehouseID: args[0]}, s)
+			resp, err := q.scheduler.schedule(ctx, queueTarget{c: c, warehouseID: args[0]}, s)
 			if err != nil {
 				return err
 			}
@@ -435,7 +447,8 @@ func newQueueScheduleCmd(opts *clientOptions, q taskQueue) *cobra.Command {
 
 	cmd.Flags().StringVarP(&output, "output", "o", "text", "Output format. One of: json|text")
 	cmd.Flags().StringVar(&scheduledFor, "scheduled-for", "", "When the task runs, in RFC 3339; default: the next worker poll")
-	if q.steps {
+	if q.scheduler.steps {
+		cmd.Long += "\n\nWithout --step the server runs its default steps. Steps: " + optimizeStepNames() + "."
 		cmd.Flags().StringArrayVar(&steps, "step", nil, "Optimize step to run; repeat for several. One of: "+optimizeStepNames())
 	}
 	return cmd
