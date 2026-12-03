@@ -218,22 +218,12 @@ func (c *Client) catalogTransportFactory(tlsConfig *tls.Config) (http.RoundTripp
 }
 
 func (c *Client) runBootstrap(ctx context.Context, s settings) error {
-	info, err := c.Server.Info(ctx)
-	if err != nil {
-		return fmt.Errorf("bootstrap: %w", err)
-	}
-	if info.GetBootstrapped() {
-		return nil
-	}
-
 	req := managementv1.NewBootstrapRequest(true)
-	isOp := s.bootstrapAsOperator
-	req.IsOperator = &isOp
+	req.SetIsOperator(s.bootstrapAsOperator)
 	if s.bootstrapUserType != nil {
 		req.SetUserType(*s.bootstrapUserType)
 	}
-
-	return c.Server.Bootstrap(ctx, req)
+	return c.Server.BootstrapIfNeeded(ctx, req)
 }
 
 // newHTTPClient builds the client the generated APIClient sends through:

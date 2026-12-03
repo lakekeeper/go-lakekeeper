@@ -172,12 +172,16 @@ Key points:
 ## Bootstrap Flow
 
 When `WithInitialBootstrap(true, isOperator, userType)` is passed to
-`NewWithAuthSource`, the client calls the server façade's `Server.Info`
-during construction; if the server reports `bootstrapped: false`, it then
-calls `Server.Bootstrap` automatically. An already bootstrapped server is
-left alone. This happens at most once per client instance (see
+`NewWithAuthSource`, the client calls `Server.BootstrapIfNeeded` during
+construction: it reads `Server.Info`, and if the server reports
+`bootstrapped: false`, it calls `Server.Bootstrap`. An already bootstrapped
+server is left alone. This happens at most once per client instance (see
 [`pkg/client/client.go`](../pkg/client/client.go) → `runBootstrap`), and a
 failure fails construction with the façade's `*client.APIError`.
+
+`Server.BootstrapIfNeeded` can also be called on a constructed client.
+`lkctl --bootstrap` does that, so it keeps the client, and with it the
+capabilities the server info filled, when bootstrapping fails.
 
 If the first argument is `false` (the user did not accept the terms of
 use), the option is a no-op — the constructor never calls `Info` or

@@ -109,29 +109,18 @@ func newClient(ctx context.Context, opts *clientOptions) (*client.Client, error)
 	}
 	opts.client = c
 	if opts.bootstrap {
-		if err := bootstrap(ctx, c); err != nil {
+		// Bootstrapping after construction rather than with
+		// client.WithInitialBootstrap keeps the client, so the
+		// supported-version check sees the server info even when
+		// bootstrapping fails.
+		req := managementv1.NewBootstrapRequest(true)
+		req.SetIsOperator(true)
+		req.SetUserType(managementv1.USERTYPE_APPLICATION)
+		if err := c.Server.BootstrapIfNeeded(ctx, req); err != nil {
 			return nil, err
 		}
 	}
 	return c, nil
-}
-
-// bootstrap bootstraps the server as an operator application, unless it is
-// bootstrapped already: what client.WithInitialBootstrap does, but after
-// construction, so the supported-version check sees the server info even
-// when bootstrapping fails.
-func bootstrap(ctx context.Context, c *client.Client) error {
-	info, err := c.Server.Info(ctx)
-	if err != nil {
-		return fmt.Errorf("bootstrap: %w", err)
-	}
-	if info.GetBootstrapped() {
-		return nil
-	}
-	req := managementv1.NewBootstrapRequest(true)
-	req.SetIsOperator(true)
-	req.SetUserType(managementv1.USERTYPE_APPLICATION)
-	return c.Server.Bootstrap(ctx, req)
 }
 
 func buildAuthSource(ctx context.Context, opts *clientOptions) (core.AuthSource, error) {

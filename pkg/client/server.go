@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 
 	managementv1 "github.com/lakekeeper/go-lakekeeper/pkg/apis/management/v1"
@@ -47,8 +48,9 @@ func (s *Server) fetchInfo(ctx context.Context) (*managementv1.ServerInfo, *Capa
 
 // Bootstrap performs initial server setup with the calling principal.
 // An already bootstrapped server rejects it with a
-// 400 *APIError; check Info's bootstrapped flag first, or use
-// WithInitialBootstrap, which does that at construction time.
+// 400 *APIError; use BootstrapIfNeeded, which checks Info's bootstrapped
+// flag first, or WithInitialBootstrap, which does that at construction
+// time.
 func (s *Server) Bootstrap(ctx context.Context, req *managementv1.BootstrapRequest) error {
 	const op = "bootstrap"
 	if req == nil {
@@ -56,4 +58,22 @@ func (s *Server) Bootstrap(ctx context.Context, req *managementv1.BootstrapReque
 	}
 	resp, err := s.api.Bootstrap(ctx).BootstrapRequest(*req).Execute()
 	return gatedError(ctx, s.gate, op, err, resp)
+}
+
+// BootstrapIfNeeded bootstraps the server with req unless Info reports it
+// bootstrapped already. The server info it reads fills the Client's
+// capabilities (see CachedCapabilities) even when the bootstrap fails.
+// Errors start with "bootstrap: ".
+func (s *Server) BootstrapIfNeeded(ctx context.Context, req *managementv1.BootstrapRequest) error {
+	if req == nil {
+		return errors.New("bootstrap: request must not be nil")
+	}
+	info, err := s.Info(ctx)
+	if err != nil {
+		return fmt.Errorf("bootstrap: %w", err)
+	}
+	if info.GetBootstrapped() {
+		return nil
+	}
+	return s.Bootstrap(ctx, req)
 }
