@@ -3,14 +3,14 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "System context: go-lakekeeper",
-    "output": ".archify/architecture-system-context-20261203-142339/system-context.html",
+    "output": ".archify/architecture-system-context-20261203-143202/system-context.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:lakekeeper/go-lakekeeper.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "3a97c2f541a67db40cd374366433deac80b628b1"
+      "revision": "8a53ee606a54724120cc922ec7295136beb5c5bb"
     },
     "legend": {
       "entries": {
@@ -178,7 +178,7 @@
       "pos": [970, 740],
       "size": [150, 64],
       "sources": [
-        { "path": "pkg/storage/profile/profile.go", "line": 1, "end_line": 34, "label": "S3, GCS and ADLS profiles" },
+        { "path": "pkg/storage/profile/profile.go", "line": 1, "end_line": 35, "label": "S3, GCS and ADLS profiles" },
         { "path": "docker-compose.yml", "line": 259, "end_line": 264, "label": "MinIO in the compose stack" }
       ]
     }
