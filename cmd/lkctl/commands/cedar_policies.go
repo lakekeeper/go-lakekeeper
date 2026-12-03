@@ -2,10 +2,8 @@ package commands
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
-	"os"
 	"text/tabwriter"
 	"time"
 
@@ -175,7 +173,7 @@ func newCedarScopeApplyCmd(opts *clientOptions, s *cedarScope, project *string) 
 		Args: s.resource.nArgs(0),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			id, _ := s.resource.split(args)
-			req, err := readApplyScopePoliciesRequest(cmd, file)
+			req, err := decodeFileFlag[managementv1.ApplyScopePoliciesRequest](cmd, file, "apply request")
 			if err != nil {
 				return err
 			}
@@ -207,25 +205,6 @@ func newCedarScopeApplyCmd(opts *clientOptions, s *cedarScope, project *string) 
 	addBreakGlassFlag(cmd, &breakGlass)
 	cmd.Flags().StringVarP(&output, "output", "o", "text", "Output format. One of: json|text")
 	return cmd
-}
-
-func readApplyScopePoliciesRequest(cmd *cobra.Command, file string) (*managementv1.ApplyScopePoliciesRequest, error) {
-	var reader io.Reader
-	if file == "-" {
-		reader = cmd.InOrStdin()
-	} else {
-		f, err := os.Open(file)
-		if err != nil {
-			return nil, fmt.Errorf("open apply request: %w", err)
-		}
-		defer f.Close()
-		reader = f
-	}
-	var req managementv1.ApplyScopePoliciesRequest
-	if err := json.NewDecoder(reader).Decode(&req); err != nil {
-		return nil, fmt.Errorf("decode apply request: %w", err)
-	}
-	return &req, nil
 }
 
 func newCedarBreakGlassStatusCmd(opts *clientOptions) *cobra.Command {
