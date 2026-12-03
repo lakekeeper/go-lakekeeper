@@ -75,7 +75,7 @@ func (q *TaskQueues) TabularPurgeConfig(ctx context.Context, warehouseID string)
 func (q *TaskQueues) SetTabularPurgeConfig(ctx context.Context, warehouseID string, req *managementv1.SetPurgeQueueConfig) error {
 	const op = "set tabular_purge queue config"
 	if req == nil {
-		return nilRequest(op)
+		return errors.New(op + ": request must not be nil")
 	}
 	resp, err := q.api.SetTaskQueueConfigTabularPurge(ctx, warehouseID).SetPurgeQueueConfig(*req).Execute()
 	return gatedError(ctx, q.lakekeeperQueue(), op, err, resp)
@@ -93,7 +93,7 @@ func (q *TaskQueues) SoftDeletionConfig(ctx context.Context, warehouseID string)
 func (q *TaskQueues) SetSoftDeletionConfig(ctx context.Context, warehouseID string, req *managementv1.SetSoftDeletionQueueConfig) error {
 	const op = "set soft_deletion queue config"
 	if req == nil {
-		return nilRequest(op)
+		return errors.New(op + ": request must not be nil")
 	}
 	resp, err := q.api.SetTaskQueueConfigSoftDeletion(ctx, warehouseID).SetSoftDeletionQueueConfig(*req).Execute()
 	return gatedError(ctx, q.lakekeeperQueue(), op, err, resp)
@@ -118,7 +118,7 @@ func (q *TaskQueues) TaskLogCleanupConfig(ctx context.Context, callOpts ...CallO
 func (q *TaskQueues) SetTaskLogCleanupConfig(ctx context.Context, req *managementv1.SetTaskLogCleanupConfig, callOpts ...CallOption) error {
 	const op = "set task_log_cleanup queue config"
 	if req == nil {
-		return nilRequest(op)
+		return errors.New(op + ": request must not be nil")
 	}
 	call, err := withProject(op, q.api.SetProjectTaskQueueConfigTaskLogCleanup(ctx), callOpts)
 	if err != nil {
@@ -141,7 +141,7 @@ func (q *TaskQueues) ExpireSnapshotsConfig(ctx context.Context, warehouseID stri
 func (q *TaskQueues) SetExpireSnapshotsConfig(ctx context.Context, warehouseID string, req *managementv1.SetExpireSnapshotsQueueConfig) error {
 	const op = "set expire_snapshots queue config"
 	if req == nil {
-		return nilRequest(op)
+		return errors.New(op + ": request must not be nil")
 	}
 	resp, err := q.api.SetTaskQueueConfigExpireSnapshots(ctx, warehouseID).SetExpireSnapshotsQueueConfig(*req).Execute()
 	return gatedError(ctx, q.plusQueue(QueueExpireSnapshots), op, err, resp)
@@ -160,7 +160,7 @@ func (q *TaskQueues) OptimizeConfig(ctx context.Context, warehouseID string) (*m
 func (q *TaskQueues) SetOptimizeConfig(ctx context.Context, warehouseID string, req *managementv1.SetOptimizeQueueConfig) error {
 	const op = "set optimize queue config"
 	if req == nil {
-		return nilRequest(op)
+		return errors.New(op + ": request must not be nil")
 	}
 	resp, err := q.api.SetTaskQueueConfigOptimize(ctx, warehouseID).SetOptimizeQueueConfig(*req).Execute()
 	return gatedError(ctx, q.plusQueue(QueueOptimize), op, err, resp)
@@ -179,7 +179,7 @@ func (q *TaskQueues) RemoveOrphanFilesConfig(ctx context.Context, warehouseID st
 func (q *TaskQueues) SetRemoveOrphanFilesConfig(ctx context.Context, warehouseID string, req *managementv1.SetRemoveOrphanFilesQueueConfig) error {
 	const op = "set remove_orphan_files queue config"
 	if req == nil {
-		return nilRequest(op)
+		return errors.New(op + ": request must not be nil")
 	}
 	resp, err := q.api.SetTaskQueueConfigRemoveOrphanFiles(ctx, warehouseID).SetRemoveOrphanFilesQueueConfig(*req).Execute()
 	return gatedError(ctx, q.plusQueue(QueueRemoveOrphanFiles), op, err, resp)
@@ -191,7 +191,7 @@ func (q *TaskQueues) SetRemoveOrphanFilesConfig(ctx context.Context, warehouseID
 func (q *TaskQueues) ScheduleExpireSnapshots(ctx context.Context, warehouseID string, req *managementv1.ScheduleExpireSnapshotsTaskRequest) (*managementv1.ScheduleTaskResponse, error) {
 	const op = "schedule expire_snapshots task"
 	if req == nil {
-		return nil, nilRequest(op)
+		return nil, errors.New(op + ": request must not be nil")
 	}
 	out, resp, err := q.api.ScheduleTaskExpireSnapshots(ctx, warehouseID).ScheduleExpireSnapshotsTaskRequest(*req).Execute()
 	return gatedResult(ctx, q.plusQueue(QueueExpireSnapshots), op, out, resp, err)
@@ -204,7 +204,7 @@ func (q *TaskQueues) ScheduleExpireSnapshots(ctx context.Context, warehouseID st
 func (q *TaskQueues) ScheduleOptimize(ctx context.Context, warehouseID string, req *managementv1.ScheduleOptimizeTaskRequest) (*managementv1.ScheduleTaskResponse, error) {
 	const op = "schedule optimize task"
 	if req == nil {
-		return nil, nilRequest(op)
+		return nil, errors.New(op + ": request must not be nil")
 	}
 	out, resp, err := q.api.ScheduleTaskOptimize(ctx, warehouseID).ScheduleOptimizeTaskRequest(*req).Execute()
 	return gatedResult(ctx, q.plusQueue(QueueOptimize), op, out, resp, err)
@@ -216,7 +216,7 @@ func (q *TaskQueues) ScheduleOptimize(ctx context.Context, warehouseID string, r
 func (q *TaskQueues) ScheduleRemoveOrphanFiles(ctx context.Context, warehouseID string, req *managementv1.ScheduleRemoveOrphanFilesTaskRequest) (*managementv1.ScheduleTaskResponse, error) {
 	const op = "schedule remove_orphan_files task"
 	if req == nil {
-		return nil, nilRequest(op)
+		return nil, errors.New(op + ": request must not be nil")
 	}
 	out, resp, err := q.api.ScheduleTaskRemoveOrphanFiles(ctx, warehouseID).ScheduleRemoveOrphanFilesTaskRequest(*req).Execute()
 	return gatedResult(ctx, q.plusQueue(QueueRemoveOrphanFiles), op, out, resp, err)
@@ -264,8 +264,4 @@ func nothingSet(out any) bool {
 		}
 	}
 	return true
-}
-
-func nilRequest(op string) error {
-	return errors.New(op + ": request must not be nil")
 }
