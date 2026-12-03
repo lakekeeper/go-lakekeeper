@@ -208,7 +208,7 @@ test-spec-breaking-changes: ## Test the breaking-change report against fixture s
 	@OASDIFF="$(OASDIFF)" ./scripts/spec-breaking-changes_test.sh
 
 # renovate: datasource=pypi depName=graphifyy
-GRAPHIFY_VERSION ?= 0.9.119
+GRAPHIFY_VERSION ?= 0.9.124
 
 GRAPHIFY = uvx --from 'graphifyy==$(GRAPHIFY_VERSION)' graphify
 
