@@ -421,7 +421,7 @@ func newQueueScheduleCmd(opts *clientOptions, q taskQueue) *cobra.Command {
 			if output == "json" {
 				return printJSON(cmd.OutOrStdout(), resp)
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "Task %s scheduled on queue %s for table %s\n", resp.TaskId, q.queue, args[1])
+			fmt.Fprintf(cmd.OutOrStdout(), "Task %s scheduled on queue %s for table %s\n", resp.GetTaskId(), q.queue, args[1])
 			return nil
 		},
 	}

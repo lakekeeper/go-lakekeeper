@@ -263,11 +263,11 @@ func cedarResolveResource(args []string) (managementv1.CedarResolveResource, err
 // formatCedarSource renders a source's config as "file <path>" or
 // "configmap <name>".
 func formatCedarSource(cfg managementv1.CedarSourceConfig) string {
-	switch {
-	case cfg.CedarSourceConfigFile != nil:
-		return "file " + cfg.CedarSourceConfigFile.GetFilePath()
-	case cfg.CedarSourceConfigKubernetesConfigMap != nil:
-		return "configmap " + cfg.CedarSourceConfigKubernetesConfigMap.GetConfigmapName()
+	switch src := cfg.GetActualInstance().(type) {
+	case *managementv1.CedarSourceConfigFile:
+		return "file " + src.GetFilePath()
+	case *managementv1.CedarSourceConfigKubernetesConfigMap:
+		return "configmap " + src.GetConfigmapName()
 	default:
 		return ""
 	}
@@ -281,7 +281,7 @@ func printCedarPolicySources(w io.Writer, sources []managementv1.CedarPolicySour
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(tw, "SOURCE ID\tTIER\tPOLICIES\tSOURCE")
 	for _, s := range sources {
-		fmt.Fprintf(tw, "%s\t%s\t%d\t%s\n", s.GetSourceId(), s.GetTier(), s.GetPolicyCount(), formatCedarSource(s.Config))
+		fmt.Fprintf(tw, "%s\t%s\t%d\t%s\n", s.GetSourceId(), s.GetTier(), s.GetPolicyCount(), formatCedarSource(s.GetConfig()))
 	}
 	return tw.Flush()
 }
@@ -294,7 +294,7 @@ func printCedarEntitySources(w io.Writer, sources []managementv1.CedarEntitySour
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(tw, "SOURCE ID\tENTITIES\tSOURCE")
 	for _, s := range sources {
-		fmt.Fprintf(tw, "%s\t%d\t%s\n", s.GetSourceId(), s.GetEntityCount(), formatCedarSource(s.Config))
+		fmt.Fprintf(tw, "%s\t%d\t%s\n", s.GetSourceId(), s.GetEntityCount(), formatCedarSource(s.GetConfig()))
 	}
 	return tw.Flush()
 }
@@ -305,10 +305,11 @@ func printCedarPolicies(w io.Writer, resp *managementv1.GetCedarPoliciesResponse
 	} else {
 		tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 		fmt.Fprintln(tw, "EFFECT\tPRINCIPAL\tACTION\tRESOURCE")
-		for i := range resp.GetPolicies() {
-			p := &resp.Policies[i]
+		policies := resp.GetPolicies()
+		for i := range policies {
+			p := &policies[i]
 			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", p.GetEffect(),
-				formatCedarScope(p.Principal), formatCedarScope(p.Action), formatCedarScope(p.Resource))
+				formatCedarScope(p.GetPrincipal()), formatCedarScope(p.GetAction()), formatCedarScope(p.GetResource()))
 		}
 		if err := tw.Flush(); err != nil {
 			return err
@@ -330,20 +331,21 @@ func formatCedarScope(s managementv1.CedarPolicyScopeConstraint) string {
 		return "All"
 	case op == "is":
 		out := "is " + s.GetEntityType()
-		if target := formatCedarInTarget(s.In); target != "" {
+		if target := formatCedarInTarget(s.GetIn()); target != "" {
 			out += " in " + target
 		}
 		return out
-	case s.Entity != nil:
-		return op + " " + formatCedarUID(*s.Entity)
-	case s.Entities != nil:
-		uids := make([]string, len(s.Entities))
-		for i, e := range s.Entities {
+	case s.HasEntity():
+		return op + " " + formatCedarUID(s.GetEntity())
+	case s.HasEntities():
+		entities := s.GetEntities()
+		uids := make([]string, len(entities))
+		for i, e := range entities {
 			uids[i] = formatCedarUID(e)
 		}
 		return op + " [" + strings.Join(uids, ", ") + "]"
-	case s.Slot != nil:
-		return op + " " + *s.Slot
+	case s.HasSlot():
+		return op + " " + s.GetSlot()
 	default:
 		return op
 	}
@@ -373,7 +375,8 @@ func printCedarEntities(w io.Writer, wide bool, resp *managementv1.ResolveCedarE
 	fmt.Fprintln(tw, "TYPE\tID\tPARENTS")
 	hidden := 0
 	for _, e := range resp.GetEntities() {
-		if !wide && e.Uid.GetType() == cedarActionType {
+		uid := e.GetUid()
+		if !wide && uid.GetType() == cedarActionType {
 			hidden++
 			continue
 		}
@@ -381,7 +384,7 @@ func printCedarEntities(w io.Writer, wide bool, resp *managementv1.ResolveCedarE
 		for i, p := range e.GetParents() {
 			parents[i] = formatCedarUID(p)
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\n", e.Uid.GetType(), e.Uid.GetId(), strings.Join(parents, ", "))
+		fmt.Fprintf(tw, "%s\t%s\t%s\n", uid.GetType(), uid.GetId(), strings.Join(parents, ", "))
 	}
 	if err := tw.Flush(); err != nil {
 		return err
