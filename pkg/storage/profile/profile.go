@@ -27,7 +27,8 @@ const (
 	StorageProfileTypeGCS  = "gcs"
 	StorageProfileTypeADLS = "adls"
 
-	// StorageProfileTypeMemory is the in-memory storage of Lakekeeper+.
+	// StorageProfileTypeMemory is the in-memory storage in the Lakekeeper+
+	// spec, which only test builds of the server offer.
 	StorageProfileTypeMemory  = "memory"
 	StorageProfileTypeOneLake = "onelake"
 	StorageProfileTypeStackit = "stackit"
@@ -74,8 +75,9 @@ func AsADLS(sp managementv1.StorageProfile) (*managementv1.StorageProfileAdls, b
 	return sp.StorageProfileAdls, true
 }
 
-// AsMemory returns the in-memory variant (Lakekeeper+) of a StorageProfile
-// union, or (nil, false) if the union holds a different variant.
+// AsMemory returns the in-memory variant of a StorageProfile union, or
+// (nil, false) if the union holds a different variant. The variant is in the
+// Lakekeeper+ spec, but only test builds of the server offer it.
 func AsMemory(sp managementv1.StorageProfile) (*managementv1.StorageProfileMemory, bool) {
 	if sp.StorageProfileMemory == nil {
 		return nil, false

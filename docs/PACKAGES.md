@@ -772,8 +772,10 @@ The accessors return `(*<variant>, false)` when the union holds a
 different variant, replacing the
 `if wh.StorageProfile.StorageProfileS3 != nil { … }` ladder.
 
-`AsMemory` (Lakekeeper+), `AsOneLake` and `AsStackit` read the other
-variants; they have no builders.
+`AsMemory`, `AsOneLake` and `AsStackit` read the other variants; they have
+no builders. The `memory` variant comes from the Lakekeeper+ spec, which is
+generated with every server feature on. Release builds of the server leave
+it out and reject a `memory` profile, so only a test build returns one.
 
 `profile.AsS3` / `AsGCS` / `AsADLS` / `AsMemory` / `AsOneLake` / `AsStackit`
 and `credential.AsS3AccessKey` / `AsS3AwsSystemIdentity` / etc. are also

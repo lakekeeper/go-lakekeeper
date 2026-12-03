@@ -234,8 +234,9 @@ subcommands address a warehouse by its id and ignore `-p`.
 
 `list` and `get` print each warehouse's storage family in the `STORAGE`
 column: the `type` of its storage profile, one of `s3`, `gcs`, `adls`,
-`onelake`, `stackit` or `memory` (Lakekeeper+ only), and `unknown` for any
-other.
+`onelake`, `stackit` or `memory`, and `unknown` for any other. `memory` is
+in the Lakekeeper+ spec, but release builds of the server leave it out, so
+only a test build reports it.
 
 ```sh
 # List warehouses in a project (filter with --status active|inactive, repeatable)
