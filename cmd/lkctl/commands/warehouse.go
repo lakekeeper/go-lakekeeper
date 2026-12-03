@@ -576,18 +576,22 @@ func printWarehouseStatistics(w io.Writer, stats ...managementv1.WarehouseStatis
 // "memory", "onelake" or "stackit") of the populated StorageProfile variant.
 // Falls back to "unknown".
 func storageFamily(sp managementv1.StorageProfile) string {
-	switch {
-	case sp.StorageProfileS3 != nil:
+	if _, ok := profile.AsS3(sp); ok {
 		return profile.StorageProfileTypeS3
-	case sp.StorageProfileGcs != nil:
+	}
+	if _, ok := profile.AsGCS(sp); ok {
 		return profile.StorageProfileTypeGCS
-	case sp.StorageProfileAdls != nil:
+	}
+	if _, ok := profile.AsADLS(sp); ok {
 		return profile.StorageProfileTypeADLS
-	case sp.StorageProfileMemory != nil:
+	}
+	if _, ok := profile.AsMemory(sp); ok {
 		return profile.StorageProfileTypeMemory
-	case sp.StorageProfileOneLake != nil:
+	}
+	if _, ok := profile.AsOneLake(sp); ok {
 		return profile.StorageProfileTypeOneLake
-	case sp.StorageProfileStackit != nil:
+	}
+	if _, ok := profile.AsStackit(sp); ok {
 		return profile.StorageProfileTypeStackit
 	}
 	return "unknown"
