@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+
+	"github.com/lakekeeper/go-lakekeeper/pkg/client"
 )
 
 // lakekeeperPlus marks a command's short help as needing Lakekeeper+.
@@ -15,6 +17,74 @@ import (
 // tells them apart, without contacting a server.
 func lakekeeperPlus(short string) string {
 	return short + " (Lakekeeper+)"
+}
+
+// cedarResource is what a Cedar scope command group acts on, a project or a
+// warehouse: its noun, the arguments naming it, its flags, and how a message
+// names it. The policies and the predefined-policies groups each hold one;
+// cedarProject and cedarWarehouse are its two values.
+type cedarResource struct {
+	noun string // "project" or "warehouse"
+	// idArgs are the positional arguments naming the resource: WAREHOUSEID,
+	// or none for a project, which -p chooses.
+	idArgs []string
+	// addFlags adds the group's flags: -p for a project. A warehouse names
+	// its project, so it adds none.
+	addFlags func(cmd *cobra.Command, project *string)
+	// name names the resource a command acted on, from its id or the value
+	// of -p.
+	name func(cmd *cobra.Command, id, project string) string
+}
+
+var (
+	cedarProject = &cedarResource{
+		noun:     "project",
+		addFlags: addProjectFlag,
+		name: func(cmd *cobra.Command, _, project string) string {
+			if cmd.Flags().Changed("project") {
+				return "project " + project
+			}
+			return "the project" // the server's default
+		},
+	}
+	cedarWarehouse = &cedarResource{
+		noun:     "warehouse",
+		idArgs:   []string{"WAREHOUSEID"},
+		addFlags: func(*cobra.Command, *string) {},
+		name: func(_ *cobra.Command, id, _ string) string {
+			return "warehouse " + id
+		},
+	}
+)
+
+// usage is a command's usage line: the verb, the arguments naming the
+// resource, then rest.
+func (r *cedarResource) usage(verb, rest string) string {
+	return strings.Join(slices.Concat([]string{verb}, r.idArgs, strings.Fields(rest)), " ")
+}
+
+// nArgs accepts the arguments naming the resource, followed by rest more.
+func (r *cedarResource) nArgs(rest int) cobra.PositionalArgs {
+	return cobra.ExactArgs(len(r.idArgs) + rest)
+}
+
+// split splits the positional arguments into the resource's id ("" for a
+// project) and the rest.
+func (r *cedarResource) split(args []string) (string, []string) {
+	n := len(r.idArgs)
+	return firstArg(args[:n]), args[n:]
+}
+
+// cedarCallOptions maps -p (registered for a project only) and --break-glass
+// (where registered) to façade call options. A given --break-glass, even an
+// empty one, becomes WithBreakGlass, so an empty reason fails in the façade
+// instead of being dropped.
+func cedarCallOptions(cmd *cobra.Command, project, breakGlass string) []client.CallOption {
+	opts := projectFlagOptions(cmd, project)
+	if f := cmd.Flags().Lookup("break-glass"); f != nil && f.Changed {
+		opts = append(opts, client.WithBreakGlass(breakGlass))
+	}
+	return opts
 }
 
 func newCedarCmd(opts *clientOptions) *cobra.Command {

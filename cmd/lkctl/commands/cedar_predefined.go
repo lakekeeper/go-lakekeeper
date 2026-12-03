@@ -14,22 +14,24 @@ import (
 )
 
 // predefinedScope is what the project-predefined-policies and
-// warehouse-predefined-policies command groups differ in. The embedded
-// cedarScope supplies the scope's name, id argument and option mapping; its
-// policy functions are unused.
+// warehouse-predefined-policies command groups differ in: the resource they
+// act on, what reset returns it to, and the façade methods.
 type predefinedScope struct {
-	cedarScope
-	list  func(ctx context.Context, c *client.Client, id string, o *client.PredefinedPoliciesOptions, opts []client.CallOption) (*managementv1.PredefinedPoliciesResponse, error)
-	set   func(ctx context.Context, c *client.Client, id string, changes []managementv1.PredefinedPolicyChange, o *client.PredefinedPoliciesOptions, opts []client.CallOption) (*managementv1.PredefinedPoliciesResponse, error)
-	reset func(ctx context.Context, c *client.Client, id string, opts []client.CallOption) error
+	resource *cedarResource
+	use      string
+	example  string
+	// resetTo is what reset returns the predefined policies to.
+	resetTo string
+	list    func(ctx context.Context, c *client.Client, id string, o *client.PredefinedPoliciesOptions, opts []client.CallOption) (*managementv1.PredefinedPoliciesResponse, error)
+	set     func(ctx context.Context, c *client.Client, id string, changes []managementv1.PredefinedPolicyChange, o *client.PredefinedPoliciesOptions, opts []client.CallOption) (*managementv1.PredefinedPoliciesResponse, error)
+	reset   func(ctx context.Context, c *client.Client, id string, opts []client.CallOption) error
 }
 
 var projectPredefinedScope = &predefinedScope{
-	cedarScope: cedarScope{
-		use:     "project-predefined-policies",
-		noun:    "project",
-		example: "lkctl cedar project-predefined-policies",
-	},
+	resource: cedarProject,
+	use:      "project-predefined-policies",
+	example:  "lkctl cedar project-predefined-policies",
+	resetTo:  "the provided defaults",
 	list: func(ctx context.Context, c *client.Client, _ string, o *client.PredefinedPoliciesOptions, opts []client.CallOption) (*managementv1.PredefinedPoliciesResponse, error) {
 		return c.Cedar.ListProjectPredefinedPolicies(ctx, o, opts...)
 	},
@@ -42,12 +44,10 @@ var projectPredefinedScope = &predefinedScope{
 }
 
 var warehousePredefinedScope = &predefinedScope{
-	cedarScope: cedarScope{
-		use:     "warehouse-predefined-policies",
-		noun:    "warehouse",
-		idArg:   "WAREHOUSEID",
-		example: "lkctl cedar warehouse-predefined-policies set 0198618c-5be8-7a82-a0b9-1076c9dd12f0",
-	},
+	resource: cedarWarehouse,
+	use:      "warehouse-predefined-policies",
+	example:  "lkctl cedar warehouse-predefined-policies set 0198618c-5be8-7a82-a0b9-1076c9dd12f0",
+	resetTo:  "its project",
 	list: func(ctx context.Context, c *client.Client, id string, o *client.PredefinedPoliciesOptions, opts []client.CallOption) (*managementv1.PredefinedPoliciesResponse, error) {
 		return c.Cedar.ListWarehousePredefinedPolicies(ctx, id, o, opts...)
 	},
@@ -62,22 +62,18 @@ var warehousePredefinedScope = &predefinedScope{
 func newCedarPredefinedCmd(opts *clientOptions, s *predefinedScope) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   s.use,
-		Short: lakekeeperPlus("Manage the predefined Cedar policies of a " + s.noun),
+		Short: lakekeeperPlus("Manage the predefined Cedar policies of a " + s.resource.noun),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return cmd.Help()
 		},
 	}
 
-	// The warehouse names its project, so only the project scope has -p.
-	var project *string
-	if s.idArg == "" {
-		project = new(string)
-		addProjectFlag(cmd, project)
-	}
+	var project string
+	s.resource.addFlags(cmd, &project)
 
-	cmd.AddCommand(newCedarPredefinedListCmd(opts, s, project))
-	cmd.AddCommand(newCedarPredefinedSetCmd(opts, s, project))
-	cmd.AddCommand(newCedarPredefinedResetCmd(opts, s, project))
+	cmd.AddCommand(newCedarPredefinedListCmd(opts, s, &project))
+	cmd.AddCommand(newCedarPredefinedSetCmd(opts, s, &project))
+	cmd.AddCommand(newCedarPredefinedResetCmd(opts, s, &project))
 	return cmd
 }
 
@@ -90,25 +86,25 @@ func newCedarPredefinedListCmd(opts *clientOptions, s *predefinedScope, project 
 	var output, breakGlass string
 	var includePolicy bool
 
-	short := "List the predefined Cedar policies of a " + s.noun + " with their enablement"
+	short := "List the predefined Cedar policies of a " + s.resource.noun + " with their enablement"
 	cmd := &cobra.Command{
-		Use:     s.usage("list", ""),
+		Use:     s.resource.usage("list", ""),
 		Aliases: []string{"ls"},
 		Short:   lakekeeperPlus(short),
 		Long: lakekeeperPlus(short) + "\n\n" +
-			"Text output ends with whether the " + s.noun + " has decided anything itself (curated)\n" +
+			"Text output ends with whether the " + s.resource.noun + " has decided anything itself (curated)\n" +
 			"and whether the server evaluates predefined policies at all. With --break-glass,\n" +
 			"CAN TOGGLE says whether emergency access could switch each policy.",
-		Args: s.nArgs(0),
+		Args: s.resource.nArgs(0),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			id, _ := s.args(args)
+			id, _ := s.resource.split(args)
 			ctx := cmd.Context()
 			c, err := newClient(ctx, opts)
 			if err != nil {
 				return err
 			}
 			resp, err := s.list(ctx, c, id, &client.PredefinedPoliciesOptions{IncludePolicy: includePolicy},
-				s.callOptions(cmd, project, breakGlass))
+				cedarCallOptions(cmd, *project, breakGlass))
 			if err != nil {
 				return err
 			}
@@ -127,18 +123,18 @@ func newCedarPredefinedSetCmd(opts *clientOptions, s *predefinedScope, project *
 	var enable, disable []string
 	var includePolicy bool
 
-	short := "Enable or disable predefined Cedar policies of a " + s.noun
+	short := "Enable or disable predefined Cedar policies of a " + s.resource.noun
 	cmd := &cobra.Command{
-		Use:   s.usage("set", "[--enable ID]... [--disable ID]..."),
+		Use:   s.resource.usage("set", "[--enable ID]... [--disable ID]..."),
 		Short: lakekeeperPlus(short),
 		Long: lakekeeperPlus(short) + "\n\n" +
-			"Sends the changes in one request and prints the " + s.noun + "'s listing as of the write.\n" +
-			"Policies not named keep their state. The first change curates the " + s.noun + ".",
+			"Sends the changes in one request and prints the " + s.resource.noun + "'s listing as of the write.\n" +
+			"Policies not named keep their state. The first change curates the " + s.resource.noun + ".",
 		Example: fmt.Sprintf(`  # Disable one policy, enable two
   %[1]s set --disable predefined-grants-table-select --enable predefined-a,predefined-b`, s.example),
-		Args: s.nArgs(0),
+		Args: s.resource.nArgs(0),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			id, _ := s.args(args)
+			id, _ := s.resource.split(args)
 			changes := predefinedPolicyChanges(enable, disable)
 			if len(changes) == 0 {
 				return errors.New("name at least one policy with --enable or --disable")
@@ -149,7 +145,7 @@ func newCedarPredefinedSetCmd(opts *clientOptions, s *predefinedScope, project *
 				return err
 			}
 			resp, err := s.set(ctx, c, id, changes, &client.PredefinedPoliciesOptions{IncludePolicy: includePolicy},
-				s.callOptions(cmd, project, breakGlass))
+				cedarCallOptions(cmd, *project, breakGlass))
 			if err != nil {
 				return err
 			}
@@ -166,48 +162,29 @@ func newCedarPredefinedSetCmd(opts *clientOptions, s *predefinedScope, project *
 }
 
 func newCedarPredefinedResetCmd(opts *clientOptions, s *predefinedScope, project *string) *cobra.Command {
-	var follows string
-	if s.idArg == "" {
-		follows = "the provided defaults"
-	} else {
-		follows = "its project"
-	}
-	short := "Reset the predefined Cedar policies of a " + s.noun + " to " + follows
+	short := "Reset the predefined Cedar policies of a " + s.resource.noun + " to " + s.resetTo
 
 	cmd := &cobra.Command{
-		Use:   s.usage("reset", ""),
+		Use:   s.resource.usage("reset", ""),
 		Short: lakekeeperPlus(short),
 		Long: lakekeeperPlus(short) + "\n\n" +
-			"Drops every decision the " + s.noun + " has recorded about predefined policies.",
-		Args: s.nArgs(0),
+			"Drops every decision the " + s.resource.noun + " has recorded about predefined policies.",
+		Args: s.resource.nArgs(0),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			id, _ := s.args(args)
+			id, _ := s.resource.split(args)
 			ctx := cmd.Context()
 			c, err := newClient(ctx, opts)
 			if err != nil {
 				return err
 			}
-			if err := s.reset(ctx, c, id, s.callOptions(cmd, project, "")); err != nil {
+			if err := s.reset(ctx, c, id, cedarCallOptions(cmd, *project, "")); err != nil {
 				return err
 			}
-			_, err = fmt.Fprintf(cmd.OutOrStdout(), "Predefined policies of %s reset\n", s.target(cmd, id, project))
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "Predefined policies of %s reset\n", s.resource.name(cmd, id, *project))
 			return err
 		},
 	}
 	return cmd
-}
-
-// target names the scope a command acted on: the warehouse, the project
-// given with -p, or "the project" (the server's default).
-func (s *predefinedScope) target(cmd *cobra.Command, id string, project *string) string {
-	switch {
-	case s.idArg != "":
-		return s.noun + " " + id
-	case project != nil && cmd.Flags().Changed("project"):
-		return "project " + *project
-	default:
-		return "the project"
-	}
 }
 
 // predefinedPolicyChanges turns the --enable and --disable ids into changes,

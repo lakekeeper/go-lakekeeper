@@ -16,63 +16,21 @@ import (
 )
 
 // cedarScope is what the project-policies and warehouse-policies command
-// groups differ in: the scope's name, whether a warehouse id argument comes
-// first, and the façade methods. id is the warehouse id, or "" for a project.
+// groups differ in: the resource they act on, and the façade methods. id is
+// the warehouse id, or "" for a project.
 type cedarScope struct {
-	use     string
-	noun    string // "project" or "warehouse"
-	idArg   string // positional argument naming the scope, or ""
-	example string
-	list    func(ctx context.Context, c *client.Client, id string, opts []client.CallOption) (*managementv1.ScopePoliciesResponse, error)
-	get     func(ctx context.Context, c *client.Client, id, name string, opts []client.CallOption) (*managementv1.ScopePolicyEntry, error)
-	apply   func(ctx context.Context, c *client.Client, id string, req *managementv1.ApplyScopePoliciesRequest, opts []client.CallOption) (*managementv1.ApplyScopePoliciesResponse, error)
-}
-
-// callOptions maps the -p/--project flag (project scope only) and
-// --break-glass (where registered) to façade call options. A given
-// --break-glass, even an empty one, becomes WithBreakGlass, so an empty
-// reason fails in the façade instead of being dropped.
-func (s *cedarScope) callOptions(cmd *cobra.Command, project *string, breakGlass string) []client.CallOption {
-	var opts []client.CallOption
-	if project != nil {
-		opts = projectFlagOptions(cmd, *project)
-	}
-	if f := cmd.Flags().Lookup("break-glass"); f != nil && f.Changed {
-		opts = append(opts, client.WithBreakGlass(breakGlass))
-	}
-	return opts
-}
-
-// args splits the positional arguments into the scope id and the rest.
-func (s *cedarScope) args(args []string) (string, []string) {
-	if s.idArg == "" {
-		return "", args
-	}
-	return args[0], args[1:]
-}
-
-func (s *cedarScope) usage(verb, rest string) string {
-	u := verb
-	if s.idArg != "" {
-		u += " " + s.idArg
-	}
-	if rest != "" {
-		u += " " + rest
-	}
-	return u
-}
-
-func (s *cedarScope) nArgs(rest int) cobra.PositionalArgs {
-	if s.idArg != "" {
-		rest++
-	}
-	return cobra.ExactArgs(rest)
+	resource *cedarResource
+	use      string
+	example  string
+	list     func(ctx context.Context, c *client.Client, id string, opts []client.CallOption) (*managementv1.ScopePoliciesResponse, error)
+	get      func(ctx context.Context, c *client.Client, id, name string, opts []client.CallOption) (*managementv1.ScopePolicyEntry, error)
+	apply    func(ctx context.Context, c *client.Client, id string, req *managementv1.ApplyScopePoliciesRequest, opts []client.CallOption) (*managementv1.ApplyScopePoliciesResponse, error)
 }
 
 var projectCedarScope = &cedarScope{
-	use:     "project-policies",
-	noun:    "project",
-	example: "lkctl cedar project-policies",
+	resource: cedarProject,
+	use:      "project-policies",
+	example:  "lkctl cedar project-policies",
 	list: func(ctx context.Context, c *client.Client, _ string, opts []client.CallOption) (*managementv1.ScopePoliciesResponse, error) {
 		return c.Cedar.ListProjectPolicies(ctx, opts...)
 	},
@@ -85,10 +43,9 @@ var projectCedarScope = &cedarScope{
 }
 
 var warehouseCedarScope = &cedarScope{
-	use:     "warehouse-policies",
-	noun:    "warehouse",
-	idArg:   "WAREHOUSEID",
-	example: "lkctl cedar warehouse-policies apply 0198618c-5be8-7a82-a0b9-1076c9dd12f0",
+	resource: cedarWarehouse,
+	use:      "warehouse-policies",
+	example:  "lkctl cedar warehouse-policies apply 0198618c-5be8-7a82-a0b9-1076c9dd12f0",
 	list: func(ctx context.Context, c *client.Client, id string, opts []client.CallOption) (*managementv1.ScopePoliciesResponse, error) {
 		return c.Cedar.ListWarehousePolicies(ctx, id, opts...)
 	},
@@ -101,7 +58,7 @@ var warehouseCedarScope = &cedarScope{
 }
 
 func newCedarScopeCmd(opts *clientOptions, s *cedarScope) *cobra.Command {
-	short := lakekeeperPlus("Manage the Cedar policies of a " + s.noun)
+	short := lakekeeperPlus("Manage the Cedar policies of a " + s.resource.noun)
 	cmd := &cobra.Command{
 		Use:   s.use,
 		Short: short,
@@ -110,16 +67,12 @@ func newCedarScopeCmd(opts *clientOptions, s *cedarScope) *cobra.Command {
 		},
 	}
 
-	// The warehouse names its project, so only the project scope has -p.
-	var project *string
-	if s.idArg == "" {
-		project = new(string)
-		addProjectFlag(cmd, project)
-	}
+	var project string
+	s.resource.addFlags(cmd, &project)
 
-	cmd.AddCommand(newCedarScopeListCmd(opts, s, project))
-	cmd.AddCommand(newCedarScopeGetCmd(opts, s, project))
-	cmd.AddCommand(newCedarScopeApplyCmd(opts, s, project))
+	cmd.AddCommand(newCedarScopeListCmd(opts, s, &project))
+	cmd.AddCommand(newCedarScopeGetCmd(opts, s, &project))
+	cmd.AddCommand(newCedarScopeApplyCmd(opts, s, &project))
 	return cmd
 }
 
@@ -132,21 +85,21 @@ func newCedarScopeListCmd(opts *clientOptions, s *cedarScope, project *string) *
 	var output, breakGlass string
 
 	cmd := &cobra.Command{
-		Use:     s.usage("list", ""),
+		Use:     s.resource.usage("list", ""),
 		Aliases: []string{"ls"},
-		Short:   lakekeeperPlus("List the Cedar policies stored for a " + s.noun),
-		Long: lakekeeperPlus("List the Cedar policies stored for a "+s.noun) + "\n\n" +
+		Short:   lakekeeperPlus("List the Cedar policies stored for a " + s.resource.noun),
+		Long: lakekeeperPlus("List the Cedar policies stored for a "+s.resource.noun) + "\n\n" +
 			"Text output ends with the scope version and whether you can change the policies.\n" +
 			"With --break-glass, \"Can write\" says whether emergency access could change them.",
-		Args: s.nArgs(0),
+		Args: s.resource.nArgs(0),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			id, _ := s.args(args)
+			id, _ := s.resource.split(args)
 			ctx := cmd.Context()
 			c, err := newClient(ctx, opts)
 			if err != nil {
 				return err
 			}
-			resp, err := s.list(ctx, c, id, s.callOptions(cmd, project, breakGlass))
+			resp, err := s.list(ctx, c, id, cedarCallOptions(cmd, *project, breakGlass))
 			if err != nil {
 				return err
 			}
@@ -171,19 +124,19 @@ func newCedarScopeGetCmd(opts *clientOptions, s *cedarScope, project *string) *c
 	var output string
 
 	cmd := &cobra.Command{
-		Use:   s.usage("get", "NAME"),
-		Short: lakekeeperPlus("Get a Cedar policy stored for a " + s.noun + ", by name"),
-		Long: lakekeeperPlus("Get a Cedar policy stored for a "+s.noun+", by name") + "\n\n" +
+		Use:   s.resource.usage("get", "NAME"),
+		Short: lakekeeperPlus("Get a Cedar policy stored for a " + s.resource.noun + ", by name"),
+		Long: lakekeeperPlus("Get a Cedar policy stored for a "+s.resource.noun+", by name") + "\n\n" +
 			"JSON output includes the policy itself, as Cedar's JSON policy format.",
-		Args: s.nArgs(1),
+		Args: s.resource.nArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			id, rest := s.args(args)
+			id, rest := s.resource.split(args)
 			ctx := cmd.Context()
 			c, err := newClient(ctx, opts)
 			if err != nil {
 				return err
 			}
-			policy, err := s.get(ctx, c, id, rest[0], s.callOptions(cmd, project, ""))
+			policy, err := s.get(ctx, c, id, rest[0], cedarCallOptions(cmd, *project, ""))
 			if err != nil {
 				return err
 			}
@@ -207,9 +160,9 @@ func newCedarScopeApplyCmd(opts *clientOptions, s *cedarScope, project *string) 
 	var file, output, breakGlass string
 
 	cmd := &cobra.Command{
-		Use:   s.usage("apply", "-f FILE"),
-		Short: lakekeeperPlus("Create, update and delete the Cedar policies of a " + s.noun),
-		Long: lakekeeperPlus("Create, update and delete the Cedar policies of a "+s.noun) + "\n\n" +
+		Use:   s.resource.usage("apply", "-f FILE"),
+		Short: lakekeeperPlus("Create, update and delete the Cedar policies of a " + s.resource.noun),
+		Long: lakekeeperPlus("Create, update and delete the Cedar policies of a "+s.resource.noun) + "\n\n" +
 			"Reads an apply request (JSON) from a file, or from stdin with -f -, and applies it\n" +
 			"in one transaction. The request has the fields of the Management API's apply\n" +
 			"request: writes (policies in Cedar's JSON policy format), deletes, replace,\n" +
@@ -219,9 +172,9 @@ func newCedarScopeApplyCmd(opts *clientOptions, s *cedarScope, project *string) 
 
   # From stdin, previewing the changes
   jq '.["dry-run"] = true' policies.json | %[1]s apply -f -`, s.example),
-		Args: s.nArgs(0),
+		Args: s.resource.nArgs(0),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			id, _ := s.args(args)
+			id, _ := s.resource.split(args)
 			req, err := readApplyScopePoliciesRequest(cmd, file)
 			if err != nil {
 				return err
@@ -231,7 +184,7 @@ func newCedarScopeApplyCmd(opts *clientOptions, s *cedarScope, project *string) 
 			if err != nil {
 				return err
 			}
-			resp, err := s.apply(ctx, c, id, req, s.callOptions(cmd, project, breakGlass))
+			resp, err := s.apply(ctx, c, id, req, cedarCallOptions(cmd, *project, breakGlass))
 			if err != nil {
 				return err
 			}
