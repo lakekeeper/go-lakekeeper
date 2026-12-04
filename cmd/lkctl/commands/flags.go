@@ -1,6 +1,10 @@
 package commands
 
 import (
+	"encoding/json"
+	"fmt"
+	"os"
+
 	"github.com/spf13/cobra"
 
 	"github.com/lakekeeper/go-lakekeeper/pkg/client"
@@ -43,6 +47,26 @@ func projectFlagOptions(cmd *cobra.Command, project string) []client.CallOption 
 		return nil
 	}
 	return []client.CallOption{client.WithProject(project)}
+}
+
+// decodeFileFlag decodes the JSON input a -f flag names: the file, or the
+// command's stdin for "-". what names the input in errors: "open <what>: …",
+// "decode <what>: …".
+func decodeFileFlag[T any](cmd *cobra.Command, file, what string) (*T, error) {
+	r := cmd.InOrStdin()
+	if file != "-" {
+		f, err := os.Open(file)
+		if err != nil {
+			return nil, fmt.Errorf("open %s: %w", what, err)
+		}
+		defer f.Close()
+		r = f
+	}
+	var v T
+	if err := json.NewDecoder(r).Decode(&v); err != nil {
+		return nil, fmt.Errorf("decode %s: %w", what, err)
+	}
+	return &v, nil
 }
 
 func addListFlags(cmd *cobra.Command, opts *listOpts) {
