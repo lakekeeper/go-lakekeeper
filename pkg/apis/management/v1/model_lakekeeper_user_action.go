@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // LakekeeperUserAction - struct for LakekeeperUserAction
@@ -66,6 +68,9 @@ func (dst *LakekeeperUserAction) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperUserActionDelete
 		err = json.Unmarshal(data, &dst.LakekeeperUserActionDelete)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperUserActionDelete)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperUserActionDelete, return on the first match
 		} else {
 			dst.LakekeeperUserActionDelete = nil
@@ -77,6 +82,9 @@ func (dst *LakekeeperUserAction) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "read" {
 		// try to unmarshal JSON data into LakekeeperUserActionRead
 		err = json.Unmarshal(data, &dst.LakekeeperUserActionRead)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperUserActionRead)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperUserActionRead, return on the first match
 		} else {
@@ -90,6 +98,9 @@ func (dst *LakekeeperUserAction) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperUserActionReadRoleAssignments
 		err = json.Unmarshal(data, &dst.LakekeeperUserActionReadRoleAssignments)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperUserActionReadRoleAssignments)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperUserActionReadRoleAssignments, return on the first match
 		} else {
 			dst.LakekeeperUserActionReadRoleAssignments = nil
@@ -101,6 +112,9 @@ func (dst *LakekeeperUserAction) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "update" {
 		// try to unmarshal JSON data into LakekeeperUserActionUpdate
 		err = json.Unmarshal(data, &dst.LakekeeperUserActionUpdate)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperUserActionUpdate)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperUserActionUpdate, return on the first match
 		} else {

@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // AzCredential - struct for AzCredential
@@ -58,6 +60,9 @@ func (dst *AzCredential) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into AzCredentialManagedIdentity
 		err = json.Unmarshal(data, &dst.AzCredentialManagedIdentity)
 		if err == nil {
+			err = validator.Validate(dst.AzCredentialManagedIdentity)
+		}
+		if err == nil {
 			return nil // data stored in dst.AzCredentialManagedIdentity, return on the first match
 		} else {
 			dst.AzCredentialManagedIdentity = nil
@@ -70,6 +75,9 @@ func (dst *AzCredential) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into AzCredentialClientCredentials
 		err = json.Unmarshal(data, &dst.AzCredentialClientCredentials)
 		if err == nil {
+			err = validator.Validate(dst.AzCredentialClientCredentials)
+		}
+		if err == nil {
 			return nil // data stored in dst.AzCredentialClientCredentials, return on the first match
 		} else {
 			dst.AzCredentialClientCredentials = nil
@@ -81,6 +89,9 @@ func (dst *AzCredential) UnmarshalJSON(data []byte) error {
 	if jsonDict["credential-type"] == "shared-access-key" {
 		// try to unmarshal JSON data into AzCredentialSharedAccessKey
 		err = json.Unmarshal(data, &dst.AzCredentialSharedAccessKey)
+		if err == nil {
+			err = validator.Validate(dst.AzCredentialSharedAccessKey)
+		}
 		if err == nil {
 			return nil // data stored in dst.AzCredentialSharedAccessKey, return on the first match
 		} else {

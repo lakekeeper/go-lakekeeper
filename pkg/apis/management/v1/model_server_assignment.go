@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // ServerAssignment - struct for ServerAssignment
@@ -50,6 +52,9 @@ func (dst *ServerAssignment) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into ServerAssignmentAdmin
 		err = json.Unmarshal(data, &dst.ServerAssignmentAdmin)
 		if err == nil {
+			err = validator.Validate(dst.ServerAssignmentAdmin)
+		}
+		if err == nil {
 			return nil // data stored in dst.ServerAssignmentAdmin, return on the first match
 		} else {
 			dst.ServerAssignmentAdmin = nil
@@ -61,6 +66,9 @@ func (dst *ServerAssignment) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "operator" {
 		// try to unmarshal JSON data into ServerAssignmentOperator
 		err = json.Unmarshal(data, &dst.ServerAssignmentOperator)
+		if err == nil {
+			err = validator.Validate(dst.ServerAssignmentOperator)
+		}
 		if err == nil {
 			return nil // data stored in dst.ServerAssignmentOperator, return on the first match
 		} else {

@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // WarehouseFilter - struct for WarehouseFilter
@@ -58,6 +60,9 @@ func (dst *WarehouseFilter) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into WarehouseFilterAll
 		err = json.Unmarshal(data, &dst.WarehouseFilterAll)
 		if err == nil {
+			err = validator.Validate(dst.WarehouseFilterAll)
+		}
+		if err == nil {
 			return nil // data stored in dst.WarehouseFilterAll, return on the first match
 		} else {
 			dst.WarehouseFilterAll = nil
@@ -70,6 +75,9 @@ func (dst *WarehouseFilter) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into WarehouseFilterUnmapped
 		err = json.Unmarshal(data, &dst.WarehouseFilterUnmapped)
 		if err == nil {
+			err = validator.Validate(dst.WarehouseFilterUnmapped)
+		}
+		if err == nil {
 			return nil // data stored in dst.WarehouseFilterUnmapped, return on the first match
 		} else {
 			dst.WarehouseFilterUnmapped = nil
@@ -81,6 +89,9 @@ func (dst *WarehouseFilter) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "warehouse-id" {
 		// try to unmarshal JSON data into WarehouseFilterWarehouseId
 		err = json.Unmarshal(data, &dst.WarehouseFilterWarehouseId)
+		if err == nil {
+			err = validator.Validate(dst.WarehouseFilterWarehouseId)
+		}
 		if err == nil {
 			return nil // data stored in dst.WarehouseFilterWarehouseId, return on the first match
 		} else {

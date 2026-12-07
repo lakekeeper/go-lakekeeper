@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // LakekeeperProjectActionKind - struct for LakekeeperProjectActionKind
@@ -178,6 +180,9 @@ func (dst *LakekeeperProjectActionKind) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperProjectActionKindControlProjectTasks
 		err = json.Unmarshal(data, &dst.LakekeeperProjectActionKindControlProjectTasks)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperProjectActionKindControlProjectTasks)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperProjectActionKindControlProjectTasks, return on the first match
 		} else {
 			dst.LakekeeperProjectActionKindControlProjectTasks = nil
@@ -189,6 +194,9 @@ func (dst *LakekeeperProjectActionKind) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "create_role" {
 		// try to unmarshal JSON data into LakekeeperProjectActionKindCreateRole
 		err = json.Unmarshal(data, &dst.LakekeeperProjectActionKindCreateRole)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperProjectActionKindCreateRole)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperProjectActionKindCreateRole, return on the first match
 		} else {
@@ -202,6 +210,9 @@ func (dst *LakekeeperProjectActionKind) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperProjectActionKindCreateTag
 		err = json.Unmarshal(data, &dst.LakekeeperProjectActionKindCreateTag)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperProjectActionKindCreateTag)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperProjectActionKindCreateTag, return on the first match
 		} else {
 			dst.LakekeeperProjectActionKindCreateTag = nil
@@ -213,6 +224,9 @@ func (dst *LakekeeperProjectActionKind) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "create_warehouse" {
 		// try to unmarshal JSON data into LakekeeperProjectActionKindCreateWarehouse
 		err = json.Unmarshal(data, &dst.LakekeeperProjectActionKindCreateWarehouse)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperProjectActionKindCreateWarehouse)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperProjectActionKindCreateWarehouse, return on the first match
 		} else {
@@ -226,6 +240,9 @@ func (dst *LakekeeperProjectActionKind) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperProjectActionKindDelete
 		err = json.Unmarshal(data, &dst.LakekeeperProjectActionKindDelete)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperProjectActionKindDelete)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperProjectActionKindDelete, return on the first match
 		} else {
 			dst.LakekeeperProjectActionKindDelete = nil
@@ -237,6 +254,9 @@ func (dst *LakekeeperProjectActionKind) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "get_endpoint_statistics" {
 		// try to unmarshal JSON data into LakekeeperProjectActionKindGetEndpointStatistics
 		err = json.Unmarshal(data, &dst.LakekeeperProjectActionKindGetEndpointStatistics)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperProjectActionKindGetEndpointStatistics)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperProjectActionKindGetEndpointStatistics, return on the first match
 		} else {
@@ -250,6 +270,9 @@ func (dst *LakekeeperProjectActionKind) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperProjectActionKindGetMetadata
 		err = json.Unmarshal(data, &dst.LakekeeperProjectActionKindGetMetadata)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperProjectActionKindGetMetadata)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperProjectActionKindGetMetadata, return on the first match
 		} else {
 			dst.LakekeeperProjectActionKindGetMetadata = nil
@@ -261,6 +284,9 @@ func (dst *LakekeeperProjectActionKind) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "get_project_tasks" {
 		// try to unmarshal JSON data into LakekeeperProjectActionKindGetProjectTasks
 		err = json.Unmarshal(data, &dst.LakekeeperProjectActionKindGetProjectTasks)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperProjectActionKindGetProjectTasks)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperProjectActionKindGetProjectTasks, return on the first match
 		} else {
@@ -274,6 +300,9 @@ func (dst *LakekeeperProjectActionKind) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperProjectActionKindGetTaskQueueConfig
 		err = json.Unmarshal(data, &dst.LakekeeperProjectActionKindGetTaskQueueConfig)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperProjectActionKindGetTaskQueueConfig)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperProjectActionKindGetTaskQueueConfig, return on the first match
 		} else {
 			dst.LakekeeperProjectActionKindGetTaskQueueConfig = nil
@@ -285,6 +314,9 @@ func (dst *LakekeeperProjectActionKind) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "include_in_list" {
 		// try to unmarshal JSON data into LakekeeperProjectActionKindIncludeInList
 		err = json.Unmarshal(data, &dst.LakekeeperProjectActionKindIncludeInList)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperProjectActionKindIncludeInList)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperProjectActionKindIncludeInList, return on the first match
 		} else {
@@ -298,6 +330,9 @@ func (dst *LakekeeperProjectActionKind) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperProjectActionKindListRoles
 		err = json.Unmarshal(data, &dst.LakekeeperProjectActionKindListRoles)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperProjectActionKindListRoles)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperProjectActionKindListRoles, return on the first match
 		} else {
 			dst.LakekeeperProjectActionKindListRoles = nil
@@ -309,6 +344,9 @@ func (dst *LakekeeperProjectActionKind) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "list_tags" {
 		// try to unmarshal JSON data into LakekeeperProjectActionKindListTags
 		err = json.Unmarshal(data, &dst.LakekeeperProjectActionKindListTags)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperProjectActionKindListTags)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperProjectActionKindListTags, return on the first match
 		} else {
@@ -322,6 +360,9 @@ func (dst *LakekeeperProjectActionKind) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperProjectActionKindListWarehouses
 		err = json.Unmarshal(data, &dst.LakekeeperProjectActionKindListWarehouses)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperProjectActionKindListWarehouses)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperProjectActionKindListWarehouses, return on the first match
 		} else {
 			dst.LakekeeperProjectActionKindListWarehouses = nil
@@ -333,6 +374,9 @@ func (dst *LakekeeperProjectActionKind) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "modify_task_queue_config" {
 		// try to unmarshal JSON data into LakekeeperProjectActionKindModifyTaskQueueConfig
 		err = json.Unmarshal(data, &dst.LakekeeperProjectActionKindModifyTaskQueueConfig)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperProjectActionKindModifyTaskQueueConfig)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperProjectActionKindModifyTaskQueueConfig, return on the first match
 		} else {
@@ -346,6 +390,9 @@ func (dst *LakekeeperProjectActionKind) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperProjectActionKindReadGrants
 		err = json.Unmarshal(data, &dst.LakekeeperProjectActionKindReadGrants)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperProjectActionKindReadGrants)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperProjectActionKindReadGrants, return on the first match
 		} else {
 			dst.LakekeeperProjectActionKindReadGrants = nil
@@ -357,6 +404,9 @@ func (dst *LakekeeperProjectActionKind) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "read_subtree_grants" {
 		// try to unmarshal JSON data into LakekeeperProjectActionKindReadSubtreeGrants
 		err = json.Unmarshal(data, &dst.LakekeeperProjectActionKindReadSubtreeGrants)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperProjectActionKindReadSubtreeGrants)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperProjectActionKindReadSubtreeGrants, return on the first match
 		} else {
@@ -370,6 +420,9 @@ func (dst *LakekeeperProjectActionKind) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperProjectActionKindRename
 		err = json.Unmarshal(data, &dst.LakekeeperProjectActionKindRename)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperProjectActionKindRename)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperProjectActionKindRename, return on the first match
 		} else {
 			dst.LakekeeperProjectActionKindRename = nil
@@ -381,6 +434,9 @@ func (dst *LakekeeperProjectActionKind) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "search_roles" {
 		// try to unmarshal JSON data into LakekeeperProjectActionKindSearchRoles
 		err = json.Unmarshal(data, &dst.LakekeeperProjectActionKindSearchRoles)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperProjectActionKindSearchRoles)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperProjectActionKindSearchRoles, return on the first match
 		} else {

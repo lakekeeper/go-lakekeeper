@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // TagAssignment - struct for TagAssignment
@@ -50,6 +52,9 @@ func (dst *TagAssignment) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into TagAssignmentApply
 		err = json.Unmarshal(data, &dst.TagAssignmentApply)
 		if err == nil {
+			err = validator.Validate(dst.TagAssignmentApply)
+		}
+		if err == nil {
 			return nil // data stored in dst.TagAssignmentApply, return on the first match
 		} else {
 			dst.TagAssignmentApply = nil
@@ -61,6 +66,9 @@ func (dst *TagAssignment) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "ownership" {
 		// try to unmarshal JSON data into TagAssignmentOwnership
 		err = json.Unmarshal(data, &dst.TagAssignmentOwnership)
+		if err == nil {
+			err = validator.Validate(dst.TagAssignmentOwnership)
+		}
 		if err == nil {
 			return nil // data stored in dst.TagAssignmentOwnership, return on the first match
 		} else {

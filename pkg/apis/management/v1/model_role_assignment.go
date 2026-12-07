@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // RoleAssignment - struct for RoleAssignment
@@ -50,6 +52,9 @@ func (dst *RoleAssignment) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into RoleAssignmentAssignee
 		err = json.Unmarshal(data, &dst.RoleAssignmentAssignee)
 		if err == nil {
+			err = validator.Validate(dst.RoleAssignmentAssignee)
+		}
+		if err == nil {
 			return nil // data stored in dst.RoleAssignmentAssignee, return on the first match
 		} else {
 			dst.RoleAssignmentAssignee = nil
@@ -61,6 +66,9 @@ func (dst *RoleAssignment) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "ownership" {
 		// try to unmarshal JSON data into RoleAssignmentOwnership
 		err = json.Unmarshal(data, &dst.RoleAssignmentOwnership)
+		if err == nil {
+			err = validator.Validate(dst.RoleAssignmentOwnership)
+		}
 		if err == nil {
 			return nil // data stored in dst.RoleAssignmentOwnership, return on the first match
 		} else {

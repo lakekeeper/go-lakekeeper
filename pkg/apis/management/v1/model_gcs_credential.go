@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // GcsCredential - GCS Credentials  Currently only supports Service Account Key Example of a key: ```json     {       \"type\": \"service_account\",       \"project_id\": \"example-project-1234\",       \"private_key_id\": \"....\",       \"private_key\": \"-----BEGIN PRIVATE KEY-----\\n.....\\n-----END PRIVATE KEY-----\\n\",       \"client_email\": \"abc@example-project-1234.iam.gserviceaccount.com\",       \"client_id\": \"123456789012345678901\",       \"auth_uri\": \"https://accounts.google.com/o/oauth2/auth\",       \"token_uri\": \"https://oauth2.googleapis.com/token\",       \"auth_provider_x509_cert_url\": \"https://www.googleapis.com/oauth2/v1/certs\",       \"client_x509_cert_url\": \"https://www.googleapis.com/robot/v1/metadata/x509/abc%example-project-1234.iam.gserviceaccount.com\",       \"universe_domain\": \"googleapis.com\"     } ```
@@ -50,6 +52,9 @@ func (dst *GcsCredential) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into GcsCredentialSystemIdentity
 		err = json.Unmarshal(data, &dst.GcsCredentialSystemIdentity)
 		if err == nil {
+			err = validator.Validate(dst.GcsCredentialSystemIdentity)
+		}
+		if err == nil {
 			return nil // data stored in dst.GcsCredentialSystemIdentity, return on the first match
 		} else {
 			dst.GcsCredentialSystemIdentity = nil
@@ -61,6 +66,9 @@ func (dst *GcsCredential) UnmarshalJSON(data []byte) error {
 	if jsonDict["credential-type"] == "service-account-key" {
 		// try to unmarshal JSON data into GcsCredentialServiceAccountKey
 		err = json.Unmarshal(data, &dst.GcsCredentialServiceAccountKey)
+		if err == nil {
+			err = validator.Validate(dst.GcsCredentialServiceAccountKey)
+		}
 		if err == nil {
 			return nil // data stored in dst.GcsCredentialServiceAccountKey, return on the first match
 		} else {

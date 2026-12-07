@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // WarehouseTaskEntityId - struct for WarehouseTaskEntityId
@@ -58,6 +60,9 @@ func (dst *WarehouseTaskEntityId) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into WarehouseTaskEntityIdGenericTable
 		err = json.Unmarshal(data, &dst.WarehouseTaskEntityIdGenericTable)
 		if err == nil {
+			err = validator.Validate(dst.WarehouseTaskEntityIdGenericTable)
+		}
+		if err == nil {
 			return nil // data stored in dst.WarehouseTaskEntityIdGenericTable, return on the first match
 		} else {
 			dst.WarehouseTaskEntityIdGenericTable = nil
@@ -70,6 +75,9 @@ func (dst *WarehouseTaskEntityId) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into WarehouseTaskEntityIdTable
 		err = json.Unmarshal(data, &dst.WarehouseTaskEntityIdTable)
 		if err == nil {
+			err = validator.Validate(dst.WarehouseTaskEntityIdTable)
+		}
+		if err == nil {
 			return nil // data stored in dst.WarehouseTaskEntityIdTable, return on the first match
 		} else {
 			dst.WarehouseTaskEntityIdTable = nil
@@ -81,6 +89,9 @@ func (dst *WarehouseTaskEntityId) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "view" {
 		// try to unmarshal JSON data into WarehouseTaskEntityIdView
 		err = json.Unmarshal(data, &dst.WarehouseTaskEntityIdView)
+		if err == nil {
+			err = validator.Validate(dst.WarehouseTaskEntityIdView)
+		}
 		if err == nil {
 			return nil // data stored in dst.WarehouseTaskEntityIdView, return on the first match
 		} else {

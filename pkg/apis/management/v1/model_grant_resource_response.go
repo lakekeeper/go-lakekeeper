@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // GrantResourceResponse - The resource a grant is held on, as it appears in a response.  `type` carries the same spelling as `ResourceType`, which is also the URL segment that addresses the resource — so a client can look a listed grant up in the vocabulary, or build a request path from it, without a translation table.
@@ -98,6 +100,9 @@ func (dst *GrantResourceResponse) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into GrantResourceGenericTable
 		err = json.Unmarshal(data, &dst.GrantResourceGenericTable)
 		if err == nil {
+			err = validator.Validate(dst.GrantResourceGenericTable)
+		}
+		if err == nil {
 			return nil // data stored in dst.GrantResourceGenericTable, return on the first match
 		} else {
 			dst.GrantResourceGenericTable = nil
@@ -109,6 +114,9 @@ func (dst *GrantResourceResponse) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "namespace" {
 		// try to unmarshal JSON data into GrantResourceNamespace
 		err = json.Unmarshal(data, &dst.GrantResourceNamespace)
+		if err == nil {
+			err = validator.Validate(dst.GrantResourceNamespace)
+		}
 		if err == nil {
 			return nil // data stored in dst.GrantResourceNamespace, return on the first match
 		} else {
@@ -122,6 +130,9 @@ func (dst *GrantResourceResponse) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into GrantResourceProject
 		err = json.Unmarshal(data, &dst.GrantResourceProject)
 		if err == nil {
+			err = validator.Validate(dst.GrantResourceProject)
+		}
+		if err == nil {
 			return nil // data stored in dst.GrantResourceProject, return on the first match
 		} else {
 			dst.GrantResourceProject = nil
@@ -133,6 +144,9 @@ func (dst *GrantResourceResponse) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "server" {
 		// try to unmarshal JSON data into GrantResourceServer
 		err = json.Unmarshal(data, &dst.GrantResourceServer)
+		if err == nil {
+			err = validator.Validate(dst.GrantResourceServer)
+		}
 		if err == nil {
 			return nil // data stored in dst.GrantResourceServer, return on the first match
 		} else {
@@ -146,6 +160,9 @@ func (dst *GrantResourceResponse) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into GrantResourceTable
 		err = json.Unmarshal(data, &dst.GrantResourceTable)
 		if err == nil {
+			err = validator.Validate(dst.GrantResourceTable)
+		}
+		if err == nil {
 			return nil // data stored in dst.GrantResourceTable, return on the first match
 		} else {
 			dst.GrantResourceTable = nil
@@ -157,6 +174,9 @@ func (dst *GrantResourceResponse) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "tag-definition" {
 		// try to unmarshal JSON data into GrantResourceTag
 		err = json.Unmarshal(data, &dst.GrantResourceTag)
+		if err == nil {
+			err = validator.Validate(dst.GrantResourceTag)
+		}
 		if err == nil {
 			return nil // data stored in dst.GrantResourceTag, return on the first match
 		} else {
@@ -170,6 +190,9 @@ func (dst *GrantResourceResponse) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into GrantResourceView
 		err = json.Unmarshal(data, &dst.GrantResourceView)
 		if err == nil {
+			err = validator.Validate(dst.GrantResourceView)
+		}
+		if err == nil {
 			return nil // data stored in dst.GrantResourceView, return on the first match
 		} else {
 			dst.GrantResourceView = nil
@@ -181,6 +204,9 @@ func (dst *GrantResourceResponse) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "warehouse" {
 		// try to unmarshal JSON data into GrantResourceWarehouse
 		err = json.Unmarshal(data, &dst.GrantResourceWarehouse)
+		if err == nil {
+			err = validator.Validate(dst.GrantResourceWarehouse)
+		}
 		if err == nil {
 			return nil // data stored in dst.GrantResourceWarehouse, return on the first match
 		} else {

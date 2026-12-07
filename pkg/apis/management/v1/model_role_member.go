@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // RoleMember - A member of a role, returned by `GET /role/{id}/members`. Discriminated by `type`: a `user` (direct user→role assignment) or a `role` (role→role edge). Identity is hydrated; for requests and add confirmations use the un-hydrated [`RoleMemberRef`] instead.
@@ -50,6 +52,9 @@ func (dst *RoleMember) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into RoleMemberRole
 		err = json.Unmarshal(data, &dst.RoleMemberRole)
 		if err == nil {
+			err = validator.Validate(dst.RoleMemberRole)
+		}
+		if err == nil {
 			return nil // data stored in dst.RoleMemberRole, return on the first match
 		} else {
 			dst.RoleMemberRole = nil
@@ -61,6 +66,9 @@ func (dst *RoleMember) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "user" {
 		// try to unmarshal JSON data into RoleMemberUser
 		err = json.Unmarshal(data, &dst.RoleMemberUser)
+		if err == nil {
+			err = validator.Validate(dst.RoleMemberUser)
+		}
 		if err == nil {
 			return nil // data stored in dst.RoleMemberUser, return on the first match
 		} else {

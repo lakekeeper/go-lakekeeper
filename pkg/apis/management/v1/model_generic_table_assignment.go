@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // GenericTableAssignment - struct for GenericTableAssignment
@@ -98,6 +100,9 @@ func (dst *GenericTableAssignment) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into GenericTableAssignmentDescribe
 		err = json.Unmarshal(data, &dst.GenericTableAssignmentDescribe)
 		if err == nil {
+			err = validator.Validate(dst.GenericTableAssignmentDescribe)
+		}
+		if err == nil {
 			return nil // data stored in dst.GenericTableAssignmentDescribe, return on the first match
 		} else {
 			dst.GenericTableAssignmentDescribe = nil
@@ -109,6 +114,9 @@ func (dst *GenericTableAssignment) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "manage_grants" {
 		// try to unmarshal JSON data into GenericTableAssignmentManageGrants
 		err = json.Unmarshal(data, &dst.GenericTableAssignmentManageGrants)
+		if err == nil {
+			err = validator.Validate(dst.GenericTableAssignmentManageGrants)
+		}
 		if err == nil {
 			return nil // data stored in dst.GenericTableAssignmentManageGrants, return on the first match
 		} else {
@@ -122,6 +130,9 @@ func (dst *GenericTableAssignment) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into GenericTableAssignmentManageTags
 		err = json.Unmarshal(data, &dst.GenericTableAssignmentManageTags)
 		if err == nil {
+			err = validator.Validate(dst.GenericTableAssignmentManageTags)
+		}
+		if err == nil {
 			return nil // data stored in dst.GenericTableAssignmentManageTags, return on the first match
 		} else {
 			dst.GenericTableAssignmentManageTags = nil
@@ -133,6 +144,9 @@ func (dst *GenericTableAssignment) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "modify" {
 		// try to unmarshal JSON data into GenericTableAssignmentModify
 		err = json.Unmarshal(data, &dst.GenericTableAssignmentModify)
+		if err == nil {
+			err = validator.Validate(dst.GenericTableAssignmentModify)
+		}
 		if err == nil {
 			return nil // data stored in dst.GenericTableAssignmentModify, return on the first match
 		} else {
@@ -146,6 +160,9 @@ func (dst *GenericTableAssignment) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into GenericTableAssignmentOwnership
 		err = json.Unmarshal(data, &dst.GenericTableAssignmentOwnership)
 		if err == nil {
+			err = validator.Validate(dst.GenericTableAssignmentOwnership)
+		}
+		if err == nil {
 			return nil // data stored in dst.GenericTableAssignmentOwnership, return on the first match
 		} else {
 			dst.GenericTableAssignmentOwnership = nil
@@ -157,6 +174,9 @@ func (dst *GenericTableAssignment) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "pass_grants" {
 		// try to unmarshal JSON data into GenericTableAssignmentPassGrants
 		err = json.Unmarshal(data, &dst.GenericTableAssignmentPassGrants)
+		if err == nil {
+			err = validator.Validate(dst.GenericTableAssignmentPassGrants)
+		}
 		if err == nil {
 			return nil // data stored in dst.GenericTableAssignmentPassGrants, return on the first match
 		} else {
@@ -170,6 +190,9 @@ func (dst *GenericTableAssignment) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into GenericTableAssignmentSelect
 		err = json.Unmarshal(data, &dst.GenericTableAssignmentSelect)
 		if err == nil {
+			err = validator.Validate(dst.GenericTableAssignmentSelect)
+		}
+		if err == nil {
 			return nil // data stored in dst.GenericTableAssignmentSelect, return on the first match
 		} else {
 			dst.GenericTableAssignmentSelect = nil
@@ -181,6 +204,9 @@ func (dst *GenericTableAssignment) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "write" {
 		// try to unmarshal JSON data into GenericTableAssignmentWrite
 		err = json.Unmarshal(data, &dst.GenericTableAssignmentWrite)
+		if err == nil {
+			err = validator.Validate(dst.GenericTableAssignmentWrite)
+		}
 		if err == nil {
 			return nil // data stored in dst.GenericTableAssignmentWrite, return on the first match
 		} else {

@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // ProjectAssignment - struct for ProjectAssignment
@@ -114,6 +116,9 @@ func (dst *ProjectAssignment) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into ProjectAssignmentCreate
 		err = json.Unmarshal(data, &dst.ProjectAssignmentCreate)
 		if err == nil {
+			err = validator.Validate(dst.ProjectAssignmentCreate)
+		}
+		if err == nil {
 			return nil // data stored in dst.ProjectAssignmentCreate, return on the first match
 		} else {
 			dst.ProjectAssignmentCreate = nil
@@ -125,6 +130,9 @@ func (dst *ProjectAssignment) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "data_admin" {
 		// try to unmarshal JSON data into ProjectAssignmentDataAdmin
 		err = json.Unmarshal(data, &dst.ProjectAssignmentDataAdmin)
+		if err == nil {
+			err = validator.Validate(dst.ProjectAssignmentDataAdmin)
+		}
 		if err == nil {
 			return nil // data stored in dst.ProjectAssignmentDataAdmin, return on the first match
 		} else {
@@ -138,6 +146,9 @@ func (dst *ProjectAssignment) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into ProjectAssignmentDescribe
 		err = json.Unmarshal(data, &dst.ProjectAssignmentDescribe)
 		if err == nil {
+			err = validator.Validate(dst.ProjectAssignmentDescribe)
+		}
+		if err == nil {
 			return nil // data stored in dst.ProjectAssignmentDescribe, return on the first match
 		} else {
 			dst.ProjectAssignmentDescribe = nil
@@ -149,6 +160,9 @@ func (dst *ProjectAssignment) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "modify" {
 		// try to unmarshal JSON data into ProjectAssignmentModify
 		err = json.Unmarshal(data, &dst.ProjectAssignmentModify)
+		if err == nil {
+			err = validator.Validate(dst.ProjectAssignmentModify)
+		}
 		if err == nil {
 			return nil // data stored in dst.ProjectAssignmentModify, return on the first match
 		} else {
@@ -162,6 +176,9 @@ func (dst *ProjectAssignment) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into ProjectAssignmentProjectAdmin
 		err = json.Unmarshal(data, &dst.ProjectAssignmentProjectAdmin)
 		if err == nil {
+			err = validator.Validate(dst.ProjectAssignmentProjectAdmin)
+		}
+		if err == nil {
 			return nil // data stored in dst.ProjectAssignmentProjectAdmin, return on the first match
 		} else {
 			dst.ProjectAssignmentProjectAdmin = nil
@@ -173,6 +190,9 @@ func (dst *ProjectAssignment) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "role_creator" {
 		// try to unmarshal JSON data into ProjectAssignmentRoleCreator
 		err = json.Unmarshal(data, &dst.ProjectAssignmentRoleCreator)
+		if err == nil {
+			err = validator.Validate(dst.ProjectAssignmentRoleCreator)
+		}
 		if err == nil {
 			return nil // data stored in dst.ProjectAssignmentRoleCreator, return on the first match
 		} else {
@@ -186,6 +206,9 @@ func (dst *ProjectAssignment) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into ProjectAssignmentSecurityAdmin
 		err = json.Unmarshal(data, &dst.ProjectAssignmentSecurityAdmin)
 		if err == nil {
+			err = validator.Validate(dst.ProjectAssignmentSecurityAdmin)
+		}
+		if err == nil {
 			return nil // data stored in dst.ProjectAssignmentSecurityAdmin, return on the first match
 		} else {
 			dst.ProjectAssignmentSecurityAdmin = nil
@@ -197,6 +220,9 @@ func (dst *ProjectAssignment) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "select" {
 		// try to unmarshal JSON data into ProjectAssignmentSelect
 		err = json.Unmarshal(data, &dst.ProjectAssignmentSelect)
+		if err == nil {
+			err = validator.Validate(dst.ProjectAssignmentSelect)
+		}
 		if err == nil {
 			return nil // data stored in dst.ProjectAssignmentSelect, return on the first match
 		} else {
@@ -210,6 +236,9 @@ func (dst *ProjectAssignment) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into ProjectAssignmentTagCreator
 		err = json.Unmarshal(data, &dst.ProjectAssignmentTagCreator)
 		if err == nil {
+			err = validator.Validate(dst.ProjectAssignmentTagCreator)
+		}
+		if err == nil {
 			return nil // data stored in dst.ProjectAssignmentTagCreator, return on the first match
 		} else {
 			dst.ProjectAssignmentTagCreator = nil
@@ -221,6 +250,9 @@ func (dst *ProjectAssignment) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "write" {
 		// try to unmarshal JSON data into ProjectAssignmentWrite
 		err = json.Unmarshal(data, &dst.ProjectAssignmentWrite)
+		if err == nil {
+			err = validator.Validate(dst.ProjectAssignmentWrite)
+		}
 		if err == nil {
 			return nil // data stored in dst.ProjectAssignmentWrite, return on the first match
 		} else {

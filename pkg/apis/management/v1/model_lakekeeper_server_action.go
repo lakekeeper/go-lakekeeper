@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // LakekeeperServerAction - struct for LakekeeperServerAction
@@ -82,6 +84,9 @@ func (dst *LakekeeperServerAction) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperServerActionCreateProject
 		err = json.Unmarshal(data, &dst.LakekeeperServerActionCreateProject)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperServerActionCreateProject)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperServerActionCreateProject, return on the first match
 		} else {
 			dst.LakekeeperServerActionCreateProject = nil
@@ -93,6 +98,9 @@ func (dst *LakekeeperServerAction) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "delete_users" {
 		// try to unmarshal JSON data into LakekeeperServerActionDeleteUsers
 		err = json.Unmarshal(data, &dst.LakekeeperServerActionDeleteUsers)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperServerActionDeleteUsers)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperServerActionDeleteUsers, return on the first match
 		} else {
@@ -106,6 +114,9 @@ func (dst *LakekeeperServerAction) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperServerActionListUsers
 		err = json.Unmarshal(data, &dst.LakekeeperServerActionListUsers)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperServerActionListUsers)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperServerActionListUsers, return on the first match
 		} else {
 			dst.LakekeeperServerActionListUsers = nil
@@ -117,6 +128,9 @@ func (dst *LakekeeperServerAction) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "provision_users" {
 		// try to unmarshal JSON data into LakekeeperServerActionProvisionUsers
 		err = json.Unmarshal(data, &dst.LakekeeperServerActionProvisionUsers)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperServerActionProvisionUsers)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperServerActionProvisionUsers, return on the first match
 		} else {
@@ -130,6 +144,9 @@ func (dst *LakekeeperServerAction) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperServerActionReadGrants
 		err = json.Unmarshal(data, &dst.LakekeeperServerActionReadGrants)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperServerActionReadGrants)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperServerActionReadGrants, return on the first match
 		} else {
 			dst.LakekeeperServerActionReadGrants = nil
@@ -141,6 +158,9 @@ func (dst *LakekeeperServerAction) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "update_users" {
 		// try to unmarshal JSON data into LakekeeperServerActionUpdateUsers
 		err = json.Unmarshal(data, &dst.LakekeeperServerActionUpdateUsers)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperServerActionUpdateUsers)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperServerActionUpdateUsers, return on the first match
 		} else {

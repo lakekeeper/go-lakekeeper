@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // LakekeeperNamespaceAction - struct for LakekeeperNamespaceAction
@@ -202,6 +204,9 @@ func (dst *LakekeeperNamespaceAction) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperNamespaceActionAcceptMovedNamespace
 		err = json.Unmarshal(data, &dst.LakekeeperNamespaceActionAcceptMovedNamespace)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperNamespaceActionAcceptMovedNamespace)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperNamespaceActionAcceptMovedNamespace, return on the first match
 		} else {
 			dst.LakekeeperNamespaceActionAcceptMovedNamespace = nil
@@ -213,6 +218,9 @@ func (dst *LakekeeperNamespaceAction) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "accept_moved_tabular" {
 		// try to unmarshal JSON data into LakekeeperNamespaceActionAcceptMovedTabular
 		err = json.Unmarshal(data, &dst.LakekeeperNamespaceActionAcceptMovedTabular)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperNamespaceActionAcceptMovedTabular)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperNamespaceActionAcceptMovedTabular, return on the first match
 		} else {
@@ -226,6 +234,9 @@ func (dst *LakekeeperNamespaceAction) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperNamespaceActionCreateGenericTable
 		err = json.Unmarshal(data, &dst.LakekeeperNamespaceActionCreateGenericTable)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperNamespaceActionCreateGenericTable)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperNamespaceActionCreateGenericTable, return on the first match
 		} else {
 			dst.LakekeeperNamespaceActionCreateGenericTable = nil
@@ -237,6 +248,9 @@ func (dst *LakekeeperNamespaceAction) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "create_namespace" {
 		// try to unmarshal JSON data into LakekeeperNamespaceActionCreateNamespace
 		err = json.Unmarshal(data, &dst.LakekeeperNamespaceActionCreateNamespace)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperNamespaceActionCreateNamespace)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperNamespaceActionCreateNamespace, return on the first match
 		} else {
@@ -250,6 +264,9 @@ func (dst *LakekeeperNamespaceAction) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperNamespaceActionCreateTable
 		err = json.Unmarshal(data, &dst.LakekeeperNamespaceActionCreateTable)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperNamespaceActionCreateTable)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperNamespaceActionCreateTable, return on the first match
 		} else {
 			dst.LakekeeperNamespaceActionCreateTable = nil
@@ -261,6 +278,9 @@ func (dst *LakekeeperNamespaceAction) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "create_view" {
 		// try to unmarshal JSON data into LakekeeperNamespaceActionCreateView
 		err = json.Unmarshal(data, &dst.LakekeeperNamespaceActionCreateView)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperNamespaceActionCreateView)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperNamespaceActionCreateView, return on the first match
 		} else {
@@ -274,6 +294,9 @@ func (dst *LakekeeperNamespaceAction) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperNamespaceActionDelete
 		err = json.Unmarshal(data, &dst.LakekeeperNamespaceActionDelete)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperNamespaceActionDelete)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperNamespaceActionDelete, return on the first match
 		} else {
 			dst.LakekeeperNamespaceActionDelete = nil
@@ -285,6 +308,9 @@ func (dst *LakekeeperNamespaceAction) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "get_metadata" {
 		// try to unmarshal JSON data into LakekeeperNamespaceActionGetMetadata
 		err = json.Unmarshal(data, &dst.LakekeeperNamespaceActionGetMetadata)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperNamespaceActionGetMetadata)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperNamespaceActionGetMetadata, return on the first match
 		} else {
@@ -298,6 +324,9 @@ func (dst *LakekeeperNamespaceAction) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperNamespaceActionIncludeInList
 		err = json.Unmarshal(data, &dst.LakekeeperNamespaceActionIncludeInList)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperNamespaceActionIncludeInList)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperNamespaceActionIncludeInList, return on the first match
 		} else {
 			dst.LakekeeperNamespaceActionIncludeInList = nil
@@ -309,6 +338,9 @@ func (dst *LakekeeperNamespaceAction) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "list_everything" {
 		// try to unmarshal JSON data into LakekeeperNamespaceActionListEverything
 		err = json.Unmarshal(data, &dst.LakekeeperNamespaceActionListEverything)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperNamespaceActionListEverything)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperNamespaceActionListEverything, return on the first match
 		} else {
@@ -322,6 +354,9 @@ func (dst *LakekeeperNamespaceAction) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperNamespaceActionListGenericTables
 		err = json.Unmarshal(data, &dst.LakekeeperNamespaceActionListGenericTables)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperNamespaceActionListGenericTables)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperNamespaceActionListGenericTables, return on the first match
 		} else {
 			dst.LakekeeperNamespaceActionListGenericTables = nil
@@ -333,6 +368,9 @@ func (dst *LakekeeperNamespaceAction) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "list_namespaces" {
 		// try to unmarshal JSON data into LakekeeperNamespaceActionListNamespaces
 		err = json.Unmarshal(data, &dst.LakekeeperNamespaceActionListNamespaces)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperNamespaceActionListNamespaces)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperNamespaceActionListNamespaces, return on the first match
 		} else {
@@ -346,6 +384,9 @@ func (dst *LakekeeperNamespaceAction) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperNamespaceActionListTables
 		err = json.Unmarshal(data, &dst.LakekeeperNamespaceActionListTables)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperNamespaceActionListTables)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperNamespaceActionListTables, return on the first match
 		} else {
 			dst.LakekeeperNamespaceActionListTables = nil
@@ -357,6 +398,9 @@ func (dst *LakekeeperNamespaceAction) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "list_views" {
 		// try to unmarshal JSON data into LakekeeperNamespaceActionListViews
 		err = json.Unmarshal(data, &dst.LakekeeperNamespaceActionListViews)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperNamespaceActionListViews)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperNamespaceActionListViews, return on the first match
 		} else {
@@ -370,6 +414,9 @@ func (dst *LakekeeperNamespaceAction) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperNamespaceActionManageTags
 		err = json.Unmarshal(data, &dst.LakekeeperNamespaceActionManageTags)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperNamespaceActionManageTags)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperNamespaceActionManageTags, return on the first match
 		} else {
 			dst.LakekeeperNamespaceActionManageTags = nil
@@ -381,6 +428,9 @@ func (dst *LakekeeperNamespaceAction) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "move" {
 		// try to unmarshal JSON data into LakekeeperNamespaceActionMove
 		err = json.Unmarshal(data, &dst.LakekeeperNamespaceActionMove)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperNamespaceActionMove)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperNamespaceActionMove, return on the first match
 		} else {
@@ -394,6 +444,9 @@ func (dst *LakekeeperNamespaceAction) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperNamespaceActionReadGrants
 		err = json.Unmarshal(data, &dst.LakekeeperNamespaceActionReadGrants)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperNamespaceActionReadGrants)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperNamespaceActionReadGrants, return on the first match
 		} else {
 			dst.LakekeeperNamespaceActionReadGrants = nil
@@ -405,6 +458,9 @@ func (dst *LakekeeperNamespaceAction) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "read_subtree_grants" {
 		// try to unmarshal JSON data into LakekeeperNamespaceActionReadSubtreeGrants
 		err = json.Unmarshal(data, &dst.LakekeeperNamespaceActionReadSubtreeGrants)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperNamespaceActionReadSubtreeGrants)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperNamespaceActionReadSubtreeGrants, return on the first match
 		} else {
@@ -418,6 +474,9 @@ func (dst *LakekeeperNamespaceAction) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperNamespaceActionRevokeSubtreeGrants
 		err = json.Unmarshal(data, &dst.LakekeeperNamespaceActionRevokeSubtreeGrants)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperNamespaceActionRevokeSubtreeGrants)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperNamespaceActionRevokeSubtreeGrants, return on the first match
 		} else {
 			dst.LakekeeperNamespaceActionRevokeSubtreeGrants = nil
@@ -430,6 +489,9 @@ func (dst *LakekeeperNamespaceAction) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperNamespaceActionSetProtection
 		err = json.Unmarshal(data, &dst.LakekeeperNamespaceActionSetProtection)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperNamespaceActionSetProtection)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperNamespaceActionSetProtection, return on the first match
 		} else {
 			dst.LakekeeperNamespaceActionSetProtection = nil
@@ -441,6 +503,9 @@ func (dst *LakekeeperNamespaceAction) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "update_properties" {
 		// try to unmarshal JSON data into LakekeeperNamespaceActionUpdateProperties
 		err = json.Unmarshal(data, &dst.LakekeeperNamespaceActionUpdateProperties)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperNamespaceActionUpdateProperties)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperNamespaceActionUpdateProperties, return on the first match
 		} else {

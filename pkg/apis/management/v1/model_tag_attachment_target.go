@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // TagAttachmentTarget - The object a tag is attached to in a reverse-lookup listing. `type` discriminates the target kind; columns are addressed by Iceberg field-id.
@@ -82,6 +84,9 @@ func (dst *TagAttachmentTarget) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into TagAttachmentTargetColumn
 		err = json.Unmarshal(data, &dst.TagAttachmentTargetColumn)
 		if err == nil {
+			err = validator.Validate(dst.TagAttachmentTargetColumn)
+		}
+		if err == nil {
 			return nil // data stored in dst.TagAttachmentTargetColumn, return on the first match
 		} else {
 			dst.TagAttachmentTargetColumn = nil
@@ -93,6 +98,9 @@ func (dst *TagAttachmentTarget) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "generic-table" {
 		// try to unmarshal JSON data into TagAttachmentTargetGenericTable
 		err = json.Unmarshal(data, &dst.TagAttachmentTargetGenericTable)
+		if err == nil {
+			err = validator.Validate(dst.TagAttachmentTargetGenericTable)
+		}
 		if err == nil {
 			return nil // data stored in dst.TagAttachmentTargetGenericTable, return on the first match
 		} else {
@@ -106,6 +114,9 @@ func (dst *TagAttachmentTarget) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into TagAttachmentTargetNamespace
 		err = json.Unmarshal(data, &dst.TagAttachmentTargetNamespace)
 		if err == nil {
+			err = validator.Validate(dst.TagAttachmentTargetNamespace)
+		}
+		if err == nil {
 			return nil // data stored in dst.TagAttachmentTargetNamespace, return on the first match
 		} else {
 			dst.TagAttachmentTargetNamespace = nil
@@ -117,6 +128,9 @@ func (dst *TagAttachmentTarget) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "table" {
 		// try to unmarshal JSON data into TagAttachmentTargetTable
 		err = json.Unmarshal(data, &dst.TagAttachmentTargetTable)
+		if err == nil {
+			err = validator.Validate(dst.TagAttachmentTargetTable)
+		}
 		if err == nil {
 			return nil // data stored in dst.TagAttachmentTargetTable, return on the first match
 		} else {
@@ -130,6 +144,9 @@ func (dst *TagAttachmentTarget) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into TagAttachmentTargetView
 		err = json.Unmarshal(data, &dst.TagAttachmentTargetView)
 		if err == nil {
+			err = validator.Validate(dst.TagAttachmentTargetView)
+		}
+		if err == nil {
 			return nil // data stored in dst.TagAttachmentTargetView, return on the first match
 		} else {
 			dst.TagAttachmentTargetView = nil
@@ -141,6 +158,9 @@ func (dst *TagAttachmentTarget) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "warehouse" {
 		// try to unmarshal JSON data into TagAttachmentTargetWarehouse
 		err = json.Unmarshal(data, &dst.TagAttachmentTargetWarehouse)
+		if err == nil {
+			err = validator.Validate(dst.TagAttachmentTargetWarehouse)
+		}
 		if err == nil {
 			return nil // data stored in dst.TagAttachmentTargetWarehouse, return on the first match
 		} else {

@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // S3Credential - struct for S3Credential
@@ -66,6 +68,9 @@ func (dst *S3Credential) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into S3CredentialAccessKey
 		err = json.Unmarshal(data, &dst.S3CredentialAccessKey)
 		if err == nil {
+			err = validator.Validate(dst.S3CredentialAccessKey)
+		}
+		if err == nil {
 			return nil // data stored in dst.S3CredentialAccessKey, return on the first match
 		} else {
 			dst.S3CredentialAccessKey = nil
@@ -77,6 +82,9 @@ func (dst *S3Credential) UnmarshalJSON(data []byte) error {
 	if jsonDict["credential-type"] == "aliyun-oss" {
 		// try to unmarshal JSON data into S3CredentialAliyunOss
 		err = json.Unmarshal(data, &dst.S3CredentialAliyunOss)
+		if err == nil {
+			err = validator.Validate(dst.S3CredentialAliyunOss)
+		}
 		if err == nil {
 			return nil // data stored in dst.S3CredentialAliyunOss, return on the first match
 		} else {
@@ -90,6 +98,9 @@ func (dst *S3Credential) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into S3CredentialAwsSystemIdentity
 		err = json.Unmarshal(data, &dst.S3CredentialAwsSystemIdentity)
 		if err == nil {
+			err = validator.Validate(dst.S3CredentialAwsSystemIdentity)
+		}
+		if err == nil {
 			return nil // data stored in dst.S3CredentialAwsSystemIdentity, return on the first match
 		} else {
 			dst.S3CredentialAwsSystemIdentity = nil
@@ -101,6 +112,9 @@ func (dst *S3Credential) UnmarshalJSON(data []byte) error {
 	if jsonDict["credential-type"] == "cloudflare-r2" {
 		// try to unmarshal JSON data into S3CredentialCloudflareR2
 		err = json.Unmarshal(data, &dst.S3CredentialCloudflareR2)
+		if err == nil {
+			err = validator.Validate(dst.S3CredentialCloudflareR2)
+		}
 		if err == nil {
 			return nil // data stored in dst.S3CredentialCloudflareR2, return on the first match
 		} else {

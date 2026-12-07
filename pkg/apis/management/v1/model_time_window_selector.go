@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // TimeWindowSelector - struct for TimeWindowSelector
@@ -50,6 +52,9 @@ func (dst *TimeWindowSelector) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into TimeWindowSelectorPageToken
 		err = json.Unmarshal(data, &dst.TimeWindowSelectorPageToken)
 		if err == nil {
+			err = validator.Validate(dst.TimeWindowSelectorPageToken)
+		}
+		if err == nil {
 			return nil // data stored in dst.TimeWindowSelectorPageToken, return on the first match
 		} else {
 			dst.TimeWindowSelectorPageToken = nil
@@ -61,6 +66,9 @@ func (dst *TimeWindowSelector) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "window" {
 		// try to unmarshal JSON data into TimeWindowSelectorWindow
 		err = json.Unmarshal(data, &dst.TimeWindowSelectorWindow)
+		if err == nil {
+			err = validator.Validate(dst.TimeWindowSelectorWindow)
+		}
 		if err == nil {
 			return nil // data stored in dst.TimeWindowSelectorWindow, return on the first match
 		} else {

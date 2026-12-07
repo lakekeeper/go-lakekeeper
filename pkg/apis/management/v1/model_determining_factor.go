@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // DeterminingFactor - A single factor that contributed to an authorization decision.  Discriminated by `type`: `policy` names a policy the authorizer matched, `system-authority` records that a built-in authority tier decided the request, and `admission-gate` records that an admission gate would refuse the user. The schema is a closed `oneOf` over those three, so a further kind is a schema change that generated clients have to be rebuilt for.
@@ -58,6 +60,9 @@ func (dst *DeterminingFactor) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into DeterminingFactorAdmissionGate
 		err = json.Unmarshal(data, &dst.DeterminingFactorAdmissionGate)
 		if err == nil {
+			err = validator.Validate(dst.DeterminingFactorAdmissionGate)
+		}
+		if err == nil {
 			return nil // data stored in dst.DeterminingFactorAdmissionGate, return on the first match
 		} else {
 			dst.DeterminingFactorAdmissionGate = nil
@@ -70,6 +75,9 @@ func (dst *DeterminingFactor) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into DeterminingFactorPolicy
 		err = json.Unmarshal(data, &dst.DeterminingFactorPolicy)
 		if err == nil {
+			err = validator.Validate(dst.DeterminingFactorPolicy)
+		}
+		if err == nil {
 			return nil // data stored in dst.DeterminingFactorPolicy, return on the first match
 		} else {
 			dst.DeterminingFactorPolicy = nil
@@ -81,6 +89,9 @@ func (dst *DeterminingFactor) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "system-authority" {
 		// try to unmarshal JSON data into DeterminingFactorSystemAuthority
 		err = json.Unmarshal(data, &dst.DeterminingFactorSystemAuthority)
+		if err == nil {
+			err = validator.Validate(dst.DeterminingFactorSystemAuthority)
+		}
 		if err == nil {
 			return nil // data stored in dst.DeterminingFactorSystemAuthority, return on the first match
 		} else {

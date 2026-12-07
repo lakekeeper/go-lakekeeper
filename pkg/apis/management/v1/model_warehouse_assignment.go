@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // WarehouseAssignment - struct for WarehouseAssignment
@@ -106,6 +108,9 @@ func (dst *WarehouseAssignment) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into WarehouseAssignmentCreate
 		err = json.Unmarshal(data, &dst.WarehouseAssignmentCreate)
 		if err == nil {
+			err = validator.Validate(dst.WarehouseAssignmentCreate)
+		}
+		if err == nil {
 			return nil // data stored in dst.WarehouseAssignmentCreate, return on the first match
 		} else {
 			dst.WarehouseAssignmentCreate = nil
@@ -117,6 +122,9 @@ func (dst *WarehouseAssignment) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "describe" {
 		// try to unmarshal JSON data into WarehouseAssignmentDescribe
 		err = json.Unmarshal(data, &dst.WarehouseAssignmentDescribe)
+		if err == nil {
+			err = validator.Validate(dst.WarehouseAssignmentDescribe)
+		}
 		if err == nil {
 			return nil // data stored in dst.WarehouseAssignmentDescribe, return on the first match
 		} else {
@@ -130,6 +138,9 @@ func (dst *WarehouseAssignment) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into WarehouseAssignmentManageGrants
 		err = json.Unmarshal(data, &dst.WarehouseAssignmentManageGrants)
 		if err == nil {
+			err = validator.Validate(dst.WarehouseAssignmentManageGrants)
+		}
+		if err == nil {
 			return nil // data stored in dst.WarehouseAssignmentManageGrants, return on the first match
 		} else {
 			dst.WarehouseAssignmentManageGrants = nil
@@ -141,6 +152,9 @@ func (dst *WarehouseAssignment) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "manage_tags" {
 		// try to unmarshal JSON data into WarehouseAssignmentManageTags
 		err = json.Unmarshal(data, &dst.WarehouseAssignmentManageTags)
+		if err == nil {
+			err = validator.Validate(dst.WarehouseAssignmentManageTags)
+		}
 		if err == nil {
 			return nil // data stored in dst.WarehouseAssignmentManageTags, return on the first match
 		} else {
@@ -154,6 +168,9 @@ func (dst *WarehouseAssignment) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into WarehouseAssignmentModify
 		err = json.Unmarshal(data, &dst.WarehouseAssignmentModify)
 		if err == nil {
+			err = validator.Validate(dst.WarehouseAssignmentModify)
+		}
+		if err == nil {
 			return nil // data stored in dst.WarehouseAssignmentModify, return on the first match
 		} else {
 			dst.WarehouseAssignmentModify = nil
@@ -165,6 +182,9 @@ func (dst *WarehouseAssignment) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "ownership" {
 		// try to unmarshal JSON data into WarehouseAssignmentOwnership
 		err = json.Unmarshal(data, &dst.WarehouseAssignmentOwnership)
+		if err == nil {
+			err = validator.Validate(dst.WarehouseAssignmentOwnership)
+		}
 		if err == nil {
 			return nil // data stored in dst.WarehouseAssignmentOwnership, return on the first match
 		} else {
@@ -178,6 +198,9 @@ func (dst *WarehouseAssignment) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into WarehouseAssignmentPassGrants
 		err = json.Unmarshal(data, &dst.WarehouseAssignmentPassGrants)
 		if err == nil {
+			err = validator.Validate(dst.WarehouseAssignmentPassGrants)
+		}
+		if err == nil {
 			return nil // data stored in dst.WarehouseAssignmentPassGrants, return on the first match
 		} else {
 			dst.WarehouseAssignmentPassGrants = nil
@@ -190,6 +213,9 @@ func (dst *WarehouseAssignment) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into WarehouseAssignmentSelect
 		err = json.Unmarshal(data, &dst.WarehouseAssignmentSelect)
 		if err == nil {
+			err = validator.Validate(dst.WarehouseAssignmentSelect)
+		}
+		if err == nil {
 			return nil // data stored in dst.WarehouseAssignmentSelect, return on the first match
 		} else {
 			dst.WarehouseAssignmentSelect = nil
@@ -201,6 +227,9 @@ func (dst *WarehouseAssignment) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "write" {
 		// try to unmarshal JSON data into WarehouseAssignmentWrite
 		err = json.Unmarshal(data, &dst.WarehouseAssignmentWrite)
+		if err == nil {
+			err = validator.Validate(dst.WarehouseAssignmentWrite)
+		}
 		if err == nil {
 			return nil // data stored in dst.WarehouseAssignmentWrite, return on the first match
 		} else {
