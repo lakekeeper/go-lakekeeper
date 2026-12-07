@@ -1,0 +1,16 @@
+# Later matching rules override earlier ones.
+
+# Provider code, docs, tests: any maintainer can review
+*                               @baptistegh @lakekeeper/go-lakekeeper-maintainers
+
+/e2e/plus/                      @lakekeeper/go-lakekeeper-maintainers
+
+# Governance, supply chain, releases: Lakekeeper org sign-off.
+# release-please's release PR changes .release-please-manifest.json, so
+# every release needs this sign-off too.
+/.github/                       @Midor
+/.goreleaser.yml                @Midor
+/release-please-config.json     @Midor
+/.release-please-manifest.json  @Midor
+/renovate.json                  @Midor
+/LICENSE                        @Midor
