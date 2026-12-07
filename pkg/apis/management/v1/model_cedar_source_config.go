@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // CedarSourceConfig - struct for CedarSourceConfig
@@ -50,6 +52,9 @@ func (dst *CedarSourceConfig) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into CedarSourceConfigFile
 		err = json.Unmarshal(data, &dst.CedarSourceConfigFile)
 		if err == nil {
+			err = validator.Validate(dst.CedarSourceConfigFile)
+		}
+		if err == nil {
 			return nil // data stored in dst.CedarSourceConfigFile, return on the first match
 		} else {
 			dst.CedarSourceConfigFile = nil
@@ -61,6 +66,9 @@ func (dst *CedarSourceConfig) UnmarshalJSON(data []byte) error {
 	if jsonDict["source-type"] == "kubernetes-config-map" {
 		// try to unmarshal JSON data into CedarSourceConfigKubernetesConfigMap
 		err = json.Unmarshal(data, &dst.CedarSourceConfigKubernetesConfigMap)
+		if err == nil {
+			err = validator.Validate(dst.CedarSourceConfigKubernetesConfigMap)
+		}
 		if err == nil {
 			return nil // data stored in dst.CedarSourceConfigKubernetesConfigMap, return on the first match
 		} else {

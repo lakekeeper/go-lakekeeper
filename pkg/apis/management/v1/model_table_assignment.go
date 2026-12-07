@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // TableAssignment - struct for TableAssignment
@@ -98,6 +100,9 @@ func (dst *TableAssignment) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into TableAssignmentDescribe
 		err = json.Unmarshal(data, &dst.TableAssignmentDescribe)
 		if err == nil {
+			err = validator.Validate(dst.TableAssignmentDescribe)
+		}
+		if err == nil {
 			return nil // data stored in dst.TableAssignmentDescribe, return on the first match
 		} else {
 			dst.TableAssignmentDescribe = nil
@@ -109,6 +114,9 @@ func (dst *TableAssignment) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "manage_grants" {
 		// try to unmarshal JSON data into TableAssignmentManageGrants
 		err = json.Unmarshal(data, &dst.TableAssignmentManageGrants)
+		if err == nil {
+			err = validator.Validate(dst.TableAssignmentManageGrants)
+		}
 		if err == nil {
 			return nil // data stored in dst.TableAssignmentManageGrants, return on the first match
 		} else {
@@ -122,6 +130,9 @@ func (dst *TableAssignment) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into TableAssignmentManageTags
 		err = json.Unmarshal(data, &dst.TableAssignmentManageTags)
 		if err == nil {
+			err = validator.Validate(dst.TableAssignmentManageTags)
+		}
+		if err == nil {
 			return nil // data stored in dst.TableAssignmentManageTags, return on the first match
 		} else {
 			dst.TableAssignmentManageTags = nil
@@ -133,6 +144,9 @@ func (dst *TableAssignment) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "modify" {
 		// try to unmarshal JSON data into TableAssignmentModify
 		err = json.Unmarshal(data, &dst.TableAssignmentModify)
+		if err == nil {
+			err = validator.Validate(dst.TableAssignmentModify)
+		}
 		if err == nil {
 			return nil // data stored in dst.TableAssignmentModify, return on the first match
 		} else {
@@ -146,6 +160,9 @@ func (dst *TableAssignment) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into TableAssignmentOwnership
 		err = json.Unmarshal(data, &dst.TableAssignmentOwnership)
 		if err == nil {
+			err = validator.Validate(dst.TableAssignmentOwnership)
+		}
+		if err == nil {
 			return nil // data stored in dst.TableAssignmentOwnership, return on the first match
 		} else {
 			dst.TableAssignmentOwnership = nil
@@ -157,6 +174,9 @@ func (dst *TableAssignment) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "pass_grants" {
 		// try to unmarshal JSON data into TableAssignmentPassGrants
 		err = json.Unmarshal(data, &dst.TableAssignmentPassGrants)
+		if err == nil {
+			err = validator.Validate(dst.TableAssignmentPassGrants)
+		}
 		if err == nil {
 			return nil // data stored in dst.TableAssignmentPassGrants, return on the first match
 		} else {
@@ -170,6 +190,9 @@ func (dst *TableAssignment) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into TableAssignmentSelect
 		err = json.Unmarshal(data, &dst.TableAssignmentSelect)
 		if err == nil {
+			err = validator.Validate(dst.TableAssignmentSelect)
+		}
+		if err == nil {
 			return nil // data stored in dst.TableAssignmentSelect, return on the first match
 		} else {
 			dst.TableAssignmentSelect = nil
@@ -181,6 +204,9 @@ func (dst *TableAssignment) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "write" {
 		// try to unmarshal JSON data into TableAssignmentWrite
 		err = json.Unmarshal(data, &dst.TableAssignmentWrite)
+		if err == nil {
+			err = validator.Validate(dst.TableAssignmentWrite)
+		}
 		if err == nil {
 			return nil // data stored in dst.TableAssignmentWrite, return on the first match
 		} else {

@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // TagInheritanceSource - The ancestor an inherited effective tag is attached to. Restricted to the levels that can actually be ancestors (warehouse / namespace).
@@ -50,6 +52,9 @@ func (dst *TagInheritanceSource) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into TagInheritanceSourceNamespace
 		err = json.Unmarshal(data, &dst.TagInheritanceSourceNamespace)
 		if err == nil {
+			err = validator.Validate(dst.TagInheritanceSourceNamespace)
+		}
+		if err == nil {
 			return nil // data stored in dst.TagInheritanceSourceNamespace, return on the first match
 		} else {
 			dst.TagInheritanceSourceNamespace = nil
@@ -61,6 +66,9 @@ func (dst *TagInheritanceSource) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "warehouse" {
 		// try to unmarshal JSON data into TagInheritanceSourceWarehouse
 		err = json.Unmarshal(data, &dst.TagInheritanceSourceWarehouse)
+		if err == nil {
+			err = validator.Validate(dst.TagInheritanceSourceWarehouse)
+		}
 		if err == nil {
 			return nil // data stored in dst.TagInheritanceSourceWarehouse, return on the first match
 		} else {

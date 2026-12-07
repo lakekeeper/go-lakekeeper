@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // ViewAssignment - struct for ViewAssignment
@@ -98,6 +100,9 @@ func (dst *ViewAssignment) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into ViewAssignmentDescribe
 		err = json.Unmarshal(data, &dst.ViewAssignmentDescribe)
 		if err == nil {
+			err = validator.Validate(dst.ViewAssignmentDescribe)
+		}
+		if err == nil {
 			return nil // data stored in dst.ViewAssignmentDescribe, return on the first match
 		} else {
 			dst.ViewAssignmentDescribe = nil
@@ -109,6 +114,9 @@ func (dst *ViewAssignment) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "manage_grants" {
 		// try to unmarshal JSON data into ViewAssignmentManageGrants
 		err = json.Unmarshal(data, &dst.ViewAssignmentManageGrants)
+		if err == nil {
+			err = validator.Validate(dst.ViewAssignmentManageGrants)
+		}
 		if err == nil {
 			return nil // data stored in dst.ViewAssignmentManageGrants, return on the first match
 		} else {
@@ -122,6 +130,9 @@ func (dst *ViewAssignment) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into ViewAssignmentManageTags
 		err = json.Unmarshal(data, &dst.ViewAssignmentManageTags)
 		if err == nil {
+			err = validator.Validate(dst.ViewAssignmentManageTags)
+		}
+		if err == nil {
 			return nil // data stored in dst.ViewAssignmentManageTags, return on the first match
 		} else {
 			dst.ViewAssignmentManageTags = nil
@@ -133,6 +144,9 @@ func (dst *ViewAssignment) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "modify" {
 		// try to unmarshal JSON data into ViewAssignmentModify
 		err = json.Unmarshal(data, &dst.ViewAssignmentModify)
+		if err == nil {
+			err = validator.Validate(dst.ViewAssignmentModify)
+		}
 		if err == nil {
 			return nil // data stored in dst.ViewAssignmentModify, return on the first match
 		} else {
@@ -146,6 +160,9 @@ func (dst *ViewAssignment) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into ViewAssignmentOwnership
 		err = json.Unmarshal(data, &dst.ViewAssignmentOwnership)
 		if err == nil {
+			err = validator.Validate(dst.ViewAssignmentOwnership)
+		}
+		if err == nil {
 			return nil // data stored in dst.ViewAssignmentOwnership, return on the first match
 		} else {
 			dst.ViewAssignmentOwnership = nil
@@ -157,6 +174,9 @@ func (dst *ViewAssignment) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "pass_grants" {
 		// try to unmarshal JSON data into ViewAssignmentPassGrants
 		err = json.Unmarshal(data, &dst.ViewAssignmentPassGrants)
+		if err == nil {
+			err = validator.Validate(dst.ViewAssignmentPassGrants)
+		}
 		if err == nil {
 			return nil // data stored in dst.ViewAssignmentPassGrants, return on the first match
 		} else {
@@ -170,6 +190,9 @@ func (dst *ViewAssignment) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into ViewAssignmentSelect
 		err = json.Unmarshal(data, &dst.ViewAssignmentSelect)
 		if err == nil {
+			err = validator.Validate(dst.ViewAssignmentSelect)
+		}
+		if err == nil {
 			return nil // data stored in dst.ViewAssignmentSelect, return on the first match
 		} else {
 			dst.ViewAssignmentSelect = nil
@@ -181,6 +204,9 @@ func (dst *ViewAssignment) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "write" {
 		// try to unmarshal JSON data into ViewAssignmentWrite
 		err = json.Unmarshal(data, &dst.ViewAssignmentWrite)
+		if err == nil {
+			err = validator.Validate(dst.ViewAssignmentWrite)
+		}
 		if err == nil {
 			return nil // data stored in dst.ViewAssignmentWrite, return on the first match
 		} else {

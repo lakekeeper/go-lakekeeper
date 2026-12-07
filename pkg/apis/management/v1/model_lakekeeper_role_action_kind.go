@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // LakekeeperRoleActionKind - struct for LakekeeperRoleActionKind
@@ -90,6 +92,9 @@ func (dst *LakekeeperRoleActionKind) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperRoleActionKindDelete
 		err = json.Unmarshal(data, &dst.LakekeeperRoleActionKindDelete)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperRoleActionKindDelete)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperRoleActionKindDelete, return on the first match
 		} else {
 			dst.LakekeeperRoleActionKindDelete = nil
@@ -101,6 +106,9 @@ func (dst *LakekeeperRoleActionKind) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "manage_role_assignments" {
 		// try to unmarshal JSON data into LakekeeperRoleActionKindManageRoleAssignments
 		err = json.Unmarshal(data, &dst.LakekeeperRoleActionKindManageRoleAssignments)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperRoleActionKindManageRoleAssignments)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperRoleActionKindManageRoleAssignments, return on the first match
 		} else {
@@ -114,6 +122,9 @@ func (dst *LakekeeperRoleActionKind) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperRoleActionKindRead
 		err = json.Unmarshal(data, &dst.LakekeeperRoleActionKindRead)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperRoleActionKindRead)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperRoleActionKindRead, return on the first match
 		} else {
 			dst.LakekeeperRoleActionKindRead = nil
@@ -125,6 +136,9 @@ func (dst *LakekeeperRoleActionKind) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "read_metadata" {
 		// try to unmarshal JSON data into LakekeeperRoleActionKindReadMetadata
 		err = json.Unmarshal(data, &dst.LakekeeperRoleActionKindReadMetadata)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperRoleActionKindReadMetadata)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperRoleActionKindReadMetadata, return on the first match
 		} else {
@@ -138,6 +152,9 @@ func (dst *LakekeeperRoleActionKind) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperRoleActionKindReadRoleAssignments
 		err = json.Unmarshal(data, &dst.LakekeeperRoleActionKindReadRoleAssignments)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperRoleActionKindReadRoleAssignments)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperRoleActionKindReadRoleAssignments, return on the first match
 		} else {
 			dst.LakekeeperRoleActionKindReadRoleAssignments = nil
@@ -150,6 +167,9 @@ func (dst *LakekeeperRoleActionKind) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperRoleActionKindUpdate
 		err = json.Unmarshal(data, &dst.LakekeeperRoleActionKindUpdate)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperRoleActionKindUpdate)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperRoleActionKindUpdate, return on the first match
 		} else {
 			dst.LakekeeperRoleActionKindUpdate = nil
@@ -161,6 +181,9 @@ func (dst *LakekeeperRoleActionKind) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "update_source_system" {
 		// try to unmarshal JSON data into LakekeeperRoleActionKindUpdateSourceSystem
 		err = json.Unmarshal(data, &dst.LakekeeperRoleActionKindUpdateSourceSystem)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperRoleActionKindUpdateSourceSystem)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperRoleActionKindUpdateSourceSystem, return on the first match
 		} else {

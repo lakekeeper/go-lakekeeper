@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // StorageCredential - Storage secret for a warehouse.
@@ -114,6 +116,9 @@ func (dst *StorageCredential) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into StorageCredentialAccessKey
 		err = json.Unmarshal(data, &dst.StorageCredentialAccessKey)
 		if err == nil {
+			err = validator.Validate(dst.StorageCredentialAccessKey)
+		}
+		if err == nil {
 			return nil // data stored in dst.StorageCredentialAccessKey, return on the first match
 		} else {
 			dst.StorageCredentialAccessKey = nil
@@ -125,6 +130,9 @@ func (dst *StorageCredential) UnmarshalJSON(data []byte) error {
 	if jsonDict["credential-type"] == "aliyun-oss" {
 		// try to unmarshal JSON data into StorageCredentialAliyunOss
 		err = json.Unmarshal(data, &dst.StorageCredentialAliyunOss)
+		if err == nil {
+			err = validator.Validate(dst.StorageCredentialAliyunOss)
+		}
 		if err == nil {
 			return nil // data stored in dst.StorageCredentialAliyunOss, return on the first match
 		} else {
@@ -138,6 +146,9 @@ func (dst *StorageCredential) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into StorageCredentialAwsSystemIdentity
 		err = json.Unmarshal(data, &dst.StorageCredentialAwsSystemIdentity)
 		if err == nil {
+			err = validator.Validate(dst.StorageCredentialAwsSystemIdentity)
+		}
+		if err == nil {
 			return nil // data stored in dst.StorageCredentialAwsSystemIdentity, return on the first match
 		} else {
 			dst.StorageCredentialAwsSystemIdentity = nil
@@ -149,6 +160,9 @@ func (dst *StorageCredential) UnmarshalJSON(data []byte) error {
 	if jsonDict["credential-type"] == "azure-system-identity" {
 		// try to unmarshal JSON data into StorageCredentialAzureSystemIdentity
 		err = json.Unmarshal(data, &dst.StorageCredentialAzureSystemIdentity)
+		if err == nil {
+			err = validator.Validate(dst.StorageCredentialAzureSystemIdentity)
+		}
 		if err == nil {
 			return nil // data stored in dst.StorageCredentialAzureSystemIdentity, return on the first match
 		} else {
@@ -162,6 +176,9 @@ func (dst *StorageCredential) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into StorageCredentialClientCredentials
 		err = json.Unmarshal(data, &dst.StorageCredentialClientCredentials)
 		if err == nil {
+			err = validator.Validate(dst.StorageCredentialClientCredentials)
+		}
+		if err == nil {
 			return nil // data stored in dst.StorageCredentialClientCredentials, return on the first match
 		} else {
 			dst.StorageCredentialClientCredentials = nil
@@ -173,6 +190,9 @@ func (dst *StorageCredential) UnmarshalJSON(data []byte) error {
 	if jsonDict["credential-type"] == "cloudflare-r2" {
 		// try to unmarshal JSON data into StorageCredentialCloudflareR2
 		err = json.Unmarshal(data, &dst.StorageCredentialCloudflareR2)
+		if err == nil {
+			err = validator.Validate(dst.StorageCredentialCloudflareR2)
+		}
 		if err == nil {
 			return nil // data stored in dst.StorageCredentialCloudflareR2, return on the first match
 		} else {
@@ -186,6 +206,9 @@ func (dst *StorageCredential) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into StorageCredentialGcpSystemIdentity
 		err = json.Unmarshal(data, &dst.StorageCredentialGcpSystemIdentity)
 		if err == nil {
+			err = validator.Validate(dst.StorageCredentialGcpSystemIdentity)
+		}
+		if err == nil {
 			return nil // data stored in dst.StorageCredentialGcpSystemIdentity, return on the first match
 		} else {
 			dst.StorageCredentialGcpSystemIdentity = nil
@@ -197,6 +220,9 @@ func (dst *StorageCredential) UnmarshalJSON(data []byte) error {
 	if jsonDict["credential-type"] == "service-account-key" {
 		// try to unmarshal JSON data into StorageCredentialServiceAccountKey
 		err = json.Unmarshal(data, &dst.StorageCredentialServiceAccountKey)
+		if err == nil {
+			err = validator.Validate(dst.StorageCredentialServiceAccountKey)
+		}
 		if err == nil {
 			return nil // data stored in dst.StorageCredentialServiceAccountKey, return on the first match
 		} else {
@@ -210,6 +236,9 @@ func (dst *StorageCredential) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into StorageCredentialSharedAccessKey
 		err = json.Unmarshal(data, &dst.StorageCredentialSharedAccessKey)
 		if err == nil {
+			err = validator.Validate(dst.StorageCredentialSharedAccessKey)
+		}
+		if err == nil {
 			return nil // data stored in dst.StorageCredentialSharedAccessKey, return on the first match
 		} else {
 			dst.StorageCredentialSharedAccessKey = nil
@@ -221,6 +250,9 @@ func (dst *StorageCredential) UnmarshalJSON(data []byte) error {
 	if jsonDict["credential-type"] == "stackit-access-key" {
 		// try to unmarshal JSON data into StorageCredentialStackitAccessKey
 		err = json.Unmarshal(data, &dst.StorageCredentialStackitAccessKey)
+		if err == nil {
+			err = validator.Validate(dst.StorageCredentialStackitAccessKey)
+		}
 		if err == nil {
 			return nil // data stored in dst.StorageCredentialStackitAccessKey, return on the first match
 		} else {

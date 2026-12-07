@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // StorageProfile - Storage profile for a warehouse.
@@ -82,6 +84,9 @@ func (dst *StorageProfile) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into StorageProfileAdls
 		err = json.Unmarshal(data, &dst.StorageProfileAdls)
 		if err == nil {
+			err = validator.Validate(dst.StorageProfileAdls)
+		}
+		if err == nil {
 			return nil // data stored in dst.StorageProfileAdls, return on the first match
 		} else {
 			dst.StorageProfileAdls = nil
@@ -93,6 +98,9 @@ func (dst *StorageProfile) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "gcs" {
 		// try to unmarshal JSON data into StorageProfileGcs
 		err = json.Unmarshal(data, &dst.StorageProfileGcs)
+		if err == nil {
+			err = validator.Validate(dst.StorageProfileGcs)
+		}
 		if err == nil {
 			return nil // data stored in dst.StorageProfileGcs, return on the first match
 		} else {
@@ -106,6 +114,9 @@ func (dst *StorageProfile) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into StorageProfileMemory
 		err = json.Unmarshal(data, &dst.StorageProfileMemory)
 		if err == nil {
+			err = validator.Validate(dst.StorageProfileMemory)
+		}
+		if err == nil {
 			return nil // data stored in dst.StorageProfileMemory, return on the first match
 		} else {
 			dst.StorageProfileMemory = nil
@@ -117,6 +128,9 @@ func (dst *StorageProfile) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "onelake" {
 		// try to unmarshal JSON data into StorageProfileOneLake
 		err = json.Unmarshal(data, &dst.StorageProfileOneLake)
+		if err == nil {
+			err = validator.Validate(dst.StorageProfileOneLake)
+		}
 		if err == nil {
 			return nil // data stored in dst.StorageProfileOneLake, return on the first match
 		} else {
@@ -130,6 +144,9 @@ func (dst *StorageProfile) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into StorageProfileS3
 		err = json.Unmarshal(data, &dst.StorageProfileS3)
 		if err == nil {
+			err = validator.Validate(dst.StorageProfileS3)
+		}
+		if err == nil {
 			return nil // data stored in dst.StorageProfileS3, return on the first match
 		} else {
 			dst.StorageProfileS3 = nil
@@ -141,6 +158,9 @@ func (dst *StorageProfile) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "stackit" {
 		// try to unmarshal JSON data into StorageProfileStackit
 		err = json.Unmarshal(data, &dst.StorageProfileStackit)
+		if err == nil {
+			err = validator.Validate(dst.StorageProfileStackit)
+		}
 		if err == nil {
 			return nil // data stored in dst.StorageProfileStackit, return on the first match
 		} else {

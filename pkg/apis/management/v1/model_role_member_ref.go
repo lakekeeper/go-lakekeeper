@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // RoleMemberRef - An identity reference to a role member — a `user` or a `role`, by typed id. Sent in `POST /role/{id}/members` requests and echoed by the add confirmation (remove returns `204` with no body). Unlike [`RoleMember`] it is never hydrated (no display name): it names *which* principal, not its display identity.
@@ -50,6 +52,9 @@ func (dst *RoleMemberRef) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into RoleMemberRefRole
 		err = json.Unmarshal(data, &dst.RoleMemberRefRole)
 		if err == nil {
+			err = validator.Validate(dst.RoleMemberRefRole)
+		}
+		if err == nil {
 			return nil // data stored in dst.RoleMemberRefRole, return on the first match
 		} else {
 			dst.RoleMemberRefRole = nil
@@ -61,6 +66,9 @@ func (dst *RoleMemberRef) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "user" {
 		// try to unmarshal JSON data into RoleMemberRefUser
 		err = json.Unmarshal(data, &dst.RoleMemberRefUser)
+		if err == nil {
+			err = validator.Validate(dst.RoleMemberRefUser)
+		}
 		if err == nil {
 			return nil // data stored in dst.RoleMemberRefUser, return on the first match
 		} else {

@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // TabularIdentUuid - struct for TabularIdentUuid
@@ -58,6 +60,9 @@ func (dst *TabularIdentUuid) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into TabularIdentUuidGenericTable
 		err = json.Unmarshal(data, &dst.TabularIdentUuidGenericTable)
 		if err == nil {
+			err = validator.Validate(dst.TabularIdentUuidGenericTable)
+		}
+		if err == nil {
 			return nil // data stored in dst.TabularIdentUuidGenericTable, return on the first match
 		} else {
 			dst.TabularIdentUuidGenericTable = nil
@@ -70,6 +75,9 @@ func (dst *TabularIdentUuid) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into TabularIdentUuidTable
 		err = json.Unmarshal(data, &dst.TabularIdentUuidTable)
 		if err == nil {
+			err = validator.Validate(dst.TabularIdentUuidTable)
+		}
+		if err == nil {
 			return nil // data stored in dst.TabularIdentUuidTable, return on the first match
 		} else {
 			dst.TabularIdentUuidTable = nil
@@ -81,6 +89,9 @@ func (dst *TabularIdentUuid) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "view" {
 		// try to unmarshal JSON data into TabularIdentUuidView
 		err = json.Unmarshal(data, &dst.TabularIdentUuidView)
+		if err == nil {
+			err = validator.Validate(dst.TabularIdentUuidView)
+		}
 		if err == nil {
 			return nil // data stored in dst.TabularIdentUuidView, return on the first match
 		} else {

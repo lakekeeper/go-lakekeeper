@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // EndpointMode - How Lakekeeper connects to the `OneLake` DFS endpoint.  Fabric supports two kinds of Azure Private Link configurations, and only one of them maps to a dedicated variant here:  - **Tenant-level private link**: traffic to the global host   `onelake.dfs.fabric.microsoft.com` is routed privately via DNS that   points the global FQDN at a tenant-PE NIC. From Lakekeeper's   perspective this is indistinguishable from public traffic — use   `Default`. (Same shape as a private endpoint in front of a regular   ADLS Gen2 storage account.) - **Workspace-level private link**: each workspace gets its own   `<wsId>.z<xy>.dfs.fabric.microsoft.com` FQDN routed via a   workspace-scoped PE. Lakekeeper needs to build that FQDN — use   [`WorkspacePrivateLink`].
@@ -58,6 +60,9 @@ func (dst *EndpointMode) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into EndpointModeDefault
 		err = json.Unmarshal(data, &dst.EndpointModeDefault)
 		if err == nil {
+			err = validator.Validate(dst.EndpointModeDefault)
+		}
+		if err == nil {
 			return nil // data stored in dst.EndpointModeDefault, return on the first match
 		} else {
 			dst.EndpointModeDefault = nil
@@ -70,6 +75,9 @@ func (dst *EndpointMode) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into EndpointModeRegional
 		err = json.Unmarshal(data, &dst.EndpointModeRegional)
 		if err == nil {
+			err = validator.Validate(dst.EndpointModeRegional)
+		}
+		if err == nil {
 			return nil // data stored in dst.EndpointModeRegional, return on the first match
 		} else {
 			dst.EndpointModeRegional = nil
@@ -81,6 +89,9 @@ func (dst *EndpointMode) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "workspace-private-link" {
 		// try to unmarshal JSON data into EndpointModeWorkspacePrivateLink
 		err = json.Unmarshal(data, &dst.EndpointModeWorkspacePrivateLink)
+		if err == nil {
+			err = validator.Validate(dst.EndpointModeWorkspacePrivateLink)
+		}
 		if err == nil {
 			return nil // data stored in dst.EndpointModeWorkspacePrivateLink, return on the first match
 		} else {

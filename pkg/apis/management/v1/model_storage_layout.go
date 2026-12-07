@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // StorageLayout - Controls how namespace and tabular paths are constructed under the warehouse base location.  - `default` / omitted: flat — no namespace directories; all tabulars are placed directly under   the base location with a fixed `\"{uuid}\"` segment. (Changed in 0.13; before 0.13 the default   emitted a `\"{uuid}\"` directory for the direct-parent namespace. Existing namespaces created   before 0.13 keep their persisted location, so only namespaces created on/after 0.13 use the   flat default.) - `full-hierarchy`: one directory per namespace level, one per tabular. - `tabular-only`: no namespace directories; all tabulars are placed directly under the base   location, with a configurable tabular template (which must contain `{uuid}`).  Segment templates may use `{uuid}` and `{name}` as placeholders.
@@ -58,6 +60,9 @@ func (dst *StorageLayout) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into StorageLayoutDefault
 		err = json.Unmarshal(data, &dst.StorageLayoutDefault)
 		if err == nil {
+			err = validator.Validate(dst.StorageLayoutDefault)
+		}
+		if err == nil {
 			return nil // data stored in dst.StorageLayoutDefault, return on the first match
 		} else {
 			dst.StorageLayoutDefault = nil
@@ -70,6 +75,9 @@ func (dst *StorageLayout) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into StorageLayoutFullHierarchy
 		err = json.Unmarshal(data, &dst.StorageLayoutFullHierarchy)
 		if err == nil {
+			err = validator.Validate(dst.StorageLayoutFullHierarchy)
+		}
+		if err == nil {
 			return nil // data stored in dst.StorageLayoutFullHierarchy, return on the first match
 		} else {
 			dst.StorageLayoutFullHierarchy = nil
@@ -81,6 +89,9 @@ func (dst *StorageLayout) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "tabular-only" {
 		// try to unmarshal JSON data into StorageLayoutTabularOnly
 		err = json.Unmarshal(data, &dst.StorageLayoutTabularOnly)
+		if err == nil {
+			err = validator.Validate(dst.StorageLayoutTabularOnly)
+		}
 		if err == nil {
 			return nil // data stored in dst.StorageLayoutTabularOnly, return on the first match
 		} else {

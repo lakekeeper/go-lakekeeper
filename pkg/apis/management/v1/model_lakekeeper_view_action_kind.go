@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // LakekeeperViewActionKind - struct for LakekeeperViewActionKind
@@ -146,6 +148,9 @@ func (dst *LakekeeperViewActionKind) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperViewActionKindChangeSecurityMode
 		err = json.Unmarshal(data, &dst.LakekeeperViewActionKindChangeSecurityMode)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperViewActionKindChangeSecurityMode)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperViewActionKindChangeSecurityMode, return on the first match
 		} else {
 			dst.LakekeeperViewActionKindChangeSecurityMode = nil
@@ -157,6 +162,9 @@ func (dst *LakekeeperViewActionKind) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "commit" {
 		// try to unmarshal JSON data into LakekeeperViewActionKindCommit
 		err = json.Unmarshal(data, &dst.LakekeeperViewActionKindCommit)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperViewActionKindCommit)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperViewActionKindCommit, return on the first match
 		} else {
@@ -170,6 +178,9 @@ func (dst *LakekeeperViewActionKind) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperViewActionKindControlTasks
 		err = json.Unmarshal(data, &dst.LakekeeperViewActionKindControlTasks)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperViewActionKindControlTasks)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperViewActionKindControlTasks, return on the first match
 		} else {
 			dst.LakekeeperViewActionKindControlTasks = nil
@@ -181,6 +192,9 @@ func (dst *LakekeeperViewActionKind) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "drop" {
 		// try to unmarshal JSON data into LakekeeperViewActionKindDrop
 		err = json.Unmarshal(data, &dst.LakekeeperViewActionKindDrop)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperViewActionKindDrop)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperViewActionKindDrop, return on the first match
 		} else {
@@ -194,6 +208,9 @@ func (dst *LakekeeperViewActionKind) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperViewActionKindGetMetadata
 		err = json.Unmarshal(data, &dst.LakekeeperViewActionKindGetMetadata)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperViewActionKindGetMetadata)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperViewActionKindGetMetadata, return on the first match
 		} else {
 			dst.LakekeeperViewActionKindGetMetadata = nil
@@ -205,6 +222,9 @@ func (dst *LakekeeperViewActionKind) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "get_tasks" {
 		// try to unmarshal JSON data into LakekeeperViewActionKindGetTasks
 		err = json.Unmarshal(data, &dst.LakekeeperViewActionKindGetTasks)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperViewActionKindGetTasks)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperViewActionKindGetTasks, return on the first match
 		} else {
@@ -218,6 +238,9 @@ func (dst *LakekeeperViewActionKind) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperViewActionKindIncludeInList
 		err = json.Unmarshal(data, &dst.LakekeeperViewActionKindIncludeInList)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperViewActionKindIncludeInList)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperViewActionKindIncludeInList, return on the first match
 		} else {
 			dst.LakekeeperViewActionKindIncludeInList = nil
@@ -229,6 +252,9 @@ func (dst *LakekeeperViewActionKind) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "manage_tags" {
 		// try to unmarshal JSON data into LakekeeperViewActionKindManageTags
 		err = json.Unmarshal(data, &dst.LakekeeperViewActionKindManageTags)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperViewActionKindManageTags)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperViewActionKindManageTags, return on the first match
 		} else {
@@ -242,6 +268,9 @@ func (dst *LakekeeperViewActionKind) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperViewActionKindMove
 		err = json.Unmarshal(data, &dst.LakekeeperViewActionKindMove)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperViewActionKindMove)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperViewActionKindMove, return on the first match
 		} else {
 			dst.LakekeeperViewActionKindMove = nil
@@ -253,6 +282,9 @@ func (dst *LakekeeperViewActionKind) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "read_grants" {
 		// try to unmarshal JSON data into LakekeeperViewActionKindReadGrants
 		err = json.Unmarshal(data, &dst.LakekeeperViewActionKindReadGrants)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperViewActionKindReadGrants)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperViewActionKindReadGrants, return on the first match
 		} else {
@@ -266,6 +298,9 @@ func (dst *LakekeeperViewActionKind) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperViewActionKindRename
 		err = json.Unmarshal(data, &dst.LakekeeperViewActionKindRename)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperViewActionKindRename)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperViewActionKindRename, return on the first match
 		} else {
 			dst.LakekeeperViewActionKindRename = nil
@@ -277,6 +312,9 @@ func (dst *LakekeeperViewActionKind) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "select" {
 		// try to unmarshal JSON data into LakekeeperViewActionKindSelect
 		err = json.Unmarshal(data, &dst.LakekeeperViewActionKindSelect)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperViewActionKindSelect)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperViewActionKindSelect, return on the first match
 		} else {
@@ -290,6 +328,9 @@ func (dst *LakekeeperViewActionKind) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into LakekeeperViewActionKindSetProtection
 		err = json.Unmarshal(data, &dst.LakekeeperViewActionKindSetProtection)
 		if err == nil {
+			err = validator.Validate(dst.LakekeeperViewActionKindSetProtection)
+		}
+		if err == nil {
 			return nil // data stored in dst.LakekeeperViewActionKindSetProtection, return on the first match
 		} else {
 			dst.LakekeeperViewActionKindSetProtection = nil
@@ -301,6 +342,9 @@ func (dst *LakekeeperViewActionKind) UnmarshalJSON(data []byte) error {
 	if jsonDict["action"] == "undrop" {
 		// try to unmarshal JSON data into LakekeeperViewActionKindUndrop
 		err = json.Unmarshal(data, &dst.LakekeeperViewActionKindUndrop)
+		if err == nil {
+			err = validator.Validate(dst.LakekeeperViewActionKindUndrop)
+		}
 		if err == nil {
 			return nil // data stored in dst.LakekeeperViewActionKindUndrop, return on the first match
 		} else {

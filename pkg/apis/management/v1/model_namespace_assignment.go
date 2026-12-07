@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // NamespaceAssignment - struct for NamespaceAssignment
@@ -106,6 +108,9 @@ func (dst *NamespaceAssignment) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into NamespaceAssignmentCreate
 		err = json.Unmarshal(data, &dst.NamespaceAssignmentCreate)
 		if err == nil {
+			err = validator.Validate(dst.NamespaceAssignmentCreate)
+		}
+		if err == nil {
 			return nil // data stored in dst.NamespaceAssignmentCreate, return on the first match
 		} else {
 			dst.NamespaceAssignmentCreate = nil
@@ -117,6 +122,9 @@ func (dst *NamespaceAssignment) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "describe" {
 		// try to unmarshal JSON data into NamespaceAssignmentDescribe
 		err = json.Unmarshal(data, &dst.NamespaceAssignmentDescribe)
+		if err == nil {
+			err = validator.Validate(dst.NamespaceAssignmentDescribe)
+		}
 		if err == nil {
 			return nil // data stored in dst.NamespaceAssignmentDescribe, return on the first match
 		} else {
@@ -130,6 +138,9 @@ func (dst *NamespaceAssignment) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into NamespaceAssignmentManageGrants
 		err = json.Unmarshal(data, &dst.NamespaceAssignmentManageGrants)
 		if err == nil {
+			err = validator.Validate(dst.NamespaceAssignmentManageGrants)
+		}
+		if err == nil {
 			return nil // data stored in dst.NamespaceAssignmentManageGrants, return on the first match
 		} else {
 			dst.NamespaceAssignmentManageGrants = nil
@@ -141,6 +152,9 @@ func (dst *NamespaceAssignment) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "manage_tags" {
 		// try to unmarshal JSON data into NamespaceAssignmentManageTags
 		err = json.Unmarshal(data, &dst.NamespaceAssignmentManageTags)
+		if err == nil {
+			err = validator.Validate(dst.NamespaceAssignmentManageTags)
+		}
 		if err == nil {
 			return nil // data stored in dst.NamespaceAssignmentManageTags, return on the first match
 		} else {
@@ -154,6 +168,9 @@ func (dst *NamespaceAssignment) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into NamespaceAssignmentModify
 		err = json.Unmarshal(data, &dst.NamespaceAssignmentModify)
 		if err == nil {
+			err = validator.Validate(dst.NamespaceAssignmentModify)
+		}
+		if err == nil {
 			return nil // data stored in dst.NamespaceAssignmentModify, return on the first match
 		} else {
 			dst.NamespaceAssignmentModify = nil
@@ -165,6 +182,9 @@ func (dst *NamespaceAssignment) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "ownership" {
 		// try to unmarshal JSON data into NamespaceAssignmentOwnership
 		err = json.Unmarshal(data, &dst.NamespaceAssignmentOwnership)
+		if err == nil {
+			err = validator.Validate(dst.NamespaceAssignmentOwnership)
+		}
 		if err == nil {
 			return nil // data stored in dst.NamespaceAssignmentOwnership, return on the first match
 		} else {
@@ -178,6 +198,9 @@ func (dst *NamespaceAssignment) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into NamespaceAssignmentPassGrants
 		err = json.Unmarshal(data, &dst.NamespaceAssignmentPassGrants)
 		if err == nil {
+			err = validator.Validate(dst.NamespaceAssignmentPassGrants)
+		}
+		if err == nil {
 			return nil // data stored in dst.NamespaceAssignmentPassGrants, return on the first match
 		} else {
 			dst.NamespaceAssignmentPassGrants = nil
@@ -190,6 +213,9 @@ func (dst *NamespaceAssignment) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into NamespaceAssignmentSelect
 		err = json.Unmarshal(data, &dst.NamespaceAssignmentSelect)
 		if err == nil {
+			err = validator.Validate(dst.NamespaceAssignmentSelect)
+		}
+		if err == nil {
 			return nil // data stored in dst.NamespaceAssignmentSelect, return on the first match
 		} else {
 			dst.NamespaceAssignmentSelect = nil
@@ -201,6 +227,9 @@ func (dst *NamespaceAssignment) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "write" {
 		// try to unmarshal JSON data into NamespaceAssignmentWrite
 		err = json.Unmarshal(data, &dst.NamespaceAssignmentWrite)
+		if err == nil {
+			err = validator.Validate(dst.NamespaceAssignmentWrite)
+		}
 		if err == nil {
 			return nil // data stored in dst.NamespaceAssignmentWrite, return on the first match
 		} else {

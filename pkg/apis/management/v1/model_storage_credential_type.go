@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // StorageCredentialType - The type of storage credential configured for a warehouse, without secret values.  This is returned in API responses so clients know which credential type was selected (e.g. to restore radio button state in the UI).
@@ -66,6 +68,9 @@ func (dst *StorageCredentialType) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into StorageCredentialTypeAz
 		err = json.Unmarshal(data, &dst.StorageCredentialTypeAz)
 		if err == nil {
+			err = validator.Validate(dst.StorageCredentialTypeAz)
+		}
+		if err == nil {
 			return nil // data stored in dst.StorageCredentialTypeAz, return on the first match
 		} else {
 			dst.StorageCredentialTypeAz = nil
@@ -77,6 +82,9 @@ func (dst *StorageCredentialType) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "gcs" {
 		// try to unmarshal JSON data into StorageCredentialTypeGcs
 		err = json.Unmarshal(data, &dst.StorageCredentialTypeGcs)
+		if err == nil {
+			err = validator.Validate(dst.StorageCredentialTypeGcs)
+		}
 		if err == nil {
 			return nil // data stored in dst.StorageCredentialTypeGcs, return on the first match
 		} else {
@@ -90,6 +98,9 @@ func (dst *StorageCredentialType) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into StorageCredentialTypeS3
 		err = json.Unmarshal(data, &dst.StorageCredentialTypeS3)
 		if err == nil {
+			err = validator.Validate(dst.StorageCredentialTypeS3)
+		}
+		if err == nil {
 			return nil // data stored in dst.StorageCredentialTypeS3, return on the first match
 		} else {
 			dst.StorageCredentialTypeS3 = nil
@@ -101,6 +112,9 @@ func (dst *StorageCredentialType) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "stackit" {
 		// try to unmarshal JSON data into StorageCredentialTypeStackit
 		err = json.Unmarshal(data, &dst.StorageCredentialTypeStackit)
+		if err == nil {
+			err = validator.Validate(dst.StorageCredentialTypeStackit)
+		}
 		if err == nil {
 			return nil // data stored in dst.StorageCredentialTypeStackit, return on the first match
 		} else {

@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // ControlTaskAction - struct for ControlTaskAction
@@ -66,6 +68,9 @@ func (dst *ControlTaskAction) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into ControlTaskActionCancel
 		err = json.Unmarshal(data, &dst.ControlTaskActionCancel)
 		if err == nil {
+			err = validator.Validate(dst.ControlTaskActionCancel)
+		}
+		if err == nil {
 			return nil // data stored in dst.ControlTaskActionCancel, return on the first match
 		} else {
 			dst.ControlTaskActionCancel = nil
@@ -77,6 +82,9 @@ func (dst *ControlTaskAction) UnmarshalJSON(data []byte) error {
 	if jsonDict["action-type"] == "run-at" {
 		// try to unmarshal JSON data into ControlTaskActionRunAt
 		err = json.Unmarshal(data, &dst.ControlTaskActionRunAt)
+		if err == nil {
+			err = validator.Validate(dst.ControlTaskActionRunAt)
+		}
 		if err == nil {
 			return nil // data stored in dst.ControlTaskActionRunAt, return on the first match
 		} else {
@@ -90,6 +98,9 @@ func (dst *ControlTaskAction) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into ControlTaskActionRunNow
 		err = json.Unmarshal(data, &dst.ControlTaskActionRunNow)
 		if err == nil {
+			err = validator.Validate(dst.ControlTaskActionRunNow)
+		}
+		if err == nil {
 			return nil // data stored in dst.ControlTaskActionRunNow, return on the first match
 		} else {
 			dst.ControlTaskActionRunNow = nil
@@ -101,6 +112,9 @@ func (dst *ControlTaskAction) UnmarshalJSON(data []byte) error {
 	if jsonDict["action-type"] == "stop" {
 		// try to unmarshal JSON data into ControlTaskActionStop
 		err = json.Unmarshal(data, &dst.ControlTaskActionStop)
+		if err == nil {
+			err = validator.Validate(dst.ControlTaskActionStop)
+		}
 		if err == nil {
 			return nil // data stored in dst.ControlTaskActionStop, return on the first match
 		} else {

@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // WarehouseTaskEntityFilter - struct for WarehouseTaskEntityFilter
@@ -66,6 +68,9 @@ func (dst *WarehouseTaskEntityFilter) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into WarehouseTaskEntityFilterGenericTable
 		err = json.Unmarshal(data, &dst.WarehouseTaskEntityFilterGenericTable)
 		if err == nil {
+			err = validator.Validate(dst.WarehouseTaskEntityFilterGenericTable)
+		}
+		if err == nil {
 			return nil // data stored in dst.WarehouseTaskEntityFilterGenericTable, return on the first match
 		} else {
 			dst.WarehouseTaskEntityFilterGenericTable = nil
@@ -77,6 +82,9 @@ func (dst *WarehouseTaskEntityFilter) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "table" {
 		// try to unmarshal JSON data into WarehouseTaskEntityFilterTable
 		err = json.Unmarshal(data, &dst.WarehouseTaskEntityFilterTable)
+		if err == nil {
+			err = validator.Validate(dst.WarehouseTaskEntityFilterTable)
+		}
 		if err == nil {
 			return nil // data stored in dst.WarehouseTaskEntityFilterTable, return on the first match
 		} else {
@@ -90,6 +98,9 @@ func (dst *WarehouseTaskEntityFilter) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into WarehouseTaskEntityFilterView
 		err = json.Unmarshal(data, &dst.WarehouseTaskEntityFilterView)
 		if err == nil {
+			err = validator.Validate(dst.WarehouseTaskEntityFilterView)
+		}
+		if err == nil {
 			return nil // data stored in dst.WarehouseTaskEntityFilterView, return on the first match
 		} else {
 			dst.WarehouseTaskEntityFilterView = nil
@@ -101,6 +112,9 @@ func (dst *WarehouseTaskEntityFilter) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "warehouse" {
 		// try to unmarshal JSON data into WarehouseTaskEntityFilterWarehouse
 		err = json.Unmarshal(data, &dst.WarehouseTaskEntityFilterWarehouse)
+		if err == nil {
+			err = validator.Validate(dst.WarehouseTaskEntityFilterWarehouse)
+		}
 		if err == nil {
 			return nil // data stored in dst.WarehouseTaskEntityFilterWarehouse, return on the first match
 		} else {

@@ -13,6 +13,8 @@ package managementv1
 import (
 	"encoding/json"
 	"fmt"
+
+	"gopkg.in/validator.v2"
 )
 
 // TabularDeleteProfile - struct for TabularDeleteProfile
@@ -50,6 +52,9 @@ func (dst *TabularDeleteProfile) UnmarshalJSON(data []byte) error {
 		// try to unmarshal JSON data into TabularDeleteProfileHard
 		err = json.Unmarshal(data, &dst.TabularDeleteProfileHard)
 		if err == nil {
+			err = validator.Validate(dst.TabularDeleteProfileHard)
+		}
+		if err == nil {
 			return nil // data stored in dst.TabularDeleteProfileHard, return on the first match
 		} else {
 			dst.TabularDeleteProfileHard = nil
@@ -61,6 +66,9 @@ func (dst *TabularDeleteProfile) UnmarshalJSON(data []byte) error {
 	if jsonDict["type"] == "soft" {
 		// try to unmarshal JSON data into TabularDeleteProfileSoft
 		err = json.Unmarshal(data, &dst.TabularDeleteProfileSoft)
+		if err == nil {
+			err = validator.Validate(dst.TabularDeleteProfileSoft)
+		}
 		if err == nil {
 			return nil // data stored in dst.TabularDeleteProfileSoft, return on the first match
 		} else {
