@@ -141,7 +141,7 @@ jobs:
         uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           # renovate: datasource=github-releases depName=helm/helm
-          version: v4.3.2
+          version: v4.3.3
 
       - run: GOPATH=$(go env GOPATH) make test-e2e-kind
         timeout-minutes: 20
@@ -184,7 +184,7 @@ jobs:
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           # renovate: datasource=github-releases depName=goreleaser/goreleaser
-          version: v2.20.4
+          version: v2.20.5
           args: release --clean --snapshot --skip=sign
         env:
           GIT_TREE_STATE: ${{ env.GIT_TREE_STATE }}
