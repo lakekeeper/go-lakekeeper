@@ -121,7 +121,7 @@ func NewWithAuthSource(ctx context.Context, baseURL string, as core.AuthSource, 
 
 	api := managementv1.NewAPIClient(cfg)
 	server := &Server{api: api.ServerAPI}
-	caps := &capabilityCache{server: server}
+	caps := newCapabilityCache(server)
 	lakekeeper := gate{caps: caps, req: lakekeeperRequirement}
 	server.gate = lakekeeper
 	c := &Client{

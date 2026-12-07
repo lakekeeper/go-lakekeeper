@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
-	"sync"
+	"sync/atomic"
 
 	managementv1 "github.com/lakekeeper/go-lakekeeper/pkg/apis/management/v1"
 )
@@ -134,38 +134,50 @@ func (c *Client) CachedCapabilities() (*Capabilities, bool) {
 type capabilityCache struct {
 	server *Server
 
-	mu   sync.Mutex
-	caps *Capabilities
+	// fetching holds a token while a fetch runs, so concurrent first calls
+	// fetch once. Unlike a mutex, a caller waiting for it gives up when its
+	// context ends.
+	fetching chan struct{}
+	caps     atomic.Pointer[Capabilities]
+}
+
+func newCapabilityCache(server *Server) *capabilityCache {
+	return &capabilityCache{server: server, fetching: make(chan struct{}, 1)}
 }
 
 func (cc *capabilityCache) get(ctx context.Context) (*Capabilities, error) {
-	// Held across the fetch, so concurrent first calls fetch once.
-	cc.mu.Lock()
-	defer cc.mu.Unlock()
-	if cc.caps == nil {
-		_, caps, err := cc.server.fetchInfo(ctx)
-		if caps == nil {
-			return nil, fmt.Errorf("capabilities: %w", err)
-		}
-		cc.caps = caps
+	if caps, ok := cc.cached(); ok {
+		return caps, nil
 	}
-	return cc.caps.clone(), nil
+	select {
+	case cc.fetching <- struct{}{}:
+	case <-ctx.Done():
+		return nil, fmt.Errorf("capabilities: %w", ctx.Err())
+	}
+	defer func() { <-cc.fetching }()
+	// Another caller may have filled the cache while this one waited.
+	if caps, ok := cc.cached(); ok {
+		return caps, nil
+	}
+	_, caps, err := cc.server.fetchInfo(ctx)
+	if caps == nil {
+		return nil, fmt.Errorf("capabilities: %w", err)
+	}
+	cc.caps.Store(caps)
+	return caps.clone(), nil
 }
 
 func (cc *capabilityCache) cached() (*Capabilities, bool) {
-	cc.mu.Lock()
-	defer cc.mu.Unlock()
-	if cc.caps == nil {
+	caps := cc.caps.Load()
+	if caps == nil {
 		return nil, false
 	}
-	return cc.caps.clone(), true
+	return caps.clone(), true
 }
 
 // record stores caps read by a server info fetch outside the cache.
 func (cc *capabilityCache) record(caps *Capabilities) {
-	cc.mu.Lock()
-	defer cc.mu.Unlock()
-	cc.caps = caps
+	cc.caps.Store(caps)
 }
 
 func (c *Capabilities) clone() *Capabilities {

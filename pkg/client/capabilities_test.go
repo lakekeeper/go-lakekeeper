@@ -1,9 +1,11 @@
 package client_test
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -103,6 +105,41 @@ func TestCapabilities_FailedFetchIsNotCached(t *testing.T) {
 	got, err := c.Capabilities(t.Context())
 
 	require.NoError(t, err)
+	assert.Equal(t, client.EditionLakekeeper, got.Edition)
+}
+
+// A caller waiting for another caller's server info fetch gives up when its
+// own context ends, and does not wait for the fetch.
+func TestCapabilities_WaitingCallerHonoursItsContext(t *testing.T) {
+	t.Parallel()
+	mux, c := testutil.ServerMux(t)
+	arrived := make(chan struct{})
+	release := make(chan struct{})
+	mux.HandleFunc("GET /management/v1/info", func(w http.ResponseWriter, _ *http.Request) {
+		close(arrived)
+		<-release
+		w.Header().Set("Content-Type", "application/json")
+		assert.NoError(t, json.NewEncoder(w).Encode(lakekeeperInfo()))
+	})
+	first := make(chan error, 1)
+	go func() {
+		_, err := c.Capabilities(context.Background())
+		first <- err
+	}()
+	<-arrived
+
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	_, err := c.Capabilities(ctx)
+	waited := time.Since(start)
+	close(release)
+
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	assert.Less(t, waited, time.Second, "the waiting caller returned at its deadline")
+	require.NoError(t, <-first, "the fetching caller still gets its answer")
+	got, ok := c.CachedCapabilities()
+	require.True(t, ok)
 	assert.Equal(t, client.EditionLakekeeper, got.Edition)
 }
 

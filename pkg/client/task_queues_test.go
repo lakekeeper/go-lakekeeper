@@ -112,6 +112,42 @@ func TestTaskQueues_ExpireSnapshotsConfig_SetAnswerIsNotChecked(t *testing.T) {
 	assert.Zero(t, info.Len(), "server info requests")
 }
 
+// Through the generated model, a false, a zero or a heartbeat counts as set
+// and is returned unchecked; only nulls and absent fields count as nothing
+// set, which the capabilities then check (here: Lakekeeper, so unsupported).
+func TestTaskQueues_OptimizeConfig_WhatCountsAsSet(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		body string
+		set  bool
+	}{
+		{"false", `{"queue-config":{"enable-optimize":false}}`, true},
+		{"zero", `{"queue-config":{"target-file-size-bytes":0}}`, true},
+		{"heartbeat only", `{"queue-config":{},"max-seconds-since-last-heartbeat":0}`, true},
+		{"null field", `{"queue-config":{"enable-compaction":null}}`, false},
+		{"null heartbeat", `{"queue-config":{},"max-seconds-since-last-heartbeat":null}`, false},
+		{"queue name only", `{"queue-config":{"queue-name":"optimize"}}`, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			mux, c := testutil.ServerMux(t)
+			testutil.Respond(t, mux, "GET "+optimizeConfig, http.StatusOK, tc.body)
+			info := testutil.Respond(t, mux, "GET /management/v1/info", http.StatusOK, lakekeeperInfo())
+
+			_, err := c.TaskQueues.OptimizeConfig(t.Context(), "wh-1")
+
+			if tc.set {
+				require.NoError(t, err)
+				assert.Zero(t, info.Len(), "server info requests")
+				return
+			}
+			require.ErrorIs(t, err, client.ErrUnsupported)
+		})
+	}
+}
+
 // The server runs expire_snapshots, so its 404 is a missing warehouse.
 func TestTaskQueues_ExpireSnapshotsConfig_MissingWarehouseStaysNotFound(t *testing.T) {
 	t.Parallel()
