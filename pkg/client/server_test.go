@@ -169,3 +169,63 @@ func TestNew_InitialBootstrap_TermsNotAcceptedSkipsBootstrap(t *testing.T) {
 	assert.Equal(t, 0, info.Len())
 	assert.Equal(t, 0, boot.Len())
 }
+
+func TestServer_BootstrapIfNeeded_SkipsBootstrappedServer(t *testing.T) {
+	t.Parallel()
+	mux, c := testutil.ServerMux(t)
+	testutil.Respond(t, mux, "GET /management/v1/info", http.StatusOK, serverInfoBody(true))
+	boot := testutil.Respond(t, mux, "POST /management/v1/bootstrap", http.StatusNoContent, nil)
+
+	err := c.Server.BootstrapIfNeeded(t.Context(), managementv1.NewBootstrapRequest(true))
+
+	require.NoError(t, err)
+	assert.Equal(t, 0, boot.Len(), "an already bootstrapped server must not be bootstrapped again")
+}
+
+func TestServer_BootstrapIfNeeded_BootstrapsFreshServer(t *testing.T) {
+	t.Parallel()
+	mux, c := testutil.ServerMux(t)
+	testutil.Respond(t, mux, "GET /management/v1/info", http.StatusOK, serverInfoBody(false))
+	boot := testutil.Respond(t, mux, "POST /management/v1/bootstrap", http.StatusNoContent, nil)
+	req := managementv1.NewBootstrapRequest(true)
+	req.SetIsOperator(true)
+
+	err := c.Server.BootstrapIfNeeded(t.Context(), req)
+
+	require.NoError(t, err)
+	require.Equal(t, 1, boot.Len())
+	assert.JSONEq(t, `{"accept-terms-of-use":true,"is-operator":true}`, string(boot.Last(t).Body))
+}
+
+// The server info it reads fills the capabilities, even when the bootstrap
+// itself fails, so a caller can still judge the server.
+func TestServer_BootstrapIfNeeded_FailureLeavesCapabilitiesCached(t *testing.T) {
+	t.Parallel()
+	mux, c := testutil.ServerMux(t)
+	testutil.Respond(t, mux, "GET /management/v1/info", http.StatusOK, serverInfoBody(false))
+	testutil.Respond(t, mux, "POST /management/v1/bootstrap", http.StatusForbidden,
+		`{"error":{"code":403,"message":"no","type":"Forbidden","stack":[]}}`)
+
+	err := c.Server.BootstrapIfNeeded(t.Context(), managementv1.NewBootstrapRequest(true))
+
+	require.ErrorContains(t, err, "bootstrap: 403 Forbidden")
+	_, ok := c.CachedCapabilities()
+	assert.True(t, ok)
+}
+
+func TestServer_BootstrapIfNeeded_InfoErrorIsPrefixed(t *testing.T) {
+	t.Parallel()
+	mux, c := testutil.ServerMux(t)
+	testutil.Respond(t, mux, "GET /management/v1/info", http.StatusInternalServerError, nil)
+
+	err := c.Server.BootstrapIfNeeded(t.Context(), managementv1.NewBootstrapRequest(true))
+
+	require.ErrorContains(t, err, "bootstrap: get server info: 500")
+}
+
+func TestServer_BootstrapIfNeeded_NilRequestRejected(t *testing.T) {
+	t.Parallel()
+	_, c := testutil.ServerMux(t)
+
+	require.EqualError(t, c.Server.BootstrapIfNeeded(t.Context(), nil), "bootstrap: request must not be nil")
+}

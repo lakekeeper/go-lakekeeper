@@ -12,7 +12,8 @@ import (
 // applies its default project. Role permissions live on c.Permissions.Roles.
 // Role membership has no façade; reach for the embedded c.RoleAPI.
 type Roles struct {
-	api *managementv1.RoleAPIService
+	api  *managementv1.RoleAPIService
+	gate gate
 }
 
 // Create creates a role. A project in req's deprecated ProjectId field is
@@ -28,7 +29,7 @@ func (r *Roles) Create(ctx context.Context, req *managementv1.CreateRoleRequest,
 		return nil, err
 	}
 	out, resp, err := call.CreateRoleRequest(body).Execute()
-	return entityResult(op, out, resp, err)
+	return gatedResult(ctx, r.gate, op, out, resp, err)
 }
 
 // Get retrieves a role by id.
@@ -39,7 +40,7 @@ func (r *Roles) Get(ctx context.Context, roleID string, callOpts ...CallOption) 
 		return nil, err
 	}
 	out, resp, err := req.Execute()
-	return entityResult(op, out, resp, err)
+	return gatedResult(ctx, r.gate, op, out, resp, err)
 }
 
 // Delete removes a role.
@@ -50,7 +51,7 @@ func (r *Roles) Delete(ctx context.Context, roleID string, callOpts ...CallOptio
 		return err
 	}
 	resp, err := req.Execute()
-	return WrapAPIError(op, err, resp)
+	return gatedError(ctx, r.gate, op, err, resp)
 }
 
 // ListRolesOptions holds the query parameters of Roles.List. A nil pointer
@@ -75,7 +76,7 @@ func (r *Roles) List(ctx context.Context, opts *ListRolesOptions, callOpts ...Ca
 		req = withPaging(req, opts.PageSize, opts.PageToken)
 	}
 	out, resp, err := req.Execute()
-	return entityResult(op, out, resp, err)
+	return gatedResult(ctx, r.gate, op, out, resp, err)
 }
 
 // Update mutates a role's name/description.
@@ -89,7 +90,7 @@ func (r *Roles) Update(ctx context.Context, roleID string, req *managementv1.Upd
 		return nil, err
 	}
 	out, resp, err := call.UpdateRoleRequest(*req).Execute()
-	return entityResult(op, out, resp, err)
+	return gatedResult(ctx, r.gate, op, out, resp, err)
 }
 
 // Search runs the server's fuzzy role search over req.Search and returns the
@@ -109,5 +110,5 @@ func (r *Roles) Search(ctx context.Context, req *managementv1.SearchRoleRequest,
 		return nil, err
 	}
 	out, resp, err := call.SearchRoleRequest(body).Execute()
-	return entityResult(op, out, resp, err)
+	return gatedResult(ctx, r.gate, op, out, resp, err)
 }

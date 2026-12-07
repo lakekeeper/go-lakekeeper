@@ -24,7 +24,7 @@ func init() {
 
 // NewCommand returns the lkctl root command with all subcommands registered.
 func NewCommand() *cobra.Command {
-	var opts clientOptions
+	opts := clientOptions{}
 
 	cmd := &cobra.Command{
 		Use:               cliName,
@@ -74,13 +74,37 @@ func NewCommand() *cobra.Command {
 	cmd.PersistentFlags().BoolVar(&opts.debug, "debug", false, "Enable debug logging")
 
 	cmd.AddCommand(newCatalogCmd())
+	cmd.AddCommand(newCedarCmd(&opts))
 	cmd.AddCommand(newProjectCmd(&opts))
 	cmd.AddCommand(newRoleCmd(&opts))
 	cmd.AddCommand(newServerCmd(&opts))
+	cmd.AddCommand(newTaskQueueCmd(&opts))
 	cmd.AddCommand(newUserCmd(&opts))
 	cmd.AddCommand(newVersionCmd(&opts))
 	cmd.AddCommand(newWarehouseCmd(&opts))
 	cmd.AddCommand(newWhoamiCmd(&opts))
 
+	checkSupportedVersionsAfter(cmd)
 	return cmd
+}
+
+// checkSupportedVersionsAfter makes every command in the tree run with a
+// fresh run state in its context, then the supported-version check on its
+// stderr after its own work, whether that succeeded or failed, so the
+// warning comes before main prints the error.
+func checkSupportedVersionsAfter(cmd *cobra.Command) {
+	for _, sub := range cmd.Commands() {
+		checkSupportedVersionsAfter(sub)
+	}
+	run := cmd.RunE
+	if run == nil {
+		return
+	}
+	cmd.RunE = func(cmd *cobra.Command, args []string) error {
+		state := &runState{}
+		cmd.SetContext(withRunState(cmd.Context(), state))
+		err := run(cmd, args)
+		state.checkSupportedVersions(cmd.ErrOrStderr())
+		return err
+	}
 }

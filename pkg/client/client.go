@@ -27,8 +27,11 @@ const managementPathPrefix = "/management/v1"
 // Client is the SDK entry point for the Lakekeeper Management API.
 //
 // Use the resource façades (Warehouses, Projects, Roles, Users, Server,
-// Permissions): one method call per operation, with project scoping via
-// WithProject and errors as *APIError. Client also adds auth wiring (via
+// Permissions, Cedar, TaskQueues): one method call per operation, with
+// project scoping via WithProject and errors as *APIError. Lakekeeper+
+// façades (Cedar, the Lakekeeper+ queues of TaskQueues) return
+// *UnsupportedError when the server's Capabilities explain why it
+// rejected the operation. Client also adds auth wiring (via
 // core.AuthSource and a custom http.RoundTripper), optional retry
 // behaviour, optional bootstrap on construction, and a CatalogV1 helper
 // that delegates to apache/iceberg-go.
@@ -51,6 +54,16 @@ type Client struct {
 
 	// Permissions manages access and assignments per resource kind.
 	Permissions *Permissions
+
+	// Cedar manages Cedar policies (Lakekeeper+ with the Cedar
+	// authorization backend).
+	Cedar *Cedar
+
+	// TaskQueues reads and sets task-queue configuration, for the
+	// Lakekeeper and the Lakekeeper+ queues.
+	TaskQueues *TaskQueues
+
+	capabilities *capabilityCache
 
 	baseURL    *url.URL
 	authSource core.AuthSource
@@ -107,21 +120,28 @@ func NewWithAuthSource(ctx context.Context, baseURL string, as core.AuthSource, 
 	cfg.HTTPClient = newHTTPClient(as, settings)
 
 	api := managementv1.NewAPIClient(cfg)
+	server := &Server{api: api.ServerAPI}
+	caps := newCapabilityCache(server)
+	lakekeeper := gate{caps: caps, req: lakekeeperRequirement}
+	server.gate = lakekeeper
 	c := &Client{
 		APIClient:  api,
-		Warehouses: &Warehouses{api: api.WarehouseAPI},
-		Projects:   &Projects{api: api.ProjectAPI},
-		Roles:      &Roles{api: api.RoleAPI},
-		Users:      &Users{api: api.UserAPI},
-		Server:     &Server{api: api.ServerAPI},
+		Warehouses: &Warehouses{api: api.WarehouseAPI, gate: lakekeeper},
+		Projects:   &Projects{api: api.ProjectAPI, gate: lakekeeper},
+		Roles:      &Roles{api: api.RoleAPI, gate: lakekeeper},
+		Users:      &Users{api: api.UserAPI, gate: lakekeeper},
+		Server:     server,
 		Permissions: &Permissions{
-			Warehouses: &WarehousePermissions{api: api.PermissionsOpenfgaAPI},
-			Roles:      &RolePermissions{api: api.PermissionsOpenfgaAPI},
-			Projects:   &ProjectPermissions{api: api.PermissionsOpenfgaAPI},
-			Server:     &ServerPermissions{api: api.PermissionsOpenfgaAPI},
+			Warehouses: &WarehousePermissions{api: api.PermissionsOpenfgaAPI, gate: lakekeeper},
+			Roles:      &RolePermissions{api: api.PermissionsOpenfgaAPI, gate: lakekeeper},
+			Projects:   &ProjectPermissions{api: api.PermissionsOpenfgaAPI, gate: lakekeeper},
+			Server:     &ServerPermissions{api: api.PermissionsOpenfgaAPI, gate: lakekeeper},
 		},
-		baseURL:    parsed,
-		authSource: as,
+		Cedar:        &Cedar{api: api.PermissionsCedarAPI, gate: gate{caps: caps, req: cedarRequirement}},
+		TaskQueues:   &TaskQueues{api: api.TasksAPI, caps: caps},
+		capabilities: caps,
+		baseURL:      parsed,
+		authSource:   as,
 	}
 	if settings.httpClient != nil {
 		c.catalogTransport = settings.httpClient.Transport
@@ -198,22 +218,12 @@ func (c *Client) catalogTransportFactory(tlsConfig *tls.Config) (http.RoundTripp
 }
 
 func (c *Client) runBootstrap(ctx context.Context, s settings) error {
-	info, err := c.Server.Info(ctx)
-	if err != nil {
-		return fmt.Errorf("bootstrap: %w", err)
-	}
-	if info.GetBootstrapped() {
-		return nil
-	}
-
 	req := managementv1.NewBootstrapRequest(true)
-	isOp := s.bootstrapAsOperator
-	req.IsOperator = &isOp
+	req.SetIsOperator(s.bootstrapAsOperator)
 	if s.bootstrapUserType != nil {
 		req.SetUserType(*s.bootstrapUserType)
 	}
-
-	return c.Server.Bootstrap(ctx, req)
+	return c.Server.BootstrapIfNeeded(ctx, req)
 }
 
 // newHTTPClient builds the client the generated APIClient sends through:
