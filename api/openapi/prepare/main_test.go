@@ -72,7 +72,13 @@ tags:
 // merged spec into a generic map for assertions.
 func mustPrepare(t *testing.T, plus string) map[string]any {
 	t.Helper()
-	out, err := prepare(spec{name: "lakekeeper", data: []byte(lakekeeperSpec)}, spec{name: "lakekeeper-plus", data: []byte(plus)}, &bytes.Buffer{})
+	return prepareWith(t, lakekeeperSpec, plus)
+}
+
+// prepareWith is mustPrepare with a Lakekeeper spec other than the fixture.
+func prepareWith(t *testing.T, lakekeeper, plus string) map[string]any {
+	t.Helper()
+	out, err := prepare(spec{name: "lakekeeper", data: []byte(lakekeeper)}, spec{name: "lakekeeper-plus", data: []byte(plus)}, &bytes.Buffer{})
 	if err != nil {
 		t.Fatalf("prepare: %v", err)
 	}
@@ -220,6 +226,48 @@ func TestPrepare_ConflictingSharedOperationFails(t *testing.T) {
 
 	if !strings.Contains(err.Error(), "operation get /management/v1/warehouse") {
 		t.Errorf("error does not name the operation: %v", err)
+	}
+}
+
+// withPathParameter gives the shared warehouse path a path-level parameter,
+// which applies to every operation under it.
+func withPathParameter(spec string) string {
+	return strings.Replace(spec, "  /management/v1/warehouse:\n    get:\n", `  /management/v1/warehouse:
+    parameters:
+      - name: x-tenant
+        in: header
+        required: true
+        schema:
+          type: string
+    get:
+`, 1)
+}
+
+func TestPrepare_PathLevelKeyOnlyLakekeeperPlusHasFails(t *testing.T) {
+	// Merged in, the parameter would apply to Lakekeeper's operations too.
+	err := prepareErr(t, withPathParameter(lakekeeperSpec))
+
+	if !strings.Contains(err.Error(), "parameters of path /management/v1/warehouse") {
+		t.Errorf("error does not name the path-level key: %v", err)
+	}
+}
+
+func TestPrepare_SamePathLevelParametersDoNotFail(t *testing.T) {
+	merged := prepareWith(t, withPathParameter(lakekeeperSpec), withPathParameter(lakekeeperSpec))
+
+	if lookup(t, merged, "paths", "/management/v1/warehouse", "parameters") == nil {
+		t.Error("Lakekeeper's path-level parameters were lost")
+	}
+}
+
+func TestPrepare_PathLevelDescriptionOnSharedPathIsIgnored(t *testing.T) {
+	plus := strings.Replace(lakekeeperSpec, "  /management/v1/warehouse:\n    get:\n",
+		"  /management/v1/warehouse:\n    summary: Warehouses of Lakekeeper+\n    get:\n", 1)
+
+	merged := mustPrepare(t, plus)
+
+	if got := lookup(t, merged, "paths", "/management/v1/warehouse", "summary"); got != nil {
+		t.Errorf("path summary: got %q, want none (the Lakekeeper path item is kept)", got)
 	}
 }
 

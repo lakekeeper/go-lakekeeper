@@ -23,34 +23,76 @@ func merge(base, plus *yaml.Node) error {
 }
 
 // mergePaths adds the Lakekeeper+ paths and operations Lakekeeper lacks. An
-// added operation must not reuse an operationId of another operation.
+// added operation must not reuse an operationId of another operation. On a
+// path both specs have, Lakekeeper+ may add operations only: a path-level
+// key such as parameters or servers applies to every operation under the
+// path, Lakekeeper's included, so one Lakekeeper lacks fails the merge.
 func mergePaths(base, plus *yaml.Node) error {
 	owners := operationIDs(base)
 	for i := 0; i < len(plus.Content); i += 2 {
 		path, plusItem := plus.Content[i].Value, plus.Content[i+1]
 		baseItem := get(base, path)
 		if baseItem == nil {
-			baseItem = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
-			set(base, path, baseItem)
+			set(base, path, plusItem)
+			if err := claimOperationIDs(owners, path, plusItem); err != nil {
+				return err
+			}
+			continue
 		}
 		for j := 0; j < len(plusItem.Content); j += 2 {
 			key, plusOp := plusItem.Content[j].Value, plusItem.Content[j+1]
+			if !httpMethods[key] && get(baseItem, key) == nil {
+				if descriptiveKeys[key] {
+					continue // the Lakekeeper path item is kept
+				}
+				return fmt.Errorf("%s of path %s is in the Lakekeeper+ spec only; the merge cannot take it, as it would apply to the Lakekeeper operations too", key, path)
+			}
 			if baseOp := get(baseItem, key); baseOp != nil {
 				if !sameOperation(baseOp, plusOp) {
 					return fmt.Errorf("operation %s %s differs between the Lakekeeper and Lakekeeper+ specs in a way the merge cannot take: only descriptions and extra documented response codes may differ", key, path)
 				}
 				continue
 			}
-			if id := get(plusOp, "operationId"); id != nil {
-				here := key + " " + path
-				if owner, taken := owners[id.Value]; taken {
-					return fmt.Errorf("operationId %s of Lakekeeper+ %s is already used by %s", id.Value, here, owner)
-				}
-				owners[id.Value] = here
+			if err := claimOperationID(owners, key, path, plusOp); err != nil {
+				return err
 			}
 			set(baseItem, key, plusOp)
 		}
 	}
+	return nil
+}
+
+// httpMethods are the path item keys that hold an operation.
+var httpMethods = map[string]bool{
+	"get": true, "put": true, "post": true, "delete": true,
+	"options": true, "head": true, "patch": true, "trace": true,
+}
+
+// claimOperationIDs claims the operationIds of every operation of a path
+// item Lakekeeper+ adds whole.
+func claimOperationIDs(owners map[string]string, path string, item *yaml.Node) error {
+	for j := 0; j < len(item.Content); j += 2 {
+		if key := item.Content[j].Value; httpMethods[key] {
+			if err := claimOperationID(owners, key, path, item.Content[j+1]); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// claimOperationID records op's operationId as owned by "<method> <path>",
+// and fails when another operation already owns it.
+func claimOperationID(owners map[string]string, method, path string, op *yaml.Node) error {
+	id := get(op, "operationId")
+	if id == nil {
+		return nil
+	}
+	here := method + " " + path
+	if owner, taken := owners[id.Value]; taken {
+		return fmt.Errorf("operationId %s of Lakekeeper+ %s is already used by %s", id.Value, here, owner)
+	}
+	owners[id.Value] = here
 	return nil
 }
 
@@ -113,11 +155,18 @@ var descriptiveKeys = map[string]bool{
 	"example":      true,
 	"examples":     true,
 	"externalDocs": true,
-	"maxLength":    true,
 }
 
-// sameShape reports whether a and b are equal once descriptive keywords are
-// ignored and oneOf entries are compared as a set.
+// toleratedConstraints are validation keywords that may differ between the
+// specs. They do change validation, so each is listed on purpose; the
+// Lakekeeper value is kept. maxLength: the generated models do not enforce
+// it, and the server validates the request anyway.
+var toleratedConstraints = map[string]bool{
+	"maxLength": true,
+}
+
+// sameShape reports whether a and b are equal once descriptive keywords and
+// tolerated constraints are ignored and oneOf entries are compared as a set.
 func sameShape(a, b *yaml.Node) bool {
 	return reflect.DeepEqual(shape(a), shape(b))
 }
@@ -149,14 +198,14 @@ func shape(n *yaml.Node) any {
 	return normalize(v, false)
 }
 
-// normalize drops descriptive keywords and sorts oneOf entries. When names is
+// normalize drops descriptive keywords and tolerated constraints, and sorts oneOf entries. When names is
 // true, v's keys are names (properties, mapping), not keywords, and are kept.
 func normalize(v any, names bool) any {
 	switch t := v.(type) {
 	case map[string]any:
 		out := make(map[string]any, len(t))
 		for k, child := range t {
-			if !names && descriptiveKeys[k] {
+			if !names && (descriptiveKeys[k] || toleratedConstraints[k]) {
 				continue
 			}
 			out[k] = normalize(child, !names && (k == "properties" || k == "patternProperties"))
