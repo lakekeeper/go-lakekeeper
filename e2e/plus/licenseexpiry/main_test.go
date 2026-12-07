@@ -28,12 +28,12 @@ func TestNotice_FewerThan30DaysLeft_ReturnsNotice(t *testing.T) {
 		t.Errorf("days left: got %d, want 19", n.DaysLeft)
 	}
 	body := n.Body()
-	for _, want := range []string{"2028-12-20", "19", "Vakamo-Enterprise", "Example Customer", "renew", "LAKEKEEPER_PLUS_LICENSE_KEY"} {
+	for _, want := range []string{"2028-12-20", "19", "Vakamo-Enterprise", "renew", "LAKEKEEPER_PLUS_LICENSE_KEY"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body misses %q:\n%s", want, body)
 		}
 	}
-	for _, leak := range []string{"lic-secret-id", "aud-x", "server-id", "linear"} {
+	for _, leak := range []string{"lic-secret-id", "aud-x", "server-id", "Example Customer", "linear"} {
 		if strings.Contains(strings.ToLower(body), strings.ToLower(leak)) {
 			t.Errorf("body leaks %q:\n%s", leak, body)
 		}

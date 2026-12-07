@@ -4,9 +4,9 @@
 // prints a GitHub issue body to stdout; otherwise it prints nothing. It never
 // echoes its input.
 //
-// The body holds only the expiry date, the days left, the license type, the
-// customer name and the renewal note: the issue is public, so it must never
-// carry the license key, the license ID or other ServerInfo fields.
+// The body holds only the expiry date, the days left, the license type and
+// the renewal note: the issue is public, so it must never carry the license
+// key, the license ID, the customer or other ServerInfo fields.
 package main
 
 import (
@@ -27,7 +27,6 @@ const warnDays = 30
 type serverInfo struct {
 	LicenseStatus *struct {
 		LicenseType string     `json:"license-type"`
-		Customer    *string    `json:"customer"`
 		Expiration  *time.Time `json:"expiration"`
 	} `json:"license-status"`
 }
@@ -37,7 +36,6 @@ type Notice struct {
 	Expiration  time.Time
 	DaysLeft    int
 	LicenseType string
-	Customer    string
 }
 
 // notice returns a Notice when the license in the ServerInfo read from r
@@ -61,9 +59,6 @@ func notice(r io.Reader, now time.Time) (*Notice, error) {
 		DaysLeft:    daysLeft,
 		LicenseType: ls.LicenseType,
 	}
-	if ls.Customer != nil {
-		n.Customer = *ls.Customer
-	}
 	return n, nil
 }
 
@@ -77,12 +72,7 @@ func (n *Notice) Body() string {
 	}
 	fmt.Fprintf(&b, "- Expiry date: %s\n", n.Expiration.Format(time.DateOnly))
 	fmt.Fprintf(&b, "- Days left: %d\n", n.DaysLeft)
-	fmt.Fprintf(&b, "- License type: %s\n", n.LicenseType)
-	customer := n.Customer
-	if customer == "" {
-		customer = "(not set)"
-	}
-	fmt.Fprintf(&b, "- Customer: %s\n\n", customer)
+	fmt.Fprintf(&b, "- License type: %s\n\n", n.LicenseType)
 	b.WriteString("A maintainer must renew the license and update the `LAKEKEEPER_PLUS_LICENSE_KEY` " +
 		"secret of the `lakekeeper-plus` environment.\n")
 	return b.String()

@@ -50,7 +50,7 @@ jobs:
           go-version-file: go.mod
 
       # Only this step sees the license. The expiry check inside run.sh writes
-      # the issue body (expiry date, days left, license type, customer) to
+      # the issue body (expiry date, days left, license type) to
       # LICENSE_EXPIRY_NOTICE, or leaves it empty when no notice is due.
       - name: make test-plus
         env:
