@@ -13,7 +13,8 @@ import (
 // and List are not project-scoped. For endpoints without a façade, reach for
 // c.ProjectAPI.
 type Projects struct {
-	api *managementv1.ProjectAPIService
+	api  *managementv1.ProjectAPIService
+	gate gate
 }
 
 // Create creates a new project and returns the resulting metadata.
@@ -23,7 +24,7 @@ func (p *Projects) Create(ctx context.Context, req *managementv1.CreateProjectRe
 		return nil, errors.New(op + ": request must not be nil")
 	}
 	out, resp, err := p.api.CreateProject(ctx).CreateProjectRequest(*req).Execute()
-	return entityResult(op, out, resp, err)
+	return gatedResult(ctx, p.gate, op, out, resp, err)
 }
 
 // Get fetches the project named by WithProject, or the server's default
@@ -35,7 +36,7 @@ func (p *Projects) Get(ctx context.Context, callOpts ...CallOption) (*management
 		return nil, err
 	}
 	out, resp, err := req.Execute()
-	return entityResult(op, out, resp, err)
+	return gatedResult(ctx, p.gate, op, out, resp, err)
 }
 
 // Delete removes the project named by WithProject. Unlike the other
@@ -50,13 +51,13 @@ func (p *Projects) Delete(ctx context.Context, callOpts ...CallOption) error {
 		return err
 	}
 	resp, err := req.Execute()
-	return WrapAPIError(op, err, resp)
+	return gatedError(ctx, p.gate, op, err, resp)
 }
 
 // List returns all projects visible to the caller.
 func (p *Projects) List(ctx context.Context) (*managementv1.ListProjectsResponse, error) {
 	out, resp, err := p.api.ListProjects(ctx).Execute()
-	return entityResult("list projects", out, resp, err)
+	return gatedResult(ctx, p.gate, "list projects", out, resp, err)
 }
 
 // Rename changes the display name of the project named by WithProject, or of
@@ -71,5 +72,5 @@ func (p *Projects) Rename(ctx context.Context, req *managementv1.RenameProjectRe
 		return err
 	}
 	resp, err := call.RenameProjectRequest(*req).Execute()
-	return WrapAPIError(op, err, resp)
+	return gatedError(ctx, p.gate, op, err, resp)
 }

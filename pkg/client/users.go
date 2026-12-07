@@ -11,7 +11,8 @@ import (
 // project-scoped, but Roles and TransitiveRoles list role assignments, which
 // are: they take WithProject.
 type Users struct {
-	api *managementv1.UserAPIService
+	api  *managementv1.UserAPIService
+	gate gate
 }
 
 // Create provisions a user.
@@ -21,19 +22,19 @@ func (u *Users) Create(ctx context.Context, req *managementv1.CreateUserRequest)
 		return nil, errors.New(op + ": request must not be nil")
 	}
 	out, resp, err := u.api.CreateUser(ctx).CreateUserRequest(*req).Execute()
-	return entityResult(op, out, resp, err)
+	return gatedResult(ctx, u.gate, op, out, resp, err)
 }
 
 // Get fetches a user by id.
 func (u *Users) Get(ctx context.Context, userID string) (*managementv1.User, error) {
 	out, resp, err := u.api.GetUser(ctx, userID).Execute()
-	return entityResult("get user", out, resp, err)
+	return gatedResult(ctx, u.gate, "get user", out, resp, err)
 }
 
 // Delete removes a user.
 func (u *Users) Delete(ctx context.Context, userID string) error {
 	resp, err := u.api.DeleteUser(ctx, userID).Execute()
-	return WrapAPIError("delete user", err, resp)
+	return gatedError(ctx, u.gate, "delete user", err, resp)
 }
 
 // ListUserOptions holds the query parameters of Users.List. A zero field
@@ -58,7 +59,7 @@ func (u *Users) List(ctx context.Context, opts *ListUserOptions) (*managementv1.
 		req = withPaging(req, opts.PageSize, opts.PageToken)
 	}
 	out, resp, err := req.Execute()
-	return entityResult("list users", out, resp, err)
+	return gatedResult(ctx, u.gate, "list users", out, resp, err)
 }
 
 // Update mutates a user's profile fields.
@@ -68,13 +69,13 @@ func (u *Users) Update(ctx context.Context, userID string, req *managementv1.Upd
 		return errors.New(op + ": request must not be nil")
 	}
 	resp, err := u.api.UpdateUser(ctx, userID).UpdateUserRequest(*req).Execute()
-	return WrapAPIError(op, err, resp)
+	return gatedError(ctx, u.gate, op, err, resp)
 }
 
 // Whoami returns the calling principal's user record.
 func (u *Users) Whoami(ctx context.Context) (*managementv1.WhoamiResponse, error) {
 	out, resp, err := u.api.Whoami(ctx).Execute()
-	return entityResult("whoami", out, resp, err)
+	return gatedResult(ctx, u.gate, "whoami", out, resp, err)
 }
 
 // Search runs the server's fuzzy user search over req.Search and returns the
@@ -88,7 +89,7 @@ func (u *Users) Search(ctx context.Context, req *managementv1.SearchUserRequest)
 		return nil, errors.New(op + ": request must not be nil")
 	}
 	out, resp, err := u.api.SearchUser(ctx).SearchUserRequest(*req).Execute()
-	return entityResult(op, out, resp, err)
+	return gatedResult(ctx, u.gate, op, out, resp, err)
 }
 
 // GetUserActionsOptions holds the query parameters of Users.Actions. A nil
@@ -104,7 +105,7 @@ type GetUserActionsOptions struct {
 // the caller unless opts names another principal. opts may be nil.
 func (u *Users) Actions(ctx context.Context, userID string, opts *GetUserActionsOptions) (*managementv1.GetLakekeeperUserActionsResponse, error) {
 	out, resp, err := withPrincipal(u.api.GetUserActions(ctx, userID), opts).Execute()
-	return entityResult("get user actions", out, resp, err)
+	return gatedResult(ctx, u.gate, "get user actions", out, resp, err)
 }
 
 // ListUserRolesOptions holds the query parameters of Users.Roles and
@@ -130,7 +131,7 @@ func (u *Users) Roles(ctx context.Context, userID string, opts *ListUserRolesOpt
 		req = withPaging(req, opts.PageSize, opts.PageToken)
 	}
 	out, resp, err := req.Execute()
-	return entityResult(op, out, resp, err)
+	return gatedResult(ctx, u.gate, op, out, resp, err)
 }
 
 // TransitiveRoles is Roles over the user's effective role set: the direct
@@ -148,5 +149,5 @@ func (u *Users) TransitiveRoles(ctx context.Context, userID string, opts *ListUs
 		req = withPaging(req, opts.PageSize, opts.PageToken)
 	}
 	out, resp, err := req.Execute()
-	return entityResult(op, out, resp, err)
+	return gatedResult(ctx, u.gate, op, out, resp, err)
 }

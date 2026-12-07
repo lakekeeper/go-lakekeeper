@@ -1,11 +1,9 @@
 package commands
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"text/tabwriter"
 	"time"
 
@@ -133,21 +131,9 @@ func newWarehouseCreateCmd(opts *clientOptions, project *string) *cobra.Command 
   cat warehouse-config.json | lkctl warehouse create "New Warehouse" -f -`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			var reader io.Reader
-			if config == "-" {
-				reader = cmd.InOrStdin()
-			} else {
-				f, err := os.Open(config)
-				if err != nil {
-					return fmt.Errorf("open config: %w", err)
-				}
-				defer f.Close()
-				reader = f
-			}
-
-			var req managementv1.CreateWarehouseRequest
-			if err := json.NewDecoder(reader).Decode(&req); err != nil {
-				return fmt.Errorf("decode config: %w", err)
+			req, err := decodeFileFlag[managementv1.CreateWarehouseRequest](cmd, config, "config")
+			if err != nil {
+				return err
 			}
 			if req.GetWarehouseName() != args[0] {
 				return errors.New("warehouse name in config does not match the name argument")
@@ -160,7 +146,7 @@ func newWarehouseCreateCmd(opts *clientOptions, project *string) *cobra.Command 
 			// A project-id in the config is sent as the x-project-id header,
 			// like --project; the façade rejects a config project that
 			// contradicts --project.
-			wh, err := c.Warehouses.Create(ctx, &req, projectFlagOptions(cmd, *project)...)
+			wh, err := c.Warehouses.Create(ctx, req, projectFlagOptions(cmd, *project)...)
 			if err != nil {
 				return err
 			}
@@ -572,17 +558,27 @@ func printWarehouseStatistics(w io.Writer, stats ...managementv1.WarehouseStatis
 	return tw.Flush()
 }
 
-// storageFamily returns "s3", "gcs", or "adls" depending on which variant of
-// the StorageProfile union is populated. Falls back to "unknown".
+// storageFamily returns the type discriminator ("s3", "gcs", "adls",
+// "memory", "onelake" or "stackit") of the populated StorageProfile variant.
+// Falls back to "unknown".
 func storageFamily(sp managementv1.StorageProfile) string {
 	if _, ok := profile.AsS3(sp); ok {
-		return "s3"
+		return profile.StorageProfileTypeS3
 	}
 	if _, ok := profile.AsGCS(sp); ok {
-		return "gcs"
+		return profile.StorageProfileTypeGCS
 	}
 	if _, ok := profile.AsADLS(sp); ok {
-		return "adls"
+		return profile.StorageProfileTypeADLS
+	}
+	if _, ok := profile.AsMemory(sp); ok {
+		return profile.StorageProfileTypeMemory
+	}
+	if _, ok := profile.AsOneLake(sp); ok {
+		return profile.StorageProfileTypeOneLake
+	}
+	if _, ok := profile.AsStackit(sp); ok {
+		return profile.StorageProfileTypeStackit
 	}
 	return "unknown"
 }

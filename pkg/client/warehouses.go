@@ -12,7 +12,8 @@ import (
 // for cases that need fine-grained control — extra request options, the raw
 // *http.Response, or query params not exposed here.
 type Warehouses struct {
-	api *managementv1.WarehouseAPIService
+	api  *managementv1.WarehouseAPIService
+	gate gate
 }
 
 // Create creates a warehouse in a project and returns it. Name the project
@@ -31,20 +32,20 @@ func (w *Warehouses) Create(ctx context.Context, req *managementv1.CreateWarehou
 		return nil, err
 	}
 	out, resp, err := call.CreateWarehouseRequest(body).Execute()
-	return entityResult(op, out, resp, err)
+	return gatedResult(ctx, w.gate, op, out, resp, err)
 }
 
 // Get retrieves a warehouse by id.
 func (w *Warehouses) Get(ctx context.Context, id string) (*managementv1.GetWarehouseResponse, error) {
 	out, resp, err := w.api.GetWarehouse(ctx, id).Execute()
-	return entityResult("get warehouse", out, resp, err)
+	return gatedResult(ctx, w.gate, "get warehouse", out, resp, err)
 }
 
 // Delete removes a warehouse by id. The server enforces protection — to
 // delete a protected warehouse, unprotect it first via SetProtection.
 func (w *Warehouses) Delete(ctx context.Context, id string) error {
 	resp, err := w.api.DeleteWarehouse(ctx, id).Execute()
-	return WrapAPIError("delete warehouse", err, resp)
+	return gatedError(ctx, w.gate, "delete warehouse", err, resp)
 }
 
 // ListWarehousesOptions holds the query parameters of Warehouses.List. A nil
@@ -67,7 +68,7 @@ func (w *Warehouses) List(ctx context.Context, opts *ListWarehousesOptions, call
 		req = req.WarehouseStatus(opts.Status)
 	}
 	out, resp, err := req.Execute()
-	return entityResult(op, out, resp, err)
+	return gatedResult(ctx, w.gate, op, out, resp, err)
 }
 
 // Rename changes a warehouse's display name.
@@ -77,20 +78,20 @@ func (w *Warehouses) Rename(ctx context.Context, id string, req *managementv1.Re
 		return nil, errors.New(op + ": request must not be nil")
 	}
 	out, resp, err := w.api.RenameWarehouse(ctx, id).RenameWarehouseRequest(*req).Execute()
-	return entityResult(op, out, resp, err)
+	return gatedResult(ctx, w.gate, op, out, resp, err)
 }
 
 // Activate transitions a warehouse from inactive to active.
 func (w *Warehouses) Activate(ctx context.Context, id string) error {
 	resp, err := w.api.ActivateWarehouse(ctx, id).Execute()
-	return WrapAPIError("activate warehouse", err, resp)
+	return gatedError(ctx, w.gate, "activate warehouse", err, resp)
 }
 
 // Deactivate transitions a warehouse from active to inactive. Inactive
 // warehouses reject catalog operations until reactivated.
 func (w *Warehouses) Deactivate(ctx context.Context, id string) error {
 	resp, err := w.api.DeactivateWarehouse(ctx, id).Execute()
-	return WrapAPIError("deactivate warehouse", err, resp)
+	return gatedError(ctx, w.gate, "deactivate warehouse", err, resp)
 }
 
 // SetProtection toggles the protection flag on a warehouse. While protected,
@@ -101,7 +102,7 @@ func (w *Warehouses) SetProtection(ctx context.Context, id string, req *manageme
 		return nil, errors.New(op + ": request must not be nil")
 	}
 	out, resp, err := w.api.SetWarehouseProtection(ctx, id).SetProtectionRequest(*req).Execute()
-	return entityResult(op, out, resp, err)
+	return gatedResult(ctx, w.gate, op, out, resp, err)
 }
 
 // UpdateDeleteProfile sets what happens to the warehouse's tables and views
@@ -117,7 +118,7 @@ func (w *Warehouses) UpdateDeleteProfile(ctx context.Context, id string, req *ma
 		return nil, errors.New(op + ": request must not be nil")
 	}
 	out, resp, err := w.api.UpdateWarehouseDeleteProfile(ctx, id).UpdateWarehouseDeleteProfileRequest(*req).Execute()
-	return entityResult(op, out, resp, err)
+	return gatedResult(ctx, w.gate, op, out, resp, err)
 }
 
 // GetWarehouseStatisticsOptions holds the query parameters of
@@ -139,5 +140,5 @@ func (w *Warehouses) Statistics(ctx context.Context, id string, opts *GetWarehou
 		req = withPaging(req, opts.PageSize, opts.PageToken)
 	}
 	out, resp, err := req.Execute()
-	return entityResult("get warehouse statistics", out, resp, err)
+	return gatedResult(ctx, w.gate, "get warehouse statistics", out, resp, err)
 }

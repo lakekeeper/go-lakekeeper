@@ -3,14 +3,14 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "Authentication: auth sources, construction and requests",
-    "output": ".archify/architecture-authentication-20261111-122402/authentication.html",
+    "output": ".archify/architecture-authentication-20261203-142355/authentication.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:lakekeeper/go-lakekeeper.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "fb689d0edce8a3b59c22af0bf856f9d14c60bbb3"
+      "revision": "3a97c2f541a67db40cd374366433deac80b628b1"
     },
     "legend": {
       "entries": {
@@ -33,8 +33,8 @@
       "size": [200, 64],
       "sources": [
         { "path": "cmd/lkctl/commands/root.go", "line": 50, "end_line": 52, "label": "--auth-mode flag" },
-        { "path": "cmd/lkctl/commands/client.go", "line": 72, "end_line": 88, "label": "newClient" },
-        { "path": "cmd/lkctl/commands/client.go", "line": 90, "end_line": 111, "label": "buildAuthSource" }
+        { "path": "cmd/lkctl/commands/client.go", "line": 110, "end_line": 138, "label": "newClient, then --bootstrap" },
+        { "path": "cmd/lkctl/commands/client.go", "line": 140, "end_line": 161, "label": "buildAuthSource" }
       ]
     },
     {
@@ -45,9 +45,9 @@
       "pos": [40, 340],
       "size": [200, 64],
       "sources": [
-        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 56, "end_line": 65, "label": "NewOAuthClientCredentials" },
-        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 73, "end_line": 79, "label": "NewK8sServiceAccount" },
-        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 132, "end_line": 133, "label": "New, NewWithAuthSource" }
+        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 65, "end_line": 74, "label": "NewOAuthClientCredentials" },
+        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 82, "end_line": 88, "label": "NewK8sServiceAccount" },
+        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 190, "end_line": 191, "label": "New, NewWithAuthSource" }
       ]
     },
     {
@@ -70,9 +70,9 @@
       "pos": [380, 340],
       "size": [200, 64],
       "sources": [
-        { "path": "pkg/client/client.go", "line": 73, "end_line": 99, "label": "Init before options" },
-        { "path": "pkg/client/client.go", "line": 222, "end_line": 233, "label": "wires AuthRoundTripper" },
-        { "path": "pkg/client/client.go", "line": 64, "end_line": 66, "label": "New: static token" }
+        { "path": "pkg/client/client.go", "line": 86, "end_line": 112, "label": "Init before options" },
+        { "path": "pkg/client/client.go", "line": 232, "end_line": 243, "label": "wires AuthRoundTripper" },
+        { "path": "pkg/client/client.go", "line": 77, "end_line": 79, "label": "New: static token" }
       ]
     },
     {
@@ -83,7 +83,7 @@
       "pos": [800, 40],
       "size": [220, 64],
       "sources": [
-        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 57, "end_line": 63, "label": "client-credentials config" }
+        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 66, "end_line": 72, "label": "client-credentials config" }
       ]
     },
     {
@@ -150,8 +150,8 @@
       "size": [200, 64],
       "sources": [
         { "path": "pkg/client/client_options.go", "line": 144, "end_line": 154, "label": "no-op without terms" },
-        { "path": "pkg/client/client.go", "line": 130, "end_line": 135, "label": "runs after wiring" },
-        { "path": "pkg/client/client.go", "line": 200, "end_line": 217, "label": "runBootstrap" }
+        { "path": "pkg/client/client.go", "line": 150, "end_line": 155, "label": "runs after wiring" },
+        { "path": "pkg/client/client.go", "line": 220, "end_line": 227, "label": "runBootstrap" }
       ]
     },
     {
@@ -162,7 +162,7 @@
       "pos": [1200, 640],
       "size": [180, 64],
       "sources": [
-        { "path": "pkg/client/server.go", "line": 16, "end_line": 32, "label": "Info and Bootstrap" }
+        { "path": "pkg/client/server.go", "line": 23, "end_line": 79, "label": "Info, Bootstrap, BootstrapIfNeeded" }
       ]
     }
   ],
@@ -212,8 +212,8 @@
       "title": "Bootstrap",
       "items": [
         "WithInitialBootstrap(false, …) does nothing.",
-        "Otherwise construction calls Server.Info and calls Server.Bootstrap only on a server that is not bootstrapped yet; both requests carry the header.",
-        "lkctl --bootstrap passes WithInitialBootstrap as an operator of user type application."
+        "Otherwise construction calls Server.BootstrapIfNeeded: Server.Info, then Server.Bootstrap only on a server that is not bootstrapped yet; both requests carry the header.",
+        "lkctl --bootstrap calls Server.BootstrapIfNeeded right after construction, as an operator of user type application."
       ]
     }
   ]

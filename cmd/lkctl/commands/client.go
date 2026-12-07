@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 
 	"golang.org/x/oauth2/clientcredentials"
 
@@ -32,6 +33,43 @@ type clientOptions struct {
 	k8sTokenPath string
 	bootstrap    bool
 	debug        bool
+}
+
+// runState is the state of one lkctl run, apart from its flags: the client
+// newClient built, which the supported-version check reads after the
+// command. checkSupportedVersionsAfter puts one in the context of each run.
+type runState struct {
+	client *client.Client
+}
+
+type runStateKey struct{}
+
+// withRunState returns ctx carrying r.
+func withRunState(ctx context.Context, r *runState) context.Context {
+	return context.WithValue(ctx, runStateKey{}, r)
+}
+
+// recordClient records c in the run state ctx carries, if any.
+func recordClient(ctx context.Context, c *client.Client) {
+	if r, ok := ctx.Value(runStateKey{}).(*runState); ok {
+		r.client = c
+	}
+}
+
+// checkSupportedVersions warns on w when the server is outside the versions
+// this lkctl supports. NewCommand runs it once per run, after the command.
+// It reads only the capabilities of a server info the command fetched
+// anyway, so it adds no request, and it never fails the command.
+func (r *runState) checkSupportedVersions(w io.Writer) {
+	if r.client == nil {
+		return
+	}
+	caps, ok := r.client.CachedCapabilities()
+	if !ok || caps.InSupportedVersions() {
+		return
+	}
+	fmt.Fprintf(w, "Warning: server is %s; this %s supports %s\n",
+		caps, cliName, caps.SupportedVersions())
 }
 
 // validate returns an error if any of the required connection fields are
@@ -68,7 +106,7 @@ func (o *clientOptions) validate() error {
 
 // newClient validates opts, builds an AuthSource for the selected auth mode,
 // and constructs an authenticated *client.Client. If the bootstrap flag is
-// set, the server is bootstrapped during construction.
+// set, it bootstraps the server.
 func newClient(ctx context.Context, opts *clientOptions) (*client.Client, error) {
 	if err := opts.validate(); err != nil {
 		return nil, err
@@ -79,12 +117,24 @@ func newClient(ctx context.Context, opts *clientOptions) (*client.Client, error)
 		return nil, err
 	}
 
-	var clientOpts []client.Option
-	if opts.bootstrap {
-		clientOpts = append(clientOpts, client.WithInitialBootstrap(true, true, core.Ptr(managementv1.USERTYPE_APPLICATION)))
+	c, err := client.NewWithAuthSource(ctx, opts.baseURL, authSource)
+	if err != nil {
+		return nil, err
 	}
-
-	return client.NewWithAuthSource(ctx, opts.baseURL, authSource, clientOpts...)
+	recordClient(ctx, c)
+	if opts.bootstrap {
+		// Bootstrapping after construction rather than with
+		// client.WithInitialBootstrap keeps the client, so the
+		// supported-version check sees the server info even when
+		// bootstrapping fails.
+		req := managementv1.NewBootstrapRequest(true)
+		req.SetIsOperator(true)
+		req.SetUserType(managementv1.USERTYPE_APPLICATION)
+		if err := c.Server.BootstrapIfNeeded(ctx, req); err != nil {
+			return nil, err
+		}
+	}
+	return c, nil
 }
 
 func buildAuthSource(ctx context.Context, opts *clientOptions) (core.AuthSource, error) {
