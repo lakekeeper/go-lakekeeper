@@ -17,7 +17,7 @@ abstraction both surfaces consume. `lkctl` selects an implementation from
 `client.NewWithAuthSource`. Three implementations ship in `pkg/core`:
 `TokenSourceAuthSource`, `AccessTokenAuthSource`,
 `K8sServiceAccountAuthSource`. `Init` checks each one at
-`client.NewWithAuthSource`, so an empty bearer or an unreadable
+`client.NewWithAuthSource`, so an empty access token or an unreadable
 service-account token surfaces there rather than at the first request.
 `TokenSourceAuthSource.Init` does not fetch a token, so an interactive
 source does not start a login just because a client is created;
@@ -138,7 +138,13 @@ import (
 )
 
 cfg := &clientcredentials.Config{ /* ... */ }
-as := &core.TokenSourceAuthSource{TokenSource: cfg.TokenSource(ctx)}
+ts := cfg.TokenSource(ctx)
+// Optional: fetch the first token now, so a wrong token URL or wrong
+// credentials fail here rather than on the first request.
+if _, err := ts.Token(); err != nil {
+    return err
+}
+as := &core.TokenSourceAuthSource{TokenSource: ts}
 c, err := client.NewWithAuthSource(ctx, baseURL, as)
 ```
 

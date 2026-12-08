@@ -131,6 +131,10 @@ func main() {
 }
 ```
 
+The client fetches its first token on its first request, here the initial
+bootstrap, so a wrong token URL or wrong credentials fail there.
+`lakekeeper.NewOAuthClientCredentials` fetches it at construction.
+
 Resource façades on `*client.Client` (`c.Server`, `c.Projects`,
 `c.Warehouses`, `c.Roles`, `c.Users`, `c.Permissions`) cover the common
 operations in one call each. The generated services stay exposed as fields

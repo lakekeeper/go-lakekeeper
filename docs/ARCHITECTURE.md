@@ -155,9 +155,12 @@ Key points:
 - **Retries are decoupled from the generated client.** `retryablehttp`
   retries transport errors, `429`, and any `>= 500` status except `501`,
   with exponential backoff (library defaults: 1 s–30 s, at most 4
-  retries). Once the retries are used up, the default error handler,
-  `retryablehttp.PassthroughErrorHandler`, hands back the last response
-  or transport error. Disable with `WithoutRetries()` or tune with
+  retries). A failed auth source (`core.AuthSourceError`) is retried only
+  when its token endpoint answered `429` or `5xx` or could not be reached;
+  a missing ID token or rejected credentials fail at once. Once the
+  retries are used up, the default error handler,
+  `retryablehttp.PassthroughErrorHandler`, hands back the last response or
+  transport error. Disable with `WithoutRetries()` or tune with
   `WithRetryMax`, `WithRetryWait`, `WithCheckRetry`, `WithBackoff`, and
   `WithErrorHandler`.
 - **One error model.** The generated client turns a status of 300 or more

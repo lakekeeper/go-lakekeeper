@@ -480,7 +480,9 @@ Returns an `*apache/iceberg-go/catalog/rest.Catalog` configured with the
 `/catalog` URL and `<projectID>/<warehouse>` as its warehouse location. It
 authenticates with the client's auth source, asking it for the header on
 every request, so a long-lived catalog keeps working after a token expires;
-a `rest.WithAuthManager` in `opts` replaces that. If the client was
+a `rest.WithAuthManager` in `opts` replaces that. While the client has an
+auth source, `rest.WithOAuthToken` and `rest.WithCredential` in `opts` have
+no effect: iceberg-go uses them only when no auth manager is set. If the client was
 built with `WithHTTPClient`, the catalog uses the same base transport (only
 the transport; `Timeout`, `CheckRedirect` and `Jar` stay with the
 Management API client). Transport options in `opts` take precedence:
@@ -496,7 +498,7 @@ Management API client). Transport options in `opts` take precedence:
 | `WithoutRetries()` | Disable the retry layer entirely |
 | `WithRetryMax(n)` | Override the maximum retry count |
 | `WithRetryWait(min, max)` | Override the backoff window |
-| `WithCheckRetry(fn)` | Replace `retryablehttp`'s retry predicate |
+| `WithCheckRetry(fn)` | Replace the retry predicate. The default is `retryablehttp.DefaultRetryPolicy`, except that a request whose auth source failed (`*core.AuthSourceError`) is retried only when the token endpoint answered 429 or 5xx or could not be reached; `fn` replaces that handling too |
 | `WithBackoff(fn)` | Replace `retryablehttp`'s backoff algorithm |
 | `WithErrorHandler(fn)` | Replace `retryablehttp`'s error handler |
 | `WithInitialBootstrap(acceptTermsOfUse, isOperator, userType)` | Auto-bootstrap on first construction if the server is not yet bootstrapped. No-op when `acceptTermsOfUse` is false |
@@ -535,7 +537,7 @@ type AuthSource interface {
 Three implementations ship in the package.
 
 `Init` checks each implementation during `client.NewWithAuthSource`: an
-empty bearer or an unreadable service-account file surfaces there rather
+empty access token or an unreadable service-account file surfaces there rather
 than as a deferred 401 on the first API call. `TokenSourceAuthSource.Init`
 does not fetch a token (see below).
 
@@ -573,7 +575,13 @@ import (
 )
 
 cfg := &clientcredentials.Config{ /* … */ }
-as := &core.TokenSourceAuthSource{TokenSource: cfg.TokenSource(ctx)}
+ts := cfg.TokenSource(ctx)
+// Optional: fetch the first token now, so a wrong token URL or wrong
+// credentials fail here rather than on the first request.
+if _, err := ts.Token(); err != nil {
+    return err
+}
+as := &core.TokenSourceAuthSource{TokenSource: ts}
 c, err := client.NewWithAuthSource(ctx, baseURL, as)
 ```
 
@@ -594,7 +602,7 @@ The header always uses the `Bearer` scheme, whatever the token response's
 are not access tokens, and Lakekeeper accepts only `Bearer`.
 
 **Which token is sent.** `TokenKind` selects the token from the token
-response: `core.AccessToken` (the default) or `core.TokenKindID`, for identity
+response: `core.TokenKindAccess` (the default) or `core.TokenKindID`, for identity
 providers that issue the token Lakekeeper should accept as an ID token.
 `Header` and `GetToken` always return the same one.
 
@@ -680,6 +688,9 @@ without exchanging it through an IdP.
 | Type / function | Description |
 |---|---|
 | `AuthRoundTripper` | `http.RoundTripper` that injects the `AuthSource`'s header on every outbound request. Used by `pkg/client` to wire auth into the generated client's underlying `*http.Client` |
+| `AuthSourceError` | The error `AuthRoundTripper` returns when the `AuthSource` fails to produce a header; the request was not sent. Detect it with `errors.As` |
+| `TokenKind`, `TokenKindAccess`, `TokenKindID` | Which token of a token response `TokenSourceAuthSource` sends (see [TokenSourceAuthSource](#tokensourceauthsource--oauth-2-token-sources)) |
+| `WithIDTokenExpiry(src)` | Wraps an `oauth2.TokenSource` so each token's `Expiry` is the earlier of the access token's expiry and the ID token's `exp`; put it below the cache |
 | `RequestOptionFunc`, `WithHeader`, `WithHeaders`, `WithContext`, `WithQueryParams` | Per-request modifiers |
 | `Ptr[T any](v T) *T` | Convenience helper for taking the address of a literal — useful when calling generated setters that expect `*T` |
 

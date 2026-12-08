@@ -23,8 +23,10 @@ import (
 // as the one (*clientcredentials.Config).TokenSource returns, does not help:
 // it keeps returning its cached token until the access token expires.
 //
-// A token without an id_token, or an ID token without exp, passes through
-// unchanged. The ID token's signature is not verified: the server does that,
+// Use it only for a token source whose ID token is sent (TokenKindID): an
+// id_token that is not a JWT is an error, even though the access token may be
+// fine. A token without an id_token, or an ID token without exp, passes
+// through unchanged. The ID token's signature is not verified: the server does that,
 // the client only reads exp to schedule the refresh.
 func WithIDTokenExpiry(src oauth2.TokenSource) oauth2.TokenSource {
 	return idTokenExpirySource{src: src}
