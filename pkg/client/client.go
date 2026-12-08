@@ -110,8 +110,8 @@ func NewWithAuthSource(ctx context.Context, baseURL string, as core.AuthSource, 
 // The token is cached and refreshed before it expires.
 //
 // WithResource adds the resource parameter (RFC 8707) to every token
-// request. cfg is copied, never mutated. baseURL is treated as in
-// NewWithAuthSource.
+// request. cfg is copied deeply: it is never changed, and later changes to
+// it have no effect. baseURL is treated as in NewWithAuthSource.
 func NewWithClientCredentials(ctx context.Context, baseURL string, cfg *clientcredentials.Config, options ...Option) (*Client, error) {
 	if cfg == nil {
 		return nil, errors.New("client credentials config must not be nil")
@@ -120,15 +120,15 @@ func NewWithClientCredentials(ctx context.Context, baseURL string, cfg *clientcr
 	if err != nil {
 		return nil, err
 	}
+	// Every token request reads the config, so share no slice or map with it.
 	copied := *cfg
+	copied.Scopes = slices.Clone(cfg.Scopes)
+	copied.EndpointParams = make(url.Values, len(cfg.EndpointParams)+1)
+	for k, v := range cfg.EndpointParams {
+		copied.EndpointParams[k] = slices.Clone(v)
+	}
 	if settings.resource != "" {
-		// Clone, so the caller's EndpointParams stay as they are.
-		params := make(url.Values, len(cfg.EndpointParams)+1)
-		for k, v := range cfg.EndpointParams {
-			params[k] = slices.Clone(v)
-		}
-		params.Set("resource", settings.resource)
-		copied.EndpointParams = params
+		copied.EndpointParams.Set("resource", settings.resource)
 	}
 	as, err := core.NewClientCredentialsAuthSource(ctx, &copied, core.TokenKindAccess)
 	if err != nil {

@@ -178,7 +178,8 @@ client, err := client.NewWithClientCredentials(ctx, baseURL, cfg, options...)
 initialisation on the first request.
 
 `NewWithClientCredentials` takes a `*clientcredentials.Config`, copies it
-(never mutating the caller's), and fetches the first token through
+deeply (it never changes the caller's, and later changes to the caller's
+have no effect), and fetches the first token through
 `core.NewClientCredentialsAuthSource`, so a wrong token URL or wrong
 credentials fail at construction. It checks the base URL and options
 first. With `WithResource`, the copy's `EndpointParams` carry `resource`.

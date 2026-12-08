@@ -85,6 +85,40 @@ func TestNewWithClientCredentials_LeavesCallerConfigAlone(t *testing.T) {
 	assert.Equal(t, "lakekeeper", tokens.Last(t).Get("audience"), "the other endpoint params are still sent")
 }
 
+// The copy is deep: changing the caller's config after construction does not
+// reach later token requests, with or without a resource.
+func TestNewWithClientCredentials_IgnoresLaterChangesToCallerConfig(t *testing.T) {
+	t.Parallel()
+	for name, opts := range map[string][]client.Option{
+		"without resource": nil,
+		"with resource":    {client.WithResource(testResource)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			tokenURL, tokens := testutil.TokenEndpoint(t, shortLived)
+			mux, baseURL := testutil.NewServer(t)
+			testutil.Respond(t, mux, "GET /management/v1/warehouse", http.StatusOK, map[string]any{"warehouses": []any{}})
+			cfg := credentials(tokenURL)
+			cfg.Scopes = []string{"lakekeeper"}
+			cfg.EndpointParams = url.Values{"audience": {"lakekeeper"}}
+
+			c, err := client.NewWithClientCredentials(t.Context(), baseURL, cfg,
+				append(opts, client.WithoutRetries())...)
+			require.NoError(t, err)
+
+			cfg.Scopes[0] = "changed"
+			cfg.EndpointParams.Set("audience", "changed")
+			_, err = c.Warehouses.List(t.Context(), nil)
+			require.NoError(t, err)
+
+			require.Equal(t, 2, tokens.Len(), "the expired token is replaced")
+			form := tokens.Last(t)
+			assert.Equal(t, "lakekeeper", form.Get("scope"))
+			assert.Equal(t, "lakekeeper", form.Get("audience"))
+		})
+	}
+}
+
 // WithResource replaces a resource already in the config; an empty one
 // leaves it.
 func TestNewWithClientCredentials_ResourceInConfig(t *testing.T) {
