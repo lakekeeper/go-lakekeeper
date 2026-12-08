@@ -29,18 +29,19 @@ const (
 )
 
 type (
-	// AuthSource is used to obtain access tokens.
+	// AuthSource authenticates the client's requests: the Management API
+	// and the catalogs from Client.CatalogV1 ask it for a header on every
+	// request.
 	AuthSource interface {
-		// Init is called once before making any requests.
-		// If the token source needs access to client to initialize itself, it should do so here.
+		// Init is called once, when the client is created. It should check
+		// the configuration without starting an interactive login.
 		Init(context.Context) error
 
 		// Header returns an authentication header. When no error is returned, the
 		// key and value should never be empty.
 		Header(context.Context) (key, value string, err error)
 
-		// GetToken creates a token
-		// mainly use to create the Catalog REST API
+		// GetToken returns the token that Header sends, without the scheme.
 		GetToken(context.Context) (string, error)
 	}
 
