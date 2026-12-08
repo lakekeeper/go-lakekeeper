@@ -93,16 +93,13 @@ func NewWithAuthSource(ctx context.Context, baseURL string, as core.AuthSource, 
 	if as == nil {
 		return nil, errors.New("auth source must not be nil")
 	}
-	root, settings, err := prepare(baseURL, options)
+	root, settings, err := parseInputs(baseURL, options)
 	if err != nil {
 		return nil, err
 	}
 	if settings.resource != "" {
 		return nil, errors.New("WithResource applies only to NewWithClientCredentials: " +
 			"New and NewWithAuthSource send no token requests")
-	}
-	if err := as.Init(ctx); err != nil {
-		return nil, fmt.Errorf("init auth source: %w", err)
 	}
 	return newClient(ctx, root, as, settings)
 }
@@ -119,7 +116,7 @@ func NewWithClientCredentials(ctx context.Context, baseURL string, cfg *clientcr
 	if cfg == nil {
 		return nil, errors.New("client credentials config must not be nil")
 	}
-	root, settings, err := prepare(baseURL, options)
+	root, settings, err := parseInputs(baseURL, options)
 	if err != nil {
 		return nil, err
 	}
@@ -140,9 +137,9 @@ func NewWithClientCredentials(ctx context.Context, baseURL string, cfg *clientcr
 	return newClient(ctx, root, as, settings)
 }
 
-// prepare parses baseURL and applies the options: the checks every
+// parseInputs parses baseURL and applies the options: the checks every
 // constructor runs before it contacts anything.
-func prepare(baseURL string, options []Option) (*url.URL, settings, error) {
+func parseInputs(baseURL string, options []Option) (*url.URL, settings, error) {
 	root, err := parseBaseURL(baseURL)
 	if err != nil {
 		return nil, settings{}, err
@@ -173,15 +170,19 @@ func parseBaseURL(baseURL string) (*url.URL, error) {
 	return parsed, nil
 }
 
-// newClient assembles the Client around a ready auth source and runs the
-// optional bootstrap.
-func newClient(ctx context.Context, parsed *url.URL, as core.AuthSource, settings settings) (*Client, error) {
+// newClient calls the auth source's Init, assembles the Client around it
+// and runs the optional bootstrap.
+func newClient(ctx context.Context, root *url.URL, as core.AuthSource, settings settings) (*Client, error) {
+	if err := as.Init(ctx); err != nil {
+		return nil, fmt.Errorf("init auth source: %w", err)
+	}
+
 	cfg := managementv1.NewConfiguration()
 	cfg.UserAgent = defaultUserAgent
 	if settings.userAgent != "" {
 		cfg.UserAgent = settings.userAgent
 	}
-	cfg.Servers = managementv1.ServerConfigurations{{URL: parsed.String()}}
+	cfg.Servers = managementv1.ServerConfigurations{{URL: root.String()}}
 	cfg.HTTPClient = newHTTPClient(as, settings)
 
 	api := managementv1.NewAPIClient(cfg)
@@ -205,7 +206,7 @@ func newClient(ctx context.Context, parsed *url.URL, as core.AuthSource, setting
 		Cedar:        &Cedar{api: api.PermissionsCedarAPI, gate: gate{caps: caps, req: cedarRequirement}},
 		TaskQueues:   &TaskQueues{api: api.TasksAPI, caps: caps},
 		capabilities: caps,
-		baseURL:      parsed,
+		baseURL:      root,
 		authSource:   as,
 	}
 	if settings.httpClient != nil {
