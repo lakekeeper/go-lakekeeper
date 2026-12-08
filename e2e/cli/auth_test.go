@@ -84,10 +84,10 @@ func TestWhoamiK8sServiceAccount(t *testing.T) {
 
 // With --resource, the token request carries a resource indicator (RFC 8707).
 // The test realm's Keycloak accepts it, and the server accepts the token it
-// issues. Kind has no Keycloak.
+// issues. Like TestWhoamiOAuth2 it needs Keycloak, so e2e/kind/run.sh leaves
+// it out of its allow-list.
 func TestWhoamiOAuth2WithResource(t *testing.T) {
 	t.Parallel()
-	requireBackend(t, BackendCompose)
 
 	args := append(authFlagsOAuth2(),
 		"--resource", os.Getenv("LAKEKEEPER_BASE_URL"),
