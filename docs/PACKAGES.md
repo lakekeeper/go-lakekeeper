@@ -143,9 +143,7 @@ from the two convenience constructors (`NewK8sServiceAccount` builds an
 `AuthSource` and calls `NewWithAuthSource`; `NewOAuthClientCredentials`
 builds a `clientcredentials.Config` and calls `NewWithClientCredentials`,
 which fetches the first token, so bad credentials fail at construction),
-it provides no
-behaviour of its own: every
-symbol resolves through `type X = …` aliases, `const X = …` or
+it provides no behaviour of its own: every symbol resolves through `type X = …` aliases, `const X = …` or
 `var X = …` function-value references.
 
 ---

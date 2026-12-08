@@ -29,7 +29,7 @@ fails at construction.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="diagrams/authentication-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="diagrams/authentication-light.svg">
-  <img alt="Authentication: lkctl picks an auth source by --auth-mode, the umbrella constructors pick one by constructor, and application code can pass any AuthSource; in OAuth2 mode lkctl and the umbrella constructor fetch the first token from the identity provider before construction; all three reach NewWithAuthSource, which calls Init once on the OAuth2 client credentials, static access token or Kubernetes service account source, checking only that the OAuth2 token source is set; AuthRoundTripper calls Header on the auth source for every request, the OAuth2 source requesting a new token from the identity provider when none is cached, and sends the Authorization header to the Lakekeeper server; if WithInitialBootstrap is set, construction calls Server.Info and then Bootstrap" src="diagrams/authentication-light.svg">
+  <img alt="Authentication: lkctl picks an auth source by --auth-mode, the umbrella constructors pick one by constructor, and application code can pass any AuthSource; in OAuth2 mode lkctl and the umbrella constructor go through NewWithClientCredentials, which fetches the first token from the identity provider, sending the resource indicator when one is set, and shares the remaining construction steps with NewWithAuthSource; the other paths reach NewWithAuthSource, which applies the options and calls Init once on the OAuth2 client credentials, static access token or Kubernetes service account source, checking only that the OAuth2 token source is set; AuthRoundTripper calls Header on the auth source for every request, the OAuth2 source requesting a new token from the identity provider when none is cached, and sends the Authorization header to the Lakekeeper server; if WithInitialBootstrap is set, construction calls Server.Info and then Bootstrap" src="diagrams/authentication-light.svg">
 </picture>
 
 Explorable version: [`diagrams/authentication.html`](diagrams/authentication.html)
@@ -53,10 +53,18 @@ Request Lifecycle, and these:
   one auth source and call `NewWithAuthSource`; `NewOAuthClientCredentials`
   builds a `clientcredentials.Config` and calls
   `client.NewWithClientCredentials`, which fetches the first token.
+- **`NewWithClientCredentials`**: `client.NewWithClientCredentials`, the
+  constructor for the OAuth2 client-credentials flow. `lkctl`'s `oauth2`
+  mode and `lakekeeper.NewOAuthClientCredentials` end in it. It fetches the
+  first token, so a wrong token URL or wrong credentials fail at
+  construction, then runs the same steps as `NewWithAuthSource`.
 - **`NewWithAuthSource`**: `client.NewWithAuthSource`, the constructor the
   other paths end in. It applies the options, calls `Init`, wires
   `AuthRoundTripper` and, if asked, runs the bootstrap.
-  `NewWithClientCredentials` shares these steps.
+- **Resource indicator**: the optional `resource` parameter (RFC 8707) on
+  every token request, set with `--resource` in `lkctl` or `WithResource`
+  in the SDK. Its value is the Lakekeeper server URL, or a token audience
+  URN that the identity provider defines.
 - **`Init`**: the auth source's one-time check during construction. An
   error fails the constructor with `init auth source: …`. It never fetches
   an OAuth2 token.
@@ -68,9 +76,11 @@ Request Lifecycle, and these:
 - **`WithInitialBootstrap`**: the client option that bootstraps the server
   during construction; see [Bootstrap](#bootstrap).
 
-The umbrella package adds two convenience constructors that hide the
-two-line `core.*AuthSource{}` + `client.NewWithAuthSource` setup for the
-common cases:
+The umbrella package adds two convenience constructors for the common
+cases: `NewOAuthClientCredentials` builds the `clientcredentials.Config`
+for `client.NewWithClientCredentials`, and `NewK8sServiceAccount` hides the
+two-line `core.K8sServiceAccountAuthSource{}` + `client.NewWithAuthSource`
+setup:
 
 ```go
 import "github.com/lakekeeper/go-lakekeeper/pkg/lakekeeper"
