@@ -3,14 +3,14 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "System context: go-lakekeeper",
-    "output": ".archify/architecture-system-context-20261208-112357/system-context.html",
+    "output": ".archify/architecture-system-context-20261208-120113/system-context.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:lakekeeper/go-lakekeeper.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "b3a3f366f2eee871a4d6b1adc1ddad262d88274b"
+      "revision": "8068913e846376625287d54b83a0fa7168c41703"
     },
     "legend": {
       "entries": {
@@ -57,7 +57,7 @@
       "size": [150, 64],
       "sources": [
         { "path": "pkg/lakekeeper/lakekeeper.go", "line": 16, "end_line": 44, "label": "what it re-exports" },
-        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 60, "end_line": 99, "label": "constructors and Client alias" }
+        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 59, "end_line": 96, "label": "constructors and Client alias" }
       ]
     },
     {
@@ -108,8 +108,8 @@
       "pos": [730, 380],
       "size": [150, 64],
       "sources": [
-        { "path": "pkg/core/auth.go", "line": 145, "end_line": 174, "label": "auth source asks its token source for a token" },
-        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 60, "end_line": 81, "label": "NewOAuthClientCredentials: first token fetch" },
+        { "path": "pkg/core/auth.go", "line": 158, "end_line": 187, "label": "auth source asks its token source for a token" },
+        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 59, "end_line": 77, "label": "NewOAuthClientCredentials: first token fetch" },
         { "path": "docker-compose.yml", "line": 274, "end_line": 288, "label": "Keycloak in the compose stack" }
       ]
     },

@@ -3,14 +3,14 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "Package layers: go-lakekeeper",
-    "output": ".archify/architecture-package-layers-20261208-112405/package-layers.html",
+    "output": ".archify/architecture-package-layers-20261208-120117/package-layers.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:lakekeeper/go-lakekeeper.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "b3a3f366f2eee871a4d6b1adc1ddad262d88274b"
+      "revision": "8068913e846376625287d54b83a0fa7168c41703"
     },
     "legend": {
       "entries": {
@@ -44,7 +44,7 @@
       "size": [200, 324],
       "sources": [
         { "path": "pkg/lakekeeper/lakekeeper.go", "line": 16, "end_line": 44, "label": "what it re-exports" },
-        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 46, "end_line": 58, "label": "imports" }
+        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 46, "end_line": 57, "label": "imports" }
       ]
     },
     {
@@ -107,7 +107,7 @@
       "pos": [40, 640],
       "size": [200, 64],
       "sources": [
-        { "path": "pkg/core/auth.go", "line": 31, "end_line": 46, "label": "AuthSource interface" },
+        { "path": "pkg/core/auth.go", "line": 32, "end_line": 47, "label": "AuthSource interface" },
         { "path": "pkg/core/transport.go", "line": 20, "end_line": 25, "label": "AuthRoundTripper" }
       ]
     },
