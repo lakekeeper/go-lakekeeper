@@ -15,11 +15,14 @@ both `lkctl` and the Go SDK. For the underlying reference material:
 abstraction both surfaces consume. `lkctl` selects an implementation from
 `--auth-mode`; the SDK accepts one directly via
 `client.NewWithAuthSource`. Three implementations ship in `pkg/core`:
-`OAuthClientCredentialsAuthSource`, `AccessTokenAuthSource`,
-`K8sServiceAccountAuthSource`. Each one's `Init` validates eagerly so a
-misconfigured token URL, empty bearer, or unreadable service-account
-token surfaces at `client.NewWithAuthSource` rather than at the first
-request.
+`TokenSourceAuthSource`, `AccessTokenAuthSource`,
+`K8sServiceAccountAuthSource`. `Init` checks each one at
+`client.NewWithAuthSource`, so an empty bearer or an unreadable
+service-account token surfaces there rather than at the first request.
+`TokenSourceAuthSource.Init` does not fetch a token, so an interactive
+source does not start a login just because a client is created;
+`lkctl` and `lakekeeper.NewOAuthClientCredentials` fetch the first token
+themselves, so a misconfigured token URL still fails at construction.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="diagrams/authentication-dark.svg">
@@ -50,7 +53,8 @@ Request Lifecycle, and these:
   path ends in. It calls `Init`, applies the options, wires
   `AuthRoundTripper` and, if asked, runs the bootstrap.
 - **`Init`**: the auth source's one-time check during construction. An
-  error fails the constructor with `init auth source: …`.
+  error fails the constructor with `init auth source: …`. It never fetches
+  an OAuth2 token.
 - **`Header`**: the auth source's method that returns the `Authorization`
   header. `AuthRoundTripper` calls it on every request, retries included.
 - **OAuth2 client credentials**, **static access token** and **Kubernetes
@@ -83,7 +87,7 @@ c, err := lakekeeper.New(ctx, baseURL, token)
 | Production service with an OIDC IdP (Keycloak, Dex, …) | `oauth2` |
 | Short-lived script, CI job, manual testing | `token` |
 | Workload running inside a Kubernetes pod | `k8s` |
-| Custom token logic (refresh token, device flow, …) | implement `AuthSource` directly (SDK only) |
+| Custom token logic (refresh token, device flow, …) | wrap an `oauth2.TokenSource` in `TokenSourceAuthSource`, or implement `AuthSource` directly (SDK only) |
 
 The remaining sections show each flow on the CLI and the SDK side by side.
 
@@ -106,7 +110,7 @@ export LAKEKEEPER_SCOPE=lakekeeper
 lkctl whoami        # smoke test
 ```
 
-**SDK** — see [PACKAGES.md `OAuthClientCredentialsAuthSource`](PACKAGES.md#oauthclientcredentialsauthsource--oauth-20-client-credentials)
+**SDK** — see [PACKAGES.md `TokenSourceAuthSource`](PACKAGES.md#tokensourceauthsource--oauth-2-token-sources)
 for the sequence diagram and full reference. The umbrella package's
 `NewOAuthClientCredentials` is the shortest path:
 
@@ -121,7 +125,9 @@ c, err := lakekeeper.NewOAuthClientCredentials(ctx,
 ```
 
 If you need to pass a pre-built `oauth2.TokenSource` (e.g. for an
-auth-code or device-flow source), drop down to the underlying type:
+auth-code or device-flow source), drop down to the underlying type. It
+does not fetch a token at construction; fetch one yourself if you want
+configuration errors there:
 
 ```go
 import (
@@ -132,9 +138,13 @@ import (
 )
 
 cfg := &clientcredentials.Config{ /* ... */ }
-as := &core.OAuthClientCredentialsAuthSource{TokenSource: cfg.TokenSource(ctx)}
+as := &core.TokenSourceAuthSource{TokenSource: cfg.TokenSource(ctx)}
 c, err := client.NewWithAuthSource(ctx, baseURL, as)
 ```
+
+To send the ID token of the token response instead of the access token,
+set `TokenKind: core.IDToken`; see
+[PACKAGES.md](PACKAGES.md#tokensourceauthsource--oauth-2-token-sources).
 
 ## Static access token
 

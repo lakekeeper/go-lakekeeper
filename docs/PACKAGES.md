@@ -477,8 +477,10 @@ catalog, err := client.CatalogV1(ctx, projectID, warehouse, opts...)
 ```
 
 Returns an `*apache/iceberg-go/catalog/rest.Catalog` configured with the
-client's auth token, the `/catalog` URL and `<projectID>/<warehouse>` as its
-warehouse location. If the client was
+`/catalog` URL and `<projectID>/<warehouse>` as its warehouse location. It
+authenticates with the client's auth source, asking it for the header on
+every request, so a long-lived catalog keeps working after a token expires;
+a `rest.WithAuthManager` in `opts` replaces that. If the client was
 built with `WithHTTPClient`, the catalog uses the same base transport (only
 the transport; `Timeout`, `CheckRedirect` and `Jar` stay with the
 Management API client). Transport options in `opts` take precedence:
@@ -526,23 +528,25 @@ type AuthSource interface {
 
 | Method | Called | Purpose |
 |---|---|---|
-| `Init` | Once, eagerly during `client.NewWithAuthSource` | One-time setup — e.g. reading a file from disk |
+| `Init` | Once, during `client.NewWithAuthSource` | One-time check — e.g. that a file is readable; must not start a login |
 | `Header` | Every request, by `AuthRoundTripper` | Returns the `Authorization` header key+value to inject |
-| `GetToken` | On demand | Returns a raw access token; used by `Client.CatalogV1` to pass a token to `apache/iceberg-go` |
+| `GetToken` | On demand | Returns the raw token that `Header` sends |
 
 Three implementations ship in the package.
 
-Each implementation's `Init` validates eagerly: a misconfigured token URL,
-empty bearer, or unreadable service-account file surfaces as an error
-from `client.NewWithAuthSource` rather than as a deferred 401 on the
-first API call.
+`Init` checks each implementation during `client.NewWithAuthSource`: an
+empty bearer or an unreadable service-account file surfaces there rather
+than as a deferred 401 on the first API call. `TokenSourceAuthSource.Init`
+does not fetch a token (see below).
 
-#### `OAuthClientCredentialsAuthSource` — OAuth 2.0 client credentials
+#### `TokenSourceAuthSource` — OAuth 2 token sources
 
-The most common production choice. Wraps a
-`golang.org/x/oauth2.TokenSource`; the standard client credentials one
-(`clientcredentials.Config.TokenSource`, an `oauth2.ReuseTokenSource`)
-caches the token and renews it shortly before expiry.
+The most common production choice, and where new login flows plug in.
+Wraps any `golang.org/x/oauth2.TokenSource`; the standard client
+credentials one (`clientcredentials.Config.TokenSource`, an
+`oauth2.ReuseTokenSource`) caches the token and renews it shortly before
+expiry. `OAuthClientCredentialsAuthSource` is its former name, kept as a
+deprecated alias.
 
 The umbrella's `lakekeeper.NewOAuthClientCredentials` is the shortest
 construction path:
@@ -569,23 +573,47 @@ import (
 )
 
 cfg := &clientcredentials.Config{ /* … */ }
-as := &core.OAuthClientCredentialsAuthSource{TokenSource: cfg.TokenSource(ctx)}
+as := &core.TokenSourceAuthSource{TokenSource: cfg.TokenSource(ctx)}
 c, err := client.NewWithAuthSource(ctx, baseURL, as)
 ```
 
-`Init` fetches the first token when the client is constructed. After that,
-`Header` asks the token source for a token on every request. With the
+`Init` only checks that a token source is set; it does not fetch a token,
+so an interactive source (a browser login, say) does not start a login
+just because a client is created. `lakekeeper.NewOAuthClientCredentials`
+and `lkctl` fetch the first token themselves, so a wrong token URL or
+wrong credentials still fail at construction. `Header` asks the token
+source for a token on every request. With the
 standard client credentials token source, `golang.org/x/oauth2` returns
 the cached token until it is about 10 seconds from expiry, then sends a
 new `grant_type=client_credentials` request with the client ID and secret
 to the identity provider's token endpoint and caches the result. The [authentication diagram](AUTHENTICATION.md#overview) shows
 where this happens in a request.
 
-The struct technically accepts any `oauth2.TokenSource`, so non-client-credentials
-flows (auth-code, device, refresh-only) work too. The type name is
-specific to client-credentials because that is the only flow the SDK
-documents and tests; if you need another flow, build the `oauth2.TokenSource`
-yourself or implement `AuthSource` directly.
+The header always uses the `Bearer` scheme, whatever the token response's
+`token_type` says: token exchange (RFC 8693) returns `N_A` for tokens that
+are not access tokens, and Lakekeeper accepts only `Bearer`.
+
+**Which token is sent.** `TokenKind` selects the token from the token
+response: `core.AccessToken` (the default) or `core.IDToken`, for identity
+providers that issue the token Lakekeeper should accept as an ID token.
+`Header` and `GetToken` always return the same one.
+
+```go
+as := &core.TokenSourceAuthSource{TokenSource: ts, TokenKind: core.IDToken}
+```
+
+- A response without `id_token` is an error; the auth source never falls
+  back to the access token. The ID token suits flows that run a full grant
+  on every fetch (client credentials with the `openid` scope, JWT bearer).
+  A refresh response may omit `id_token` (OpenID Connect Core 1.0,
+  section 12.2).
+- Token exchange returns the issued token in `access_token` even when it
+  is an ID token, so it uses the default.
+- The token source caches by the access token's expiry. Wrap the source
+  that fetches a new token on every call with `core.WithIDTokenExpiry`,
+  below the cache, so it refreshes before the ID token expires:
+  `oauth2.ReuseTokenSource(nil, core.WithIDTokenExpiry(fetch))`. An expired
+  ID token is an error, never sent.
 
 #### `AccessTokenAuthSource` — static bearer token
 
@@ -601,7 +629,7 @@ c, err := client.New(ctx, baseURL, "eyJhbGci...")
 ```
 
 `Init` rejects an empty token. There is no expiry handling — once the
-token expires, requests return 401. Use `OAuthClientCredentialsAuthSource`
+token expires, requests return 401. Use `TokenSourceAuthSource`
 for long-running processes.
 
 #### `K8sServiceAccountAuthSource` — Kubernetes service account
@@ -642,10 +670,10 @@ without exchanging it through an IdP.
 
 | Scenario | Recommended |
 |---|---|
-| Production service with an OIDC IdP (Keycloak, Dex, …) | `OAuthClientCredentialsAuthSource` (or `lakekeeper.NewOAuthClientCredentials`) |
+| Production service with an OIDC IdP (Keycloak, Dex, …) | `TokenSourceAuthSource` (or `lakekeeper.NewOAuthClientCredentials`) |
 | Short-lived script or manual testing | `AccessTokenAuthSource` (or `lakekeeper.New`) |
 | Workload running inside Kubernetes | `K8sServiceAccountAuthSource` (or `lakekeeper.NewK8sServiceAccount`) |
-| Custom token logic (refresh token, device flow, …) | Build an `oauth2.TokenSource` or implement `AuthSource` directly |
+| Custom token logic (refresh token, device flow, …) | Build an `oauth2.TokenSource` and wrap it in `TokenSourceAuthSource`, or implement `AuthSource` directly |
 
 ### Other types in `pkg/core`
 

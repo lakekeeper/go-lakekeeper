@@ -149,7 +149,7 @@ Key points:
 - **Auth is per-request.** `AuthSource.Init` runs once during
   `NewWithAuthSource`; `AuthSource.Header` is then called by
   `AuthRoundTripper` on every attempt, including retries. A header the
-  caller already set is kept. `OAuthClientCredentialsAuthSource` defers
+  caller already set is kept. `TokenSourceAuthSource` defers
   cache and renewal logic to `golang.org/x/oauth2`, so token refresh is
   transparent.
 - **Retries are decoupled from the generated client.** `retryablehttp`
