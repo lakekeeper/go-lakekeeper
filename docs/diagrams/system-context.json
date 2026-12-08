@@ -3,14 +3,14 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "System context: go-lakekeeper",
-    "output": ".archify/architecture-system-context-20261211-090537/system-context.html",
+    "output": ".archify/architecture-system-context-20261208-102123/system-context.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:lakekeeper/go-lakekeeper.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "a78fa3785c1de4ef2ac59bdbd81d25f53a40e5fb"
+      "revision": "bb7d9f2af261c51ad4a517f0604a150b58963c7a"
     },
     "legend": {
       "entries": {
@@ -57,7 +57,7 @@
       "size": [150, 64],
       "sources": [
         { "path": "pkg/lakekeeper/lakekeeper.go", "line": 16, "end_line": 44, "label": "what it re-exports" },
-        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 59, "end_line": 96, "label": "constructors and Client alias" }
+        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 60, "end_line": 99, "label": "constructors and Client alias" }
       ]
     },
     {
@@ -70,7 +70,7 @@
       "size": [340, 64],
       "sources": [
         { "path": "pkg/client/client.go", "line": 44, "end_line": 74, "label": "Client: façades + embedded APIClient" },
-        { "path": "pkg/client/client.go", "line": 229, "end_line": 251, "label": "auth round-tripper under retries" },
+        { "path": "pkg/client/client.go", "line": 233, "end_line": 255, "label": "auth round-tripper under retries" },
         { "path": "pkg/core/transport.go", "line": 8, "end_line": 38, "label": "AuthRoundTripper sets the header" }
       ]
     },
@@ -83,7 +83,8 @@
       "pos": [970, 200],
       "size": [150, 64],
       "sources": [
-        { "path": "pkg/client/client.go", "line": 173, "end_line": 201, "label": "CatalogV1 delegates to iceberg-go" },
+        { "path": "pkg/client/client.go", "line": 173, "end_line": 205, "label": "CatalogV1 delegates to iceberg-go" },
+        { "path": "pkg/client/client.go", "line": 279, "end_line": 293, "label": "catalog asks the auth source for its header" },
         { "path": "go.mod", "line": 8, "end_line": 8, "label": "iceberg-go dependency" }
       ]
     },
@@ -96,7 +97,7 @@
       "size": [150, 64],
       "sources": [
         { "path": "pkg/client/client.go", "line": 114, "end_line": 145, "label": "façades wrap the generated services" },
-        { "path": "pkg/apis/management/v1/client.go", "line": 315, "end_line": 338, "label": "callAPI sends through the client's HTTP client" }
+        { "path": "pkg/apis/management/v1/client.go", "line": 450, "end_line": 474, "label": "callAPI sends through the client's HTTP client" }
       ]
     },
     {
@@ -107,8 +108,8 @@
       "pos": [730, 380],
       "size": [150, 64],
       "sources": [
-        { "path": "pkg/core/auth.go", "line": 84, "end_line": 105, "label": "client credentials token source" },
-        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 59, "end_line": 74, "label": "NewOAuthClientCredentials" },
+        { "path": "pkg/core/auth.go", "line": 133, "end_line": 162, "label": "auth source asks its token source for a token" },
+        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 60, "end_line": 81, "label": "NewOAuthClientCredentials: first token fetch" },
         { "path": "docker-compose.yml", "line": 274, "end_line": 288, "label": "Keycloak in the compose stack" }
       ]
     },
@@ -132,7 +133,7 @@
       "pos": [970, 560],
       "size": [150, 64],
       "sources": [
-        { "path": "pkg/client/client.go", "line": 195, "end_line": 200, "label": "catalog URL and warehouse" }
+        { "path": "pkg/client/client.go", "line": 199, "end_line": 204, "label": "catalog URL and warehouse" }
       ]
     },
     {
@@ -229,7 +230,7 @@
       "items": [
         "Three auth sources: OAuth2 client credentials, static access token, Kubernetes service account token",
         "Only client credentials fetches a token from the identity provider; Lakekeeper validates tokens against it",
-        "CatalogV1 passes the same auth source's token to iceberg-go"
+        "CatalogV1 hands iceberg-go the same auth source, asked for the header on every catalog request"
       ]
     },
     {
