@@ -8,14 +8,18 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/apache/iceberg-go/catalog/rest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/oauth2"
+	"golang.org/x/oauth2/clientcredentials"
 
 	"github.com/lakekeeper/go-lakekeeper/pkg/client"
+	"github.com/lakekeeper/go-lakekeeper/pkg/core"
 	"github.com/lakekeeper/go-lakekeeper/pkg/testutil"
 )
 
@@ -339,4 +343,78 @@ type staticAuthManager string
 
 func (m staticAuthManager) AuthHeader() (string, string, error) {
 	return "Authorization", string(m), nil
+}
+
+// countingTokenSource counts its Token calls and hands them to next.
+type countingTokenSource struct {
+	next  oauth2.TokenSource
+	calls atomic.Int32
+}
+
+func (s *countingTokenSource) Token() (*oauth2.Token, error) {
+	s.calls.Add(1)
+	return s.next.Token()
+}
+
+// tokenEndpoint is a client-credentials token source against a token
+// endpoint that always answers with status.
+func tokenEndpoint(t *testing.T, status int) oauth2.TokenSource {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(`{"error":"failed"}`))
+	}))
+	t.Cleanup(server.Close)
+	cfg := clientcredentials.Config{ClientID: "id", ClientSecret: "secret", TokenURL: server.URL}
+	return cfg.TokenSource(t.Context())
+}
+
+// A request whose auth source fails is retried only when the token endpoint
+// may answer differently next time. No failed attempt reaches the server.
+func TestNew_RetriesAuthSourceErrorsOnlyWhenTransient(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name      string
+		source    func(t *testing.T) oauth2.TokenSource
+		kind      core.TokenKind
+		wantCalls int32
+	}{
+		{
+			name: "missing ID token",
+			source: func(*testing.T) oauth2.TokenSource {
+				return oauth2.StaticTokenSource(&oauth2.Token{AccessToken: "access"})
+			},
+			kind:      core.TokenKindID,
+			wantCalls: 1,
+		},
+		{
+			name:      "token endpoint rejects the credentials",
+			source:    func(t *testing.T) oauth2.TokenSource { return tokenEndpoint(t, http.StatusUnauthorized) },
+			wantCalls: 1,
+		},
+		{
+			name:      "token endpoint unavailable",
+			source:    func(t *testing.T) oauth2.TokenSource { return tokenEndpoint(t, http.StatusServiceUnavailable) },
+			wantCalls: 3,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			mux, baseURL := testutil.NewServer(t)
+			info := testutil.Respond(t, mux, "GET /management/v1/info", http.StatusOK, map[string]any{})
+			ts := &countingTokenSource{next: tc.source(t)}
+			as := &core.TokenSourceAuthSource{TokenSource: ts, TokenKind: tc.kind}
+			c, err := client.NewWithAuthSource(t.Context(), baseURL, as,
+				client.WithRetryMax(2), client.WithRetryWait(time.Millisecond, time.Millisecond))
+			require.NoError(t, err)
+
+			_, err = c.Server.Info(t.Context())
+
+			var authErr *core.AuthSourceError
+			require.ErrorAs(t, err, &authErr)
+			assert.Equal(t, tc.wantCalls, ts.calls.Load())
+			assert.Zero(t, info.Len(), "no request may reach the server")
+		})
+	}
 }

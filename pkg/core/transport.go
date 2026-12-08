@@ -1,9 +1,18 @@
 package core
 
 import (
-	"fmt"
 	"net/http"
 )
+
+// AuthSourceError is the error AuthRoundTripper returns when its AuthSource
+// fails to produce a header. The request was not sent.
+type AuthSourceError struct {
+	Err error
+}
+
+func (e *AuthSourceError) Error() string { return "auth source: " + e.Err.Error() }
+
+func (e *AuthSourceError) Unwrap() error { return e.Err }
 
 // AuthRoundTripper injects the auth header from an AuthSource into every
 // outgoing request. Pre-existing values for the same header are not
@@ -25,7 +34,7 @@ func (t *AuthRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) 
 
 	key, value, err := t.AuthSource.Header(req.Context())
 	if err != nil {
-		return nil, fmt.Errorf("auth source: %w", err)
+		return nil, &AuthSourceError{Err: err}
 	}
 
 	if req.Header.Get(key) == "" {

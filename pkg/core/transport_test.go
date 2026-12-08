@@ -126,6 +126,8 @@ func TestAuthRoundTripper(t *testing.T) {
 		resp, err := rt.RoundTrip(req)
 		require.Error(t, err)
 		require.ErrorIs(t, err, sentinel)
+		var authErr *AuthSourceError
+		require.ErrorAs(t, err, &authErr)
 		assert.Nil(t, resp)
 		assert.Contains(t, err.Error(), "auth source:")
 		assert.Nil(t, capture.seen, "base should not be invoked when auth source errs")

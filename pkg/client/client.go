@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"github.com/apache/iceberg-go/catalog/rest"
 	"github.com/hashicorp/go-cleanhttp"
 	"github.com/hashicorp/go-retryablehttp"
+	"golang.org/x/oauth2"
 
 	managementv1 "github.com/lakekeeper/go-lakekeeper/pkg/apis/management/v1"
 	"github.com/lakekeeper/go-lakekeeper/pkg/core"
@@ -259,6 +261,7 @@ func newHTTPClient(as core.AuthSource, s settings) *http.Client {
 	if s.retryWaitMax > 0 {
 		retry.RetryWaitMax = s.retryWaitMax
 	}
+	retry.CheckRetry = defaultCheckRetry
 	if s.checkRetry != nil {
 		retry.CheckRetry = s.checkRetry
 	}
@@ -290,4 +293,35 @@ func (m catalogAuthManager) AuthHeader() (string, string, error) {
 
 func (m catalogAuthManager) AuthHeaderWithContext(ctx context.Context) (string, string, error) {
 	return m.as.Header(ctx)
+}
+
+// defaultCheckRetry is retryablehttp.DefaultRetryPolicy, except for requests
+// that failed in the auth source: it retries those only when the token
+// endpoint looked unavailable. A missing or expired ID token, or credentials
+// the token endpoint rejects, fail the same way on every attempt.
+func defaultCheckRetry(ctx context.Context, resp *http.Response, err error) (bool, error) {
+	var authErr *core.AuthSourceError
+	if errors.As(err, &authErr) && !isTransientAuthError(authErr.Err) {
+		if ctx.Err() != nil {
+			return false, ctx.Err()
+		}
+		return false, nil
+	}
+	return retryablehttp.DefaultRetryPolicy(ctx, resp, err)
+}
+
+// isTransientAuthError reports whether an auth source failed for a reason a
+// later attempt may not hit: a network error, or a token endpoint answering
+// 429 or 5xx.
+func isTransientAuthError(err error) bool {
+	var retrieveErr *oauth2.RetrieveError
+	if errors.As(err, &retrieveErr) {
+		if retrieveErr.Response == nil {
+			return false
+		}
+		code := retrieveErr.Response.StatusCode
+		return code == http.StatusTooManyRequests || code >= http.StatusInternalServerError
+	}
+	var netErr net.Error
+	return errors.As(err, &netErr)
 }
