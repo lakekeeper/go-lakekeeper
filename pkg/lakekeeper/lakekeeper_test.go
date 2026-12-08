@@ -164,7 +164,7 @@ func TestUmbrellaErrUnsupported(t *testing.T) {
 func TestNewOAuthClientCredentialsFailsEarly(t *testing.T) {
 	t.Parallel()
 
-	tokenURL := testutil.TokenEndpoint(t, http.StatusUnauthorized)
+	tokenURL := testutil.FailingTokenEndpoint(t, http.StatusUnauthorized)
 
 	_, err := lakekeeper.NewOAuthClientCredentials(t.Context(), "http://lakekeeper.invalid", tokenURL, "id", "wrong", nil)
 	require.Error(t, err)

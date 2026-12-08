@@ -940,7 +940,7 @@ for use outside tests.
 | `ServerMux(t)` | `NewServer` plus a `*client.Client` pointed at it (static token, no retries) |
 | `Respond(t, mux, pattern, status, body)` | Registers a canned response and returns a `*RequestLog` |
 | `RequestLog.Last(t)` / `Len()` | The recorded requests as `CapturedRequest` (method, path, query, header, body) |
-| `TokenEndpoint(t, status)` | Starts an OAuth 2.0 token endpoint that always answers with `status`; returns its URL |
+| `FailingTokenEndpoint(t, status)` | Starts an OAuth 2.0 token endpoint that fails every request with `status` (4xx or 5xx), with the OAuth error that status carries; returns its URL |
 
 Façade tests live in `package client_test` (an internal test importing
 `testutil` would be an import cycle).

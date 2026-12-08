@@ -30,15 +30,29 @@ func NewServer(t *testing.T) (*http.ServeMux, string) {
 	return mux, server.URL
 }
 
-// TokenEndpoint starts an OAuth token endpoint that answers every request
-// with status and an OAuth error body, and returns its URL. The server is
-// closed when the test ends.
-func TokenEndpoint(t *testing.T, status int) string {
+// FailingTokenEndpoint starts an OAuth token endpoint that fails every
+// request with status, which must be 4xx or 5xx, and returns its URL. A 401
+// carries the OAuth error invalid_client and any other 4xx but 429 carries
+// invalid_request; a 429 or 5xx has no body, as from an overloaded or broken
+// server. The server is closed when the test ends.
+func FailingTokenEndpoint(t *testing.T, status int) string {
 	t.Helper()
+	if status < http.StatusBadRequest {
+		t.Fatalf("FailingTokenEndpoint: status %d is not a failure", status)
+	}
+	var body string
+	switch {
+	case status == http.StatusUnauthorized:
+		body = `{"error":"invalid_client"}`
+	case status < http.StatusInternalServerError && status != http.StatusTooManyRequests:
+		body = `{"error":"invalid_request"}`
+	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
+		if body != "" {
+			w.Header().Set("Content-Type", "application/json")
+		}
 		w.WriteHeader(status)
-		_, _ = w.Write([]byte(`{"error":"invalid_client"}`))
+		_, _ = w.Write([]byte(body))
 	}))
 	t.Cleanup(server.Close)
 	return server.URL
