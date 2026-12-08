@@ -70,13 +70,12 @@ func NewOAuthClientCredentials(ctx context.Context, baseURL, tokenURL, clientID,
 		TokenURL:     tokenURL,
 		Scopes:       scopes,
 	}
-	ts := cfg.TokenSource(ctx)
+	as := &core.TokenSourceAuthSource{TokenSource: cfg.TokenSource(ctx)}
 	// The auth source fetches lazily; fetch the first token here so a wrong
 	// token URL or wrong credentials fail at construction.
-	if _, err := ts.Token(); err != nil {
+	if _, err := as.GetToken(ctx); err != nil {
 		return nil, fmt.Errorf("initial token fetch failed (check token URL and credentials): %w", err)
 	}
-	as := &core.TokenSourceAuthSource{TokenSource: ts}
 	return client.NewWithAuthSource(ctx, baseURL, as, options...)
 }
 

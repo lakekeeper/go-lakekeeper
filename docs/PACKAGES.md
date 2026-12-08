@@ -139,8 +139,10 @@ What it does **not** re-export:
   an alias would only add a second name for the same value.
 
 The umbrella is a thin file (~400 LoC) that runs `go vet` clean. Apart
-from the two convenience constructors, which only build an `AuthSource`
-and call `NewWithAuthSource`, it provides no behaviour of its own: every
+from the two convenience constructors, which build an `AuthSource` and
+call `NewWithAuthSource` (`NewOAuthClientCredentials` first fetches the
+first token, so bad credentials fail at construction), it provides no
+behaviour of its own: every
 symbol resolves through `type X = …` aliases, `const X = …` or
 `var X = …` function-value references.
 

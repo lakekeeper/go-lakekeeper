@@ -146,11 +146,13 @@ func buildAuthSource(ctx context.Context, opts *clientOptions) (core.AuthSource,
 			TokenURL:     opts.tokenURL,
 			Scopes:       opts.scope,
 		}
-		tokenSource := oauthCfg.TokenSource(ctx)
-		if _, err := tokenSource.Token(); err != nil {
-			return nil, fmt.Errorf("oauth2 token: %w", err)
+		as := &core.TokenSourceAuthSource{TokenSource: oauthCfg.TokenSource(ctx)}
+		// The auth source fetches lazily; fetch the first token here so a
+		// wrong token URL or wrong credentials fail before any command runs.
+		if _, err := as.GetToken(ctx); err != nil {
+			return nil, fmt.Errorf("initial token fetch failed (check token URL and credentials): %w", err)
 		}
-		return &core.TokenSourceAuthSource{TokenSource: tokenSource}, nil
+		return as, nil
 	case authModeToken:
 		return &core.AccessTokenAuthSource{Token: opts.accessToken}, nil
 	case authModeK8s:
