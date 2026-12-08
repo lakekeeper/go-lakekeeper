@@ -194,8 +194,8 @@ func (c *Client) CatalogV1(ctx context.Context, projectID, warehouse string, opt
 	if c.authSource != nil {
 		// Prepended, so a caller's own rest.WithAuthManager wins. The catalog
 		// asks the auth source for its header on every request, so it keeps
-		// working after the first token expires, and creating it does not
-		// fetch a token.
+		// working after the first token expires. Creating the catalog still
+		// asks once: iceberg-go fetches /v1/config with the auth header.
 		opts = append([]rest.Option{rest.WithAuthManager(catalogAuthManager{source: c.authSource})}, opts...)
 	}
 	opts = append(opts, rest.WithWarehouseLocation(fmt.Sprintf("%s/%s", projectID, warehouse)))
