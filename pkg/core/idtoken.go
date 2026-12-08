@@ -1,0 +1,95 @@
+package core
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"golang.org/x/oauth2"
+)
+
+// TokenKind selects which token of a token response an auth source sends.
+type TokenKind int
+
+const (
+	// AccessToken sends the access_token of the token response. It is the
+	// default.
+	AccessToken TokenKind = iota
+	// IDToken sends the id_token of the token response.
+	IDToken
+)
+
+// WithIDTokenExpiry wraps a token source so that each token's Expiry is the
+// earlier of the access token's expiry and the ID token's exp claim. Put it
+// below the cache, around a source that fetches a new token on every call, so
+// the cache refreshes before the ID token expires:
+//
+//	ts := oauth2.ReuseTokenSource(nil, core.WithIDTokenExpiry(fetch))
+//
+// For client credentials, fetch is a token source whose Token method calls
+// (*clientcredentials.Config).Token. Wrapping an already cached source, such
+// as the one (*clientcredentials.Config).TokenSource returns, does not help:
+// it keeps returning its cached token until the access token expires.
+//
+// A token without an id_token, or an ID token without exp, passes through
+// unchanged. The ID token's signature is not verified: the server does that,
+// the client only reads exp to schedule the refresh.
+func WithIDTokenExpiry(src oauth2.TokenSource) oauth2.TokenSource {
+	return idTokenExpirySource{src: src}
+}
+
+type idTokenExpirySource struct {
+	src oauth2.TokenSource
+}
+
+func (s idTokenExpirySource) Token() (*oauth2.Token, error) {
+	t, err := s.src.Token()
+	if err != nil {
+		return nil, err
+	}
+	idToken, _ := t.Extra("id_token").(string)
+	if idToken == "" {
+		return t, nil
+	}
+	exp, err := idTokenExpiry(idToken)
+	if err != nil {
+		return nil, err
+	}
+	if exp.IsZero() || (!t.Expiry.IsZero() && !exp.Before(t.Expiry)) {
+		return t, nil
+	}
+	// Copy, so the source's own token keeps its expiry.
+	adjusted := *t
+	adjusted.Expiry = exp
+	return &adjusted, nil
+}
+
+// idTokenExpiry reads the exp claim of a JWT without verifying its signature.
+// It returns the zero time when the token has no exp claim.
+func idTokenExpiry(token string) (time.Time, error) {
+	parts := strings.Split(token, ".")
+	if len(parts) != 3 {
+		return time.Time{}, errors.New("ID token is not a JWT")
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(strings.TrimRight(parts[1], "="))
+	if err != nil {
+		return time.Time{}, fmt.Errorf("decode ID token claims: %w", err)
+	}
+	var claims struct {
+		Exp *json.Number `json:"exp"`
+	}
+	if err := json.Unmarshal(payload, &claims); err != nil {
+		return time.Time{}, fmt.Errorf("parse ID token claims: %w", err)
+	}
+	if claims.Exp == nil {
+		return time.Time{}, nil
+	}
+	exp, err := claims.Exp.Float64()
+	if err != nil {
+		return time.Time{}, fmt.Errorf("parse ID token exp: %w", err)
+	}
+	return time.Unix(int64(exp), 0), nil
+}

@@ -1,7 +1,7 @@
 //go:build integration
 
-// Coverage for the non-OAuth2 core.AuthSource implementations against the
-// live docker-compose stack.
+// Coverage for the core.AuthSource implementations against the live
+// docker-compose stack.
 //
 // The K8s test exercises the *client-side* file-read + Bearer-injection path
 // only — the stack has no Kubernetes API server, so Lakekeeper validates the
@@ -13,12 +13,17 @@
 package integration
 
 import (
+	"context"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/oauth2"
+	"golang.org/x/oauth2/clientcredentials"
 
 	"github.com/lakekeeper/go-lakekeeper/pkg/client"
 	"github.com/lakekeeper/go-lakekeeper/pkg/core"
@@ -58,3 +63,68 @@ func TestIntegrationK8sServiceAccountAuthSource(t *testing.T) {
 	assert.NotEmpty(t, info.GetServerId())
 	assert.True(t, info.GetBootstrapped())
 }
+
+// countingTokenSource fetches a fresh Keycloak token on every call and counts
+// the calls, so a test can see when the SDK asks for a token. With openID set,
+// it also asks for an ID token.
+type countingTokenSource struct {
+	cfg   clientcredentials.Config
+	calls atomic.Int32
+}
+
+func newCountingTokenSource(openID bool) *countingTokenSource {
+	scopes := strings.Fields(os.Getenv("LAKEKEEPER_SCOPE"))
+	if openID {
+		scopes = append(scopes, "openid")
+	}
+	return &countingTokenSource{cfg: clientcredentials.Config{
+		ClientID:     os.Getenv("LAKEKEEPER_CLIENT_ID"),
+		ClientSecret: os.Getenv("LAKEKEEPER_CLIENT_SECRET"),
+		TokenURL:     os.Getenv("LAKEKEEPER_TOKEN_URL"),
+		Scopes:       scopes,
+	}}
+}
+
+func (s *countingTokenSource) Token() (*oauth2.Token, error) {
+	s.calls.Add(1)
+	return s.cfg.Token(context.Background())
+}
+
+// The server accepts the ID token from the token response when the auth
+// source is told to send it. The access token is replaced with garbage, so
+// the request can only succeed if the ID token was sent.
+func TestIntegrationTokenSourceAuthSource_IDToken(t *testing.T) {
+	t.Parallel()
+
+	src := newCountingTokenSource(true)
+	idTokenOnly := oauth2.TokenSource(tokenSourceFunc(func() (*oauth2.Token, error) {
+		tok, err := src.Token()
+		if err != nil {
+			return nil, err
+		}
+		idToken, _ := tok.Extra("id_token").(string)
+		require.NotEmpty(t, idToken, "Keycloak returned no id_token for scope openid")
+		return (&oauth2.Token{
+			AccessToken: "not-a-token",
+			TokenType:   "Bearer",
+			Expiry:      tok.Expiry,
+		}).WithExtra(map[string]any{"id_token": idToken}), nil
+	}))
+
+	c, err := client.NewWithAuthSource(
+		t.Context(),
+		os.Getenv("LAKEKEEPER_BASE_URL"),
+		&core.TokenSourceAuthSource{TokenSource: idTokenOnly, TokenKind: core.IDToken},
+	)
+	require.NoError(t, err)
+
+	got, err := c.Users.Whoami(t.Context())
+	require.NoError(t, err)
+	want, err := sharedClient.Users.Whoami(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, want.GetId(), got.GetId(), "the ID token identifies the same user as the access token")
+}
+
+type tokenSourceFunc func() (*oauth2.Token, error)
+
+func (f tokenSourceFunc) Token() (*oauth2.Token, error) { return f() }

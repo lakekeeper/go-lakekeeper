@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	"golang.org/x/oauth2"
 )
@@ -42,6 +43,23 @@ type (
 	// without any custom timer.
 	TokenSourceAuthSource struct {
 		TokenSource oauth2.TokenSource
+
+		// TokenKind selects which token from the token response is sent:
+		// AccessToken (the default) or IDToken.
+		//
+		// IDToken suits flows that run a full grant on every fetch, such as
+		// client credentials or JWT bearer, against identity providers that
+		// issue the token Lakekeeper should accept as an ID token. A refresh
+		// response may omit id_token (OpenID Connect Core 1.0, section 12.2);
+		// the auth source then returns an error rather than sending the access
+		// token. Token exchange (RFC 8693) returns the issued token in
+		// access_token even when it is an ID token, so it uses AccessToken.
+		//
+		// Token caching follows the token source's Expiry, which comes from
+		// the access token. Wrap the uncached source with WithIDTokenExpiry
+		// so it refreshes before the ID token expires; an expired ID token is
+		// an error, never sent.
+		TokenKind TokenKind
 	}
 
 	// OAuthClientCredentialsAuthSource is the former name of
@@ -96,23 +114,53 @@ func (as *TokenSourceAuthSource) Init(_ context.Context) error {
 }
 
 func (as *TokenSourceAuthSource) Header(_ context.Context) (string, string, error) {
-	t, err := as.TokenSource.Token()
+	tok, err := as.token()
 	if err != nil {
 		return "", "", err
 	}
-
 	// Always Bearer: token_type describes the token response, not the scheme
 	// Lakekeeper expects. Token exchange (RFC 8693) returns "N_A" for issued
 	// tokens that are not access tokens, and Lakekeeper accepts only Bearer.
-	return "Authorization", "Bearer " + t.AccessToken, nil
+	return "Authorization", "Bearer " + tok, nil
 }
 
 func (as *TokenSourceAuthSource) GetToken(_ context.Context) (string, error) {
-	t, err := as.TokenSource.Token()
+	tok, err := as.token()
 	if err != nil {
 		return "", fmt.Errorf("failed to get token: %w", err)
 	}
-	return t.AccessToken, nil
+	return tok, nil
+}
+
+// token returns the token selected by TokenKind from the source's current
+// token response.
+func (as *TokenSourceAuthSource) token() (string, error) {
+	t, err := as.TokenSource.Token()
+	if err != nil {
+		return "", err
+	}
+	switch as.TokenKind {
+	case AccessToken:
+		return t.AccessToken, nil
+	case IDToken:
+		idToken, _ := t.Extra("id_token").(string)
+		if idToken == "" {
+			return "", errors.New("TokenSourceAuthSource: the token response has no id_token; " +
+				"ask for the openid scope, or send the access token")
+		}
+		exp, err := idTokenExpiry(idToken)
+		if err != nil {
+			return "", fmt.Errorf("TokenSourceAuthSource: %w", err)
+		}
+		if !exp.IsZero() && !time.Now().Before(exp) {
+			return "", fmt.Errorf("TokenSourceAuthSource: the ID token expired at %s; "+
+				"wrap the token source with core.WithIDTokenExpiry so it refreshes before the ID token expires",
+				exp.Format(time.RFC3339))
+		}
+		return idToken, nil
+	default:
+		return "", fmt.Errorf("TokenSourceAuthSource: unknown TokenKind %d", as.TokenKind)
+	}
 }
 
 // Init rejects an empty token at construction so the misconfiguration surfaces

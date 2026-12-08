@@ -2,6 +2,8 @@ package core
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"os"
 	"testing"
@@ -172,4 +174,156 @@ func TestTokenSourceAuthSource_BearerScheme(t *testing.T) {
 			assert.Equal(t, "Bearer abc", value)
 		})
 	}
+}
+
+// fakeJWT builds an unsigned JWT with the given claims. The SDK reads claims
+// without verifying the signature, so the signature part is a placeholder.
+func fakeJWT(t *testing.T, claims map[string]any) string {
+	t.Helper()
+	payload, err := json.Marshal(claims)
+	require.NoError(t, err)
+	enc := base64.RawURLEncoding
+	return enc.EncodeToString([]byte(`{"alg":"none"}`)) + "." + enc.EncodeToString(payload) + ".sig"
+}
+
+func withIDToken(tok *oauth2.Token, idToken string) *oauth2.Token {
+	return tok.WithExtra(map[string]any{"id_token": idToken})
+}
+
+func TestTokenSourceAuthSource_TokenKind(t *testing.T) {
+	t.Parallel()
+
+	future := time.Now().Add(time.Hour)
+	idToken := fakeJWT(t, map[string]any{"exp": future.Unix()})
+
+	t.Run("access token by default", func(t *testing.T) {
+		t.Parallel()
+		as := TokenSourceAuthSource{TokenSource: &stubTokenSource{
+			token: withIDToken(&oauth2.Token{AccessToken: "access"}, idToken),
+		}}
+		_, value, err := as.Header(context.Background())
+		require.NoError(t, err)
+		assert.Equal(t, "Bearer access", value)
+		got, err := as.GetToken(context.Background())
+		require.NoError(t, err)
+		assert.Equal(t, "access", got)
+	})
+
+	t.Run("ID token when selected", func(t *testing.T) {
+		t.Parallel()
+		as := TokenSourceAuthSource{
+			TokenSource: &stubTokenSource{token: withIDToken(&oauth2.Token{AccessToken: "access"}, idToken)},
+			TokenKind:   IDToken,
+		}
+		_, value, err := as.Header(context.Background())
+		require.NoError(t, err)
+		assert.Equal(t, "Bearer "+idToken, value)
+		got, err := as.GetToken(context.Background())
+		require.NoError(t, err)
+		assert.Equal(t, idToken, got, "Header and GetToken send the same token")
+	})
+
+	t.Run("missing ID token is an error, not a fallback", func(t *testing.T) {
+		t.Parallel()
+		as := TokenSourceAuthSource{
+			TokenSource: &stubTokenSource{token: &oauth2.Token{AccessToken: "access"}},
+			TokenKind:   IDToken,
+		}
+		_, _, err := as.Header(context.Background())
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "id_token")
+		_, err = as.GetToken(context.Background())
+		require.Error(t, err)
+	})
+
+	t.Run("expired ID token is an error, not a request", func(t *testing.T) {
+		t.Parallel()
+		expired := fakeJWT(t, map[string]any{"exp": time.Now().Add(-time.Minute).Unix()})
+		as := TokenSourceAuthSource{
+			TokenSource: &stubTokenSource{token: withIDToken(&oauth2.Token{AccessToken: "access"}, expired)},
+			TokenKind:   IDToken,
+		}
+		_, _, err := as.Header(context.Background())
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "WithIDTokenExpiry")
+	})
+
+	t.Run("malformed ID token is an error", func(t *testing.T) {
+		t.Parallel()
+		as := TokenSourceAuthSource{
+			TokenSource: &stubTokenSource{token: withIDToken(&oauth2.Token{AccessToken: "access"}, "not-a-jwt")},
+			TokenKind:   IDToken,
+		}
+		_, _, err := as.Header(context.Background())
+		require.Error(t, err)
+	})
+
+	t.Run("unknown token kind is an error", func(t *testing.T) {
+		t.Parallel()
+		as := TokenSourceAuthSource{
+			TokenSource: &stubTokenSource{token: &oauth2.Token{AccessToken: "access"}},
+			TokenKind:   TokenKind(42),
+		}
+		_, _, err := as.Header(context.Background())
+		require.Error(t, err)
+	})
+}
+
+func TestWithIDTokenExpiry(t *testing.T) {
+	t.Parallel()
+
+	now := time.Now().Truncate(time.Second)
+	accessExpiry := now.Add(time.Hour)
+
+	expiryOf := func(t *testing.T, tok *oauth2.Token) time.Time {
+		t.Helper()
+		got, err := WithIDTokenExpiry(&stubTokenSource{token: tok}).Token()
+		require.NoError(t, err)
+		return got.Expiry
+	}
+
+	t.Run("ID token expires first", func(t *testing.T) {
+		t.Parallel()
+		idExp := now.Add(10 * time.Minute)
+		tok := withIDToken(&oauth2.Token{AccessToken: "a", Expiry: accessExpiry}, fakeJWT(t, map[string]any{"exp": idExp.Unix()}))
+		assert.Equal(t, idExp, expiryOf(t, tok).Truncate(time.Second))
+		assert.Equal(t, accessExpiry, tok.Expiry, "the source's token is not modified")
+	})
+
+	t.Run("access token expires first", func(t *testing.T) {
+		t.Parallel()
+		tok := withIDToken(&oauth2.Token{AccessToken: "a", Expiry: accessExpiry}, fakeJWT(t, map[string]any{"exp": now.Add(2 * time.Hour).Unix()}))
+		assert.Equal(t, accessExpiry, expiryOf(t, tok))
+	})
+
+	t.Run("no access token expiry", func(t *testing.T) {
+		t.Parallel()
+		idExp := now.Add(10 * time.Minute)
+		tok := withIDToken(&oauth2.Token{AccessToken: "a"}, fakeJWT(t, map[string]any{"exp": idExp.Unix()}))
+		assert.Equal(t, idExp, expiryOf(t, tok).Truncate(time.Second))
+	})
+
+	t.Run("no ID token", func(t *testing.T) {
+		t.Parallel()
+		assert.Equal(t, accessExpiry, expiryOf(t, &oauth2.Token{AccessToken: "a", Expiry: accessExpiry}))
+	})
+
+	t.Run("ID token without exp", func(t *testing.T) {
+		t.Parallel()
+		tok := withIDToken(&oauth2.Token{AccessToken: "a", Expiry: accessExpiry}, fakeJWT(t, map[string]any{"sub": "x"}))
+		assert.Equal(t, accessExpiry, expiryOf(t, tok))
+	})
+
+	t.Run("malformed ID token", func(t *testing.T) {
+		t.Parallel()
+		tok := withIDToken(&oauth2.Token{AccessToken: "a", Expiry: accessExpiry}, "a.%%%.c")
+		_, err := WithIDTokenExpiry(&stubTokenSource{token: tok}).Token()
+		require.Error(t, err)
+	})
+
+	t.Run("source error", func(t *testing.T) {
+		t.Parallel()
+		_, err := WithIDTokenExpiry(&stubTokenSource{err: errors.New("boom")}).Token()
+		require.ErrorContains(t, err, "boom")
+	})
 }

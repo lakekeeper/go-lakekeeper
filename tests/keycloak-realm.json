@@ -1491,7 +1491,7 @@
           "consentRequired": false,
           "config": {
             "included.client.audience": "lakekeeper",
-            "id.token.claim": "false",
+            "id.token.claim": "true",
             "lightweight.claim": "false",
             "introspection.token.claim": "true",
             "access.token.claim": "true",
