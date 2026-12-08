@@ -360,7 +360,10 @@ func (s *countingTokenSource) Token() (*oauth2.Token, error) {
 // tokenEndpointSource makes a client-credentials token source against a
 // token endpoint that always fails with status.
 func tokenEndpointSource(status int) func(*testing.T) oauth2.TokenSource {
-	return tokenURLSource(func(t *testing.T) string { return testutil.FailingTokenEndpoint(t, status) })
+	return tokenURLSource(func(t *testing.T) string {
+		t.Helper()
+		return testutil.FailingTokenEndpoint(t, status)
+	})
 }
 
 // tokenURLSource makes a client-credentials token source against the token

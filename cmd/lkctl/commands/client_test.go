@@ -118,9 +118,11 @@ func TestNewClientOAuth2FailsEarly(t *testing.T) {
 		tokenURL func(*testing.T) string
 	}{
 		{name: "wrong credentials", tokenURL: func(t *testing.T) string {
+			t.Helper()
 			return testutil.FailingTokenEndpoint(t, http.StatusUnauthorized)
 		}},
 		{name: "wrong token URL", tokenURL: func(t *testing.T) string {
+			t.Helper()
 			_, tokenURL := testutil.NewServer(t) // answers 404 to the token request
 			return tokenURL
 		}},
