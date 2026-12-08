@@ -21,6 +21,11 @@ const testResource = "https://lakekeeper.example.com"
 // golang.org/x/oauth2, so every request fetches a new token.
 const shortLived = time.Second
 
+// credentials returns a client-credentials config for tokenURL.
+func credentials(tokenURL string) *clientcredentials.Config {
+	return &clientcredentials.Config{ClientID: "id", ClientSecret: "secret", TokenURL: tokenURL}
+}
+
 // The resource goes on every token request: the first, fetched at
 // construction, and the ones that replace an expired token.
 func TestNewWithClientCredentials_SendsResourceOnEveryTokenRequest(t *testing.T) {
@@ -28,7 +33,7 @@ func TestNewWithClientCredentials_SendsResourceOnEveryTokenRequest(t *testing.T)
 	tokenURL, tokens := testutil.TokenEndpoint(t, shortLived)
 	mux, baseURL := testutil.NewServer(t)
 	list := testutil.Respond(t, mux, "GET /management/v1/warehouse", http.StatusOK, map[string]any{"warehouses": []any{}})
-	cfg := &clientcredentials.Config{ClientID: "id", ClientSecret: "secret", TokenURL: tokenURL}
+	cfg := credentials(tokenURL)
 
 	c, err := client.NewWithClientCredentials(t.Context(), baseURL, cfg,
 		client.WithResource(testResource), client.WithoutRetries())
@@ -55,7 +60,7 @@ func TestNewWithClientCredentials_EmptyResourceSendsNone(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			tokenURL, tokens := testutil.TokenEndpoint(t, time.Hour)
-			cfg := &clientcredentials.Config{ClientID: "id", ClientSecret: "secret", TokenURL: tokenURL}
+			cfg := credentials(tokenURL)
 
 			_, err := client.NewWithClientCredentials(t.Context(), "http://lakekeeper.invalid", cfg, opts...)
 
@@ -69,10 +74,8 @@ func TestNewWithClientCredentials_EmptyResourceSendsNone(t *testing.T) {
 func TestNewWithClientCredentials_LeavesCallerConfigAlone(t *testing.T) {
 	t.Parallel()
 	tokenURL, tokens := testutil.TokenEndpoint(t, time.Hour)
-	cfg := &clientcredentials.Config{
-		ClientID: "id", ClientSecret: "secret", TokenURL: tokenURL,
-		EndpointParams: url.Values{"audience": {"lakekeeper"}},
-	}
+	cfg := credentials(tokenURL)
+	cfg.EndpointParams = url.Values{"audience": {"lakekeeper"}}
 
 	_, err := client.NewWithClientCredentials(t.Context(), "http://lakekeeper.invalid", cfg,
 		client.WithResource(testResource))
@@ -97,10 +100,8 @@ func TestNewWithClientCredentials_ResourceInConfig(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			tokenURL, tokens := testutil.TokenEndpoint(t, time.Hour)
-			cfg := &clientcredentials.Config{
-				ClientID: "id", ClientSecret: "secret", TokenURL: tokenURL,
-				EndpointParams: url.Values{"resource": {"https://old.example.com"}},
-			}
+			cfg := credentials(tokenURL)
+			cfg.EndpointParams = url.Values{"resource": {"https://old.example.com"}}
 
 			_, err := client.NewWithClientCredentials(t.Context(), "http://lakekeeper.invalid", cfg,
 				client.WithResource(tc.resource))
@@ -145,10 +146,7 @@ func TestNewWithClientCredentials_NilConfigFails(t *testing.T) {
 // Wrong credentials fail at construction, not on the first request.
 func TestNewWithClientCredentials_BadCredentialsFailEarly(t *testing.T) {
 	t.Parallel()
-	cfg := &clientcredentials.Config{
-		ClientID: "id", ClientSecret: "wrong",
-		TokenURL: testutil.FailingTokenEndpoint(t, http.StatusUnauthorized),
-	}
+	cfg := credentials(testutil.FailingTokenEndpoint(t, http.StatusUnauthorized))
 
 	_, err := client.NewWithClientCredentials(t.Context(), "http://lakekeeper.invalid", cfg,
 		client.WithResource(testResource))
@@ -160,7 +158,7 @@ func TestNewWithClientCredentials_BadCredentialsFailEarly(t *testing.T) {
 func TestNewWithClientCredentials_ChecksBaseURLBeforeFetchingToken(t *testing.T) {
 	t.Parallel()
 	tokenURL, tokens := testutil.TokenEndpoint(t, time.Hour)
-	cfg := &clientcredentials.Config{ClientID: "id", ClientSecret: "secret", TokenURL: tokenURL}
+	cfg := credentials(tokenURL)
 
 	_, err := client.NewWithClientCredentials(t.Context(), "no-host", cfg)
 

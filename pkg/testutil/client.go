@@ -93,6 +93,14 @@ func (r *TokenRequests) Last(t *testing.T) url.Values {
 	return r.forms[len(r.forms)-1]
 }
 
+// add records form and returns how many requests were received.
+func (r *TokenRequests) add(form url.Values) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.forms = append(r.forms, form)
+	return len(r.forms)
+}
+
 // TokenEndpoint starts an OAuth token endpoint that grants every request and
 // returns its URL and a record of the requests' form values. Each response
 // carries a new access token ("token-1", "token-2", ...) of type Bearer.
@@ -111,10 +119,7 @@ func TokenEndpoint(t *testing.T, lifetime time.Duration) (string, *TokenRequests
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		reqs.mu.Lock()
-		reqs.forms = append(reqs.forms, r.PostForm)
-		n := len(reqs.forms)
-		reqs.mu.Unlock()
+		n := reqs.add(r.PostForm)
 
 		resp := map[string]any{
 			"access_token": fmt.Sprintf("token-%d", n),
