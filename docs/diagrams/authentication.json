@@ -32,9 +32,9 @@
       "pos": [40, 200],
       "size": [200, 64],
       "sources": [
-        { "path": "cmd/lkctl/commands/root.go", "line": 50, "end_line": 52, "label": "--auth-mode flag" },
-        { "path": "cmd/lkctl/commands/client.go", "line": 110, "end_line": 138, "label": "newClient, then --bootstrap" },
-        { "path": "cmd/lkctl/commands/client.go", "line": 140, "end_line": 158, "label": "buildAuthSource, first OAuth2 token" }
+        { "path": "cmd/lkctl/commands/root.go", "line": 50, "end_line": 67, "label": "--auth-mode and the oauth2 flags, --resource" },
+        { "path": "cmd/lkctl/commands/client.go", "line": 111, "end_line": 134, "label": "newClient, then --bootstrap" },
+        { "path": "cmd/lkctl/commands/client.go", "line": 139, "end_line": 168, "label": "buildClient: a constructor per auth mode" }
       ]
     },
     {
@@ -45,7 +45,7 @@
       "pos": [40, 340],
       "size": [200, 64],
       "sources": [
-        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 65, "end_line": 77, "label": "NewOAuthClientCredentials, first token fetch" },
+        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 70, "end_line": 78, "label": "NewOAuthClientCredentials delegates" },
         { "path": "pkg/lakekeeper/lakekeeper.go", "line": 86, "end_line": 92, "label": "NewK8sServiceAccount" },
         { "path": "pkg/lakekeeper/lakekeeper.go", "line": 194, "end_line": 195, "label": "New, NewWithAuthSource" }
       ]
@@ -62,17 +62,30 @@
       ]
     },
     {
+      "id": "ncc",
+      "type": "backend",
+      "label": "NewWithClientCredentials",
+      "sublabel": "pkg/client",
+      "tag": "first token · WithResource",
+      "pos": [380, 200],
+      "size": [200, 64],
+      "sources": [
+        { "path": "pkg/client/client.go", "line": 107, "end_line": 138, "label": "resource on token requests, first token" },
+        { "path": "pkg/client/client_options.go", "line": 59, "end_line": 74, "label": "WithResource" }
+      ]
+    },
+    {
       "id": "construct",
       "type": "backend",
       "label": "NewWithAuthSource",
       "sublabel": "pkg/client",
-      "tag": "Init once, then options",
+      "tag": "options, then Init once",
       "pos": [380, 340],
       "size": [200, 64],
       "sources": [
-        { "path": "pkg/client/client.go", "line": 86, "end_line": 112, "label": "Init before options" },
-        { "path": "pkg/client/client.go", "line": 236, "end_line": 245, "label": "wires AuthRoundTripper" },
-        { "path": "pkg/client/client.go", "line": 77, "end_line": 79, "label": "New: static token" }
+        { "path": "pkg/client/client.go", "line": 78, "end_line": 105, "label": "New, NewWithAuthSource: options, no resource" },
+        { "path": "pkg/client/client.go", "line": 173, "end_line": 178, "label": "Init once, shared by both constructors" },
+        { "path": "pkg/client/client.go", "line": 302, "end_line": 311, "label": "wires AuthRoundTripper" }
       ]
     },
     {
@@ -83,9 +96,9 @@
       "pos": [800, 40],
       "size": [220, 64],
       "sources": [
-        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 66, "end_line": 75, "label": "client-credentials config, first token" },
-        { "path": "cmd/lkctl/commands/client.go", "line": 142, "end_line": 150, "label": "lkctl oauth2 mode, first token" },
-        { "path": "pkg/core/auth.go", "line": 150, "end_line": 188, "label": "NewClientCredentialsAuthSource, 30 s timeout" }
+        { "path": "pkg/client/client.go", "line": 123, "end_line": 137, "label": "resource parameter, first token" },
+        { "path": "cmd/lkctl/commands/client.go", "line": 140, "end_line": 148, "label": "lkctl oauth2 mode, --resource" },
+        { "path": "pkg/core/auth.go", "line": 150, "end_line": 188, "label": "NewClientCredentialsAuthSource, first token, 30 s timeout" }
       ]
     },
     {
@@ -151,9 +164,9 @@
       "pos": [380, 640],
       "size": [200, 64],
       "sources": [
-        { "path": "pkg/client/client_options.go", "line": 147, "end_line": 157, "label": "no-op without terms" },
-        { "path": "pkg/client/client.go", "line": 150, "end_line": 155, "label": "runs after wiring" },
-        { "path": "pkg/client/client.go", "line": 224, "end_line": 231, "label": "runBootstrap" }
+        { "path": "pkg/client/client_options.go", "line": 168, "end_line": 178, "label": "no-op without terms" },
+        { "path": "pkg/client/client.go", "line": 216, "end_line": 221, "label": "runs after wiring" },
+        { "path": "pkg/client/client.go", "line": 290, "end_line": 297, "label": "runBootstrap" }
       ]
     },
     {
@@ -169,32 +182,33 @@
     }
   ],
   "connections": [
-    { "id": "lkctl-construct", "from": "lkctl", "to": "construct", "label": "by --auth-mode" },
+    { "id": "lkctl-ncc", "from": "lkctl", "to": "ncc", "label": "oauth2, --resource" },
+    { "id": "lkctl-construct", "from": "lkctl", "to": "construct", "label": "token | k8s" },
+    {
+      "id": "umbrella-ncc",
+      "from": "umbrella",
+      "to": "ncc",
+      "label": "NewOAuthClientCredentials",
+      "fromSide": "left",
+      "toSide": "top",
+      "via": [[20, 372], [20, 170], [480, 170]]
+    },
     { "id": "umbrella-construct", "from": "umbrella", "to": "construct", "label": "by constructor", "variant": "emphasis" },
+    { "id": "ncc-construct", "from": "ncc", "to": "construct", "label": "same steps" },
     { "id": "app-construct", "from": "app", "to": "construct", "label": "any AuthSource" },
     { "id": "init-oauth", "from": "construct", "to": "oauth", "label": "Init: token source set", "variant": "security" },
     { "id": "init-token", "from": "construct", "to": "token", "label": "Init: token not empty", "variant": "security" },
     { "id": "init-k8s", "from": "construct", "to": "k8s", "label": "Init: file readable", "variant": "security" },
-    { "id": "oauth-idp", "from": "oauth", "to": "idp", "label": "token request, 30 s default timeout" },
+    { "id": "oauth-idp", "from": "oauth", "to": "idp", "label": "token request + resource, 30 s default timeout" },
     {
-      "id": "lkctl-idp",
-      "from": "lkctl",
+      "id": "ncc-idp",
+      "from": "ncc",
       "to": "idp",
-      "label": "oauth2: first token",
+      "label": "first token + resource",
       "variant": "dashed",
-      "fromSide": "top",
+      "fromSide": "right",
       "toSide": "left",
-      "via": [[140, 72]]
-    },
-    {
-      "id": "umbrella-idp",
-      "from": "umbrella",
-      "to": "idp",
-      "label": "OAuth2: first token",
-      "variant": "dashed",
-      "fromSide": "left",
-      "toSide": "top",
-      "via": [[20, 372], [20, 20], [910, 20]]
+      "via": [[690, 232], [690, 72]]
     },
     { "id": "header-oauth", "from": "art", "to": "oauth", "label": "Header: cached or new token" },
     { "id": "header-token", "from": "art", "to": "token", "label": "Header: Bearer access token", "variant": "emphasis" },
@@ -210,7 +224,7 @@
       "items": [
         "NewWithAuthSource calls Init once, before any request, and fails with \"init auth source\" if it errors.",
         "The static token must not be empty and the Kubernetes token file must be readable and non-empty; OAuth2 only checks that its token source is set and never fetches a token.",
-        "lakekeeper.NewOAuthClientCredentials and lkctl fetch the first OAuth2 token themselves, before NewWithAuthSource, so a wrong token URL or wrong credentials still fail at construction."
+        "NewWithClientCredentials, behind lakekeeper.NewOAuthClientCredentials and lkctl's oauth2 mode, fetches the first OAuth2 token through core.NewClientCredentialsAuthSource, then runs the same steps as NewWithAuthSource, so a wrong token URL or wrong credentials still fail at construction."
       ]
     },
     {
@@ -219,7 +233,7 @@
       "items": [
         "--auth-mode (or LAKEKEEPER_AUTH_MODE) picks oauth2, token or k8s; oauth2 is the default.",
         "lkctl first checks the flags the mode needs and rejects an unknown mode.",
-        "In oauth2 mode it builds the auth source and fetches the first token through it."
+        "In oauth2 mode it calls NewWithClientCredentials with --resource (or LAKEKEEPER_RESOURCE); token and k8s build their auth source and call NewWithAuthSource."
       ]
     },
     {
@@ -229,7 +243,15 @@
         "AuthRoundTripper calls Header on every attempt, retries included, and keeps a header the caller already set.",
         "All three send the Bearer scheme. OAuth2 fetches a token on the first request if none is cached and reuses it until it expires, the static token never changes, and the Kubernetes token file is re-read each time.",
         "When OAuth2 must fetch, a request waits for the token only until its context is done, then fails without a retry. Concurrent requests share one fetch, which keeps running; with a caching token source, which the core constructors build, its token serves later requests.",
-        "NewClientCredentialsAuthSource, used by lkctl and lakekeeper.NewOAuthClientCredentials, bounds each fetch with a 30 s timeout unless its ctx sets an HTTP client with oauth2.HTTPClient; a timeout is transient, so the request is retried."
+        "NewClientCredentialsAuthSource, used by NewWithClientCredentials, bounds each fetch with a 30 s timeout unless its ctx sets an HTTP client with oauth2.HTTPClient; a timeout is transient, so the request is retried."
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Resource indicator (RFC 8707)",
+      "items": [
+        "WithResource adds a resource parameter to every token request of NewWithClientCredentials: the Lakekeeper server URL, or a token audience URN that the identity provider defines.",
+        "An empty resource sends none; New and NewWithAuthSource send no token requests and reject a non-empty one."
       ]
     },
     {
