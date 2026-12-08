@@ -76,8 +76,8 @@
         },
         {
           "path": "pkg/client/client.go",
-          "line": 124,
-          "end_line": 132,
+          "line": 122,
+          "end_line": 130,
           "label": "façade wraps service"
         }
       ]
@@ -96,8 +96,8 @@
         },
         {
           "path": "pkg/client/client.go",
-          "line": 116,
-          "end_line": 124,
+          "line": 114,
+          "end_line": 122,
           "label": "base URL and HTTP client"
         }
       ]
@@ -110,14 +110,14 @@
       "sources": [
         {
           "path": "pkg/client/client.go",
-          "line": 235,
-          "end_line": 280,
+          "line": 233,
+          "end_line": 278,
           "label": "newHTTPClient"
         },
         {
           "path": "pkg/client/client.go",
-          "line": 298,
-          "end_line": 311,
+          "line": 296,
+          "end_line": 308,
           "label": "auth source errors retried only when transient"
         },
         {
@@ -136,14 +136,14 @@
       "sources": [
         {
           "path": "pkg/core/transport.go",
-          "line": 17,
-          "end_line": 47,
+          "line": 50,
+          "end_line": 80,
           "label": "RoundTrip"
         },
         {
           "path": "pkg/client/client.go",
-          "line": 102,
-          "end_line": 104,
+          "line": 100,
+          "end_line": 102,
           "label": "AuthSource.Init once"
         }
       ]
@@ -329,7 +329,7 @@
       "items": [
         "The retrying HTTP client repeats the whole round trip, so the auth round-tripper runs, and fetches the header, on every attempt",
         "Defaults: up to 4 retries, exponential backoff from 1 s to 30 s",
-        "A failed auth source is retried only when its token endpoint answered 429 or 5xx or could not be reached",
+        "A failed auth source is retried only when AuthSourceError.Transient reports it: the token endpoint answered 429 or 5xx, or could not be reached for a reason retryablehttp retries",
         "Once retries are used up, the default error handler (PassthroughErrorHandler) hands back the last response or transport error",
         "WithoutRetries removes this layer; WithRetryMax, WithRetryWait, WithCheckRetry, WithBackoff and WithErrorHandler tune it"
       ]

@@ -70,9 +70,9 @@
       "pos": [380, 340],
       "size": [200, 64],
       "sources": [
-        { "path": "pkg/client/client.go", "line": 88, "end_line": 114, "label": "Init before options" },
-        { "path": "pkg/client/client.go", "line": 238, "end_line": 247, "label": "wires AuthRoundTripper" },
-        { "path": "pkg/client/client.go", "line": 79, "end_line": 81, "label": "New: static token" }
+        { "path": "pkg/client/client.go", "line": 86, "end_line": 112, "label": "Init before options" },
+        { "path": "pkg/client/client.go", "line": 236, "end_line": 245, "label": "wires AuthRoundTripper" },
+        { "path": "pkg/client/client.go", "line": 77, "end_line": 79, "label": "New: static token" }
       ]
     },
     {
@@ -99,7 +99,7 @@
       "sources": [
         { "path": "pkg/core/auth.go", "line": 57, "end_line": 76, "label": "wraps an oauth2.TokenSource" },
         { "path": "pkg/core/auth.go", "line": 115, "end_line": 125, "label": "Init checks the token source is set" },
-        { "path": "pkg/core/auth.go", "line": 139, "end_line": 148, "label": "Header: always Bearer" }
+        { "path": "pkg/core/auth.go", "line": 142, "end_line": 151, "label": "Header: always Bearer" }
       ]
     },
     {
@@ -112,8 +112,8 @@
       "size": [220, 64],
       "sources": [
         { "path": "pkg/core/auth.go", "line": 89, "end_line": 91, "label": "fixed Token" },
-        { "path": "pkg/core/auth.go", "line": 189, "end_line": 196, "label": "Init rejects empty token" },
-        { "path": "pkg/core/auth.go", "line": 198, "end_line": 200, "label": "Header" }
+        { "path": "pkg/core/auth.go", "line": 193, "end_line": 200, "label": "Init rejects empty token" },
+        { "path": "pkg/core/auth.go", "line": 202, "end_line": 204, "label": "Header" }
       ]
     },
     {
@@ -126,8 +126,8 @@
       "size": [220, 64],
       "sources": [
         { "path": "pkg/core/auth.go", "line": 15, "end_line": 19, "label": "default token path" },
-        { "path": "pkg/core/auth.go", "line": 206, "end_line": 217, "label": "Init reads the token file" },
-        { "path": "pkg/core/auth.go", "line": 239, "end_line": 245, "label": "Header re-reads the file" }
+        { "path": "pkg/core/auth.go", "line": 210, "end_line": 221, "label": "Init reads the token file" },
+        { "path": "pkg/core/auth.go", "line": 243, "end_line": 249, "label": "Header re-reads the file" }
       ]
     },
     {
@@ -139,7 +139,7 @@
       "pos": [1200, 340],
       "size": [180, 64],
       "sources": [
-        { "path": "pkg/core/transport.go", "line": 25, "end_line": 47, "label": "RoundTrip calls Header" }
+        { "path": "pkg/core/transport.go", "line": 58, "end_line": 80, "label": "RoundTrip calls Header" }
       ]
     },
     {
@@ -151,9 +151,9 @@
       "pos": [380, 640],
       "size": [200, 64],
       "sources": [
-        { "path": "pkg/client/client_options.go", "line": 148, "end_line": 158, "label": "no-op without terms" },
-        { "path": "pkg/client/client.go", "line": 152, "end_line": 157, "label": "runs after wiring" },
-        { "path": "pkg/client/client.go", "line": 226, "end_line": 233, "label": "runBootstrap" }
+        { "path": "pkg/client/client_options.go", "line": 147, "end_line": 157, "label": "no-op without terms" },
+        { "path": "pkg/client/client.go", "line": 150, "end_line": 155, "label": "runs after wiring" },
+        { "path": "pkg/client/client.go", "line": 224, "end_line": 231, "label": "runBootstrap" }
       ]
     },
     {
@@ -197,7 +197,7 @@
       "via": [[20, 372], [20, 20], [910, 20]]
     },
     { "id": "header-oauth", "from": "art", "to": "oauth", "label": "Header: cached or new token" },
-    { "id": "header-token", "from": "art", "to": "token", "label": "Header: Bearer token", "variant": "emphasis" },
+    { "id": "header-token", "from": "art", "to": "token", "label": "Header: Bearer access token", "variant": "emphasis" },
     { "id": "header-k8s", "from": "art", "to": "k8s", "label": "Header: re-read file" },
     { "id": "art-server", "from": "art", "to": "server", "label": "Authorization header", "variant": "emphasis" },
     { "id": "construct-bootstrap", "from": "construct", "to": "bootstrap", "label": "if the option is set", "variant": "dashed" },
