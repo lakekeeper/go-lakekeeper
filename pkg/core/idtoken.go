@@ -11,24 +11,29 @@ import (
 	"golang.org/x/oauth2"
 )
 
-// WithIDTokenExpiry wraps a token source so that each token's Expiry is the
-// earlier of the access token's expiry and the ID token's exp claim. Put it
-// below the cache, around a source that fetches a new token on every call, so
-// the cache refreshes before the ID token expires:
+// ReuseIDTokenSource caches the tokens of fetch, like oauth2.ReuseTokenSource,
+// and refreshes before the ID token expires as well as before the access token
+// expires: each token's Expiry is the earlier of the access token's expiry and
+// the ID token's exp claim. Use it for a token source whose ID token is sent
+// (TokenKindID).
 //
-//	ts := oauth2.ReuseTokenSource(nil, core.WithIDTokenExpiry(fetch))
+// fetch must fetch a new token on every call. For client credentials, that is
+// a token source whose Token method calls (*clientcredentials.Config).Token;
+// the source that (*clientcredentials.Config).TokenSource returns already
+// caches by the access token's expiry, so it would keep returning its token
+// after the ID token expires.
 //
-// For client credentials, fetch is a token source whose Token method calls
-// (*clientcredentials.Config).Token. Wrapping an already cached source, such
-// as the one (*clientcredentials.Config).TokenSource returns, does not help:
-// it keeps returning its cached token until the access token expires.
-//
-// Use it only for a token source whose ID token is sent (TokenKindID): an
-// id_token that is not a JWT is an error, even though the access token may be
-// fine. A token without an id_token, or an ID token without exp, passes
-// through unchanged. The ID token's signature is not verified: the server does that,
-// the client only reads exp to schedule the refresh.
-func WithIDTokenExpiry(src oauth2.TokenSource) oauth2.TokenSource {
+// An id_token that is not a JWT is an error, even though the access token may
+// be fine. A token without an id_token, or an ID token without exp, is cached
+// by the access token's expiry. The ID token's signature is not verified: the
+// server does that, the client only reads exp to schedule the refresh.
+func ReuseIDTokenSource(fetch oauth2.TokenSource) oauth2.TokenSource {
+	return oauth2.ReuseTokenSource(nil, withIDTokenExpiry(fetch))
+}
+
+// withIDTokenExpiry wraps a token source so that each token's Expiry is the
+// earlier of the access token's expiry and the ID token's exp claim.
+func withIDTokenExpiry(src oauth2.TokenSource) oauth2.TokenSource {
 	return idTokenExpirySource{src: src}
 }
 

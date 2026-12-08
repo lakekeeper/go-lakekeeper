@@ -98,7 +98,7 @@ func (s *countingTokenSource) Token() (*oauth2.Token, error) {
 // source is told to send it, cached the way the docs recommend. The access
 // token is replaced with garbage, so the request can only succeed if the ID
 // token was sent. Its expiry is pushed out by an hour, so the cached token's
-// Expiry is the ID token's exp only if WithIDTokenExpiry read Keycloak's ID
+// Expiry is the ID token's exp only if ReuseIDTokenSource read Keycloak's ID
 // token.
 func TestIntegrationTokenSourceAuthSource_IDToken(t *testing.T) {
 	t.Parallel()
@@ -117,7 +117,7 @@ func TestIntegrationTokenSourceAuthSource_IDToken(t *testing.T) {
 		accessExpiry = garbled.Expiry
 		return &garbled, nil
 	}))
-	cached := oauth2.ReuseTokenSource(nil, core.WithIDTokenExpiry(idTokenOnly))
+	cached := core.ReuseIDTokenSource(idTokenOnly)
 
 	c, err := client.NewWithAuthSource(
 		t.Context(),

@@ -68,9 +68,9 @@ type (
 		// access_token even when it is an ID token, so it uses TokenKindAccess.
 		//
 		// Token caching follows the token source's Expiry, which comes from
-		// the access token. Wrap the uncached source with WithIDTokenExpiry
-		// so it refreshes before the ID token expires; an expired ID token is
-		// an error, never sent.
+		// the access token. Cache with ReuseIDTokenSource instead, so the
+		// token source refreshes before the ID token expires; an expired ID
+		// token is an error, never sent.
 		TokenKind TokenKind
 	}
 
@@ -163,7 +163,7 @@ func (as *TokenSourceAuthSource) token() (string, error) {
 		}
 		if !exp.IsZero() && !time.Now().Before(exp) {
 			return "", fmt.Errorf("TokenSourceAuthSource: the ID token expired at %s; "+
-				"wrap the token source with core.WithIDTokenExpiry so it refreshes before the ID token expires",
+				"cache the token source with core.ReuseIDTokenSource so it refreshes before the ID token expires",
 				exp.Format(time.RFC3339))
 		}
 		return idToken, nil

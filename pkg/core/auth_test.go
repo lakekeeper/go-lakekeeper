@@ -237,7 +237,7 @@ func TestTokenSourceAuthSource_TokenKind(t *testing.T) {
 		}
 		_, _, err := as.Header(context.Background())
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "WithIDTokenExpiry")
+		assert.Contains(t, err.Error(), "ReuseIDTokenSource")
 	})
 
 	t.Run("malformed ID token is an error", func(t *testing.T) {
@@ -261,7 +261,7 @@ func TestTokenSourceAuthSource_TokenKind(t *testing.T) {
 	})
 }
 
-func TestWithIDTokenExpiry(t *testing.T) {
+func TestIDTokenExpirySource(t *testing.T) {
 	t.Parallel()
 
 	now := time.Now().Truncate(time.Second)
@@ -269,7 +269,7 @@ func TestWithIDTokenExpiry(t *testing.T) {
 
 	expiryOf := func(t *testing.T, tok *oauth2.Token) time.Time {
 		t.Helper()
-		got, err := WithIDTokenExpiry(&stubTokenSource{token: tok}).Token()
+		got, err := withIDTokenExpiry(&stubTokenSource{token: tok}).Token()
 		require.NoError(t, err)
 		return got.Expiry
 	}
@@ -309,13 +309,44 @@ func TestWithIDTokenExpiry(t *testing.T) {
 	t.Run("malformed ID token", func(t *testing.T) {
 		t.Parallel()
 		tok := withIDToken(&oauth2.Token{AccessToken: "a", Expiry: accessExpiry}, "a.%%%.c")
-		_, err := WithIDTokenExpiry(&stubTokenSource{token: tok}).Token()
+		_, err := withIDTokenExpiry(&stubTokenSource{token: tok}).Token()
 		require.Error(t, err)
 	})
 
 	t.Run("source error", func(t *testing.T) {
 		t.Parallel()
-		_, err := WithIDTokenExpiry(&stubTokenSource{err: errors.New("boom")}).Token()
+		_, err := withIDTokenExpiry(&stubTokenSource{err: errors.New("boom")}).Token()
 		require.ErrorContains(t, err, "boom")
 	})
+}
+
+// ReuseIDTokenSource caches the tokens of a source that fetches on every
+// call, and fetches again before the ID token expires even when the access
+// token is still valid.
+func TestReuseIDTokenSource(t *testing.T) {
+	t.Parallel()
+
+	accessExpiry := time.Now().Add(time.Hour)
+
+	for _, tc := range []struct {
+		name        string
+		idTokenExp  time.Time
+		wantFetches int
+	}{
+		{name: "ID token valid: the cache reuses the token", idTokenExp: time.Now().Add(time.Hour), wantFetches: 1},
+		{name: "ID token about to expire: the cache fetches again", idTokenExp: time.Now().Add(5 * time.Second), wantFetches: 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			tok := withIDToken(&oauth2.Token{AccessToken: "a", Expiry: accessExpiry}, fakeJWT(t, map[string]any{"exp": tc.idTokenExp.Unix()}))
+			fetch := &stubTokenSource{token: tok}
+			ts := ReuseIDTokenSource(fetch)
+
+			for range 2 {
+				_, err := ts.Token()
+				require.NoError(t, err)
+			}
+			assert.Equal(t, tc.wantFetches, fetch.calls)
+		})
+	}
 }

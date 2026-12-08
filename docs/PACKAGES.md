@@ -619,11 +619,11 @@ as := &core.TokenSourceAuthSource{TokenSource: ts, TokenKind: core.TokenKindID}
   section 12.2).
 - Token exchange returns the issued token in `access_token` even when it
   is an ID token, so it uses the default.
-- The token source caches by the access token's expiry. Wrap the source
-  that fetches a new token on every call with `core.WithIDTokenExpiry`,
-  below the cache, so it refreshes before the ID token expires:
-  `oauth2.ReuseTokenSource(nil, core.WithIDTokenExpiry(fetch))`. An expired
-  ID token is an error, never sent.
+- The token source caches by the access token's expiry. Cache a source
+  that fetches a new token on every call with `core.ReuseIDTokenSource`
+  instead, so it refreshes before the ID token expires:
+  `core.ReuseIDTokenSource(fetch)`. An expired ID token is an error, never
+  sent.
 
 #### `AccessTokenAuthSource` — static bearer token
 
@@ -692,7 +692,7 @@ without exchanging it through an IdP.
 | `AuthRoundTripper` | `http.RoundTripper` that injects the `AuthSource`'s header on every outbound request. Used by `pkg/client` to wire auth into the generated client's underlying `*http.Client` |
 | `AuthSourceError` | The error `AuthRoundTripper` returns when the `AuthSource` fails to produce a header; the request was not sent. Detect it with `errors.As` |
 | `TokenKind`, `TokenKindAccess`, `TokenKindID` | Which token of a token response `TokenSourceAuthSource` sends (see [TokenSourceAuthSource](#tokensourceauthsource--oauth-2-token-sources)) |
-| `WithIDTokenExpiry(src)` | Wraps an `oauth2.TokenSource` so each token's `Expiry` is the earlier of the access token's expiry and the ID token's `exp`; put it below the cache |
+| `ReuseIDTokenSource(fetch)` | Caches the tokens of an uncached `oauth2.TokenSource`, like `oauth2.ReuseTokenSource`, and refreshes before the ID token's `exp` as well as before the access token's expiry |
 | `RequestOptionFunc`, `WithHeader`, `WithHeaders`, `WithContext`, `WithQueryParams` | Per-request modifiers |
 | `Ptr[T any](v T) *T` | Convenience helper for taking the address of a literal — useful when calling generated setters that expect `*T` |
 
