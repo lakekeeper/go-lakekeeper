@@ -514,24 +514,24 @@ svg[data-preset="editorial"] { --flow-halo-peak: 0.07; --flow-glow-peak: 0.28; -
 @keyframes archify-relay-comet-10 { 
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
   2.246% { opacity: var(--flow-peak, 0.9); }
-  12.032% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  15.027%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  21.715% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  24.71%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-10 { 
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  12.032% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  28.877%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  21.715% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  38.56%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-11 { 
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
   2.246% { opacity: var(--flow-peak, 0.9); }
-  19.05% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  22.045%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  20.052% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  23.046%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-11 { 
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  19.05% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  35.895%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  20.052% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  36.897%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-12 { 
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
@@ -610,15 +610,15 @@ svg[data-preset="editorial"] { --flow-halo-peak: 0.07; --flow-glow-peak: 0.28; -
 }
 @keyframes archify-relay-node-7 { 
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  12.032% { filter: var(--ambient-node-base-filter, none); }
-  14.278%, 19.893% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  34.492% { filter: var(--ambient-node-base-filter, none); }
+  21.715% { filter: var(--ambient-node-base-filter, none); }
+  23.961%, 29.576% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  44.175% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-8 { 
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  19.05% { filter: var(--ambient-node-base-filter, none); }
-  21.296%, 26.911% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  41.51% { filter: var(--ambient-node-base-filter, none); }
+  20.052% { filter: var(--ambient-node-base-filter, none); }
+  22.298%, 27.913% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  42.511% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-9 { 
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
@@ -737,12 +737,12 @@ svg[data-node-ui][data-preset="editorial"] :is([data-graph-role="structural-fram
           <path data-edge-from="art" data-edge-to="oauth" data-edge-label="Header: cached or new token" data-edge-key="9" data-edge-id="header-oauth" data-composition-points="1216,340;1216,248;1020,248" data-composition-crossover="halo" data-composition-independent="true" d="M 1216 340 L 1216 256 Q 1216 248 1208 248 L 1020 248" class="a-default" data-animate="edge" style="--step: 9;" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:10">
-          <path data-graph-role="automatic-crossover-underlay" d="M 1200 372 L 1020 372" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="art" data-edge-to="token" data-edge-label="Header: Bearer token" data-edge-key="10" data-edge-id="header-token" data-composition-points="1200,372;1020,372" data-composition-crossover="halo" data-composition-independent="true" d="M 1200 372 L 1020 372" class="a-emphasis" data-animate="edge" style="--step: 10;" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 1273.9 404 L 1273.9 420 Q 1273.9 428 1265.9 428 L 1052 428 Q 1044 428 1044 420 L 1044 380 Q 1044 372 1036 372 L 1020 372" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="art" data-edge-to="token" data-edge-label="Header: Bearer access token" data-edge-key="10" data-edge-id="header-token" data-composition-points="1273.9,404;1273.9,428;1044,428;1044,372;1020,372" data-composition-crossover="halo" data-composition-independent="true" d="M 1273.9 404 L 1273.9 420 Q 1273.9 428 1265.9 428 L 1052 428 Q 1044 428 1044 420 L 1044 380 Q 1044 372 1036 372 L 1020 372" class="a-emphasis" data-animate="edge" style="--step: 10;" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:11">
-          <path data-graph-role="automatic-crossover-underlay" d="M 1216 404 L 1216 488 Q 1216 496 1208 496 L 1020 496" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="art" data-edge-to="k8s" data-edge-label="Header: re-read file" data-edge-key="11" data-edge-id="header-k8s" data-composition-points="1216,404;1216,496;1020,496" data-composition-crossover="halo" data-composition-independent="true" d="M 1216 404 L 1216 488 Q 1216 496 1208 496 L 1020 496" class="a-default" data-animate="edge" style="--step: 11;" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 1200 386 L 1092.15 386 Q 1084.15 386 1084.15 394 L 1084.15 504 Q 1084.15 512 1076.15 512 L 1020 512" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="art" data-edge-to="k8s" data-edge-label="Header: re-read file" data-edge-key="11" data-edge-id="header-k8s" data-composition-points="1200,386;1084.15,386;1084.15,512;1020,512" data-composition-crossover="halo" data-composition-independent="true" d="M 1200 386 L 1092.15 386 Q 1084.15 386 1084.15 394 L 1084.15 504 Q 1084.15 512 1076.15 512 L 1020 512" class="a-default" data-animate="edge" style="--step: 11;" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:12">
           <path data-graph-role="automatic-crossover-underlay" d="M 1290 404 L 1290 640" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
@@ -934,13 +934,13 @@ svg[data-node-ui][data-preset="editorial"] :is([data-graph-role="structural-fram
           <rect x="1048.2" y="228" width="139.6" height="14" rx="3" class="c-mask"/>
           <text x="1118" y="238" class="t-edge-default" font-size="8" text-anchor="middle">Header: cached or new token</text>
         </g>
-        <g data-edge-from="art" data-edge-to="token" data-edge-label="Header: Bearer token" data-edge-key="10" data-edge-id="header-token">
-          <rect x="1057" y="352" width="106" height="14" rx="3" class="c-mask"/>
-          <text x="1110" y="362" class="t-edge-emphasis" font-size="8" text-anchor="middle">Header: Bearer token</text>
+        <g data-edge-from="art" data-edge-to="token" data-edge-label="Header: Bearer access token" data-edge-key="10" data-edge-id="header-token">
+          <rect x="1089.15" y="408" width="139.6" height="14" rx="3" class="c-mask"/>
+          <text x="1158.95" y="418" class="t-edge-emphasis" font-size="8" text-anchor="middle">Header: Bearer access token</text>
         </g>
         <g data-edge-from="art" data-edge-to="k8s" data-edge-label="Header: re-read file" data-edge-key="11" data-edge-id="header-k8s">
-          <rect x="1065" y="476" width="106" height="14" rx="3" class="c-mask"/>
-          <text x="1118" y="486" class="t-edge-default" font-size="8" text-anchor="middle">Header: re-read file</text>
+          <rect x="1089.075" y="366" width="106" height="14" rx="3" class="c-mask"/>
+          <text x="1142.075" y="376" class="t-edge-default" font-size="8" text-anchor="middle">Header: re-read file</text>
         </g>
         <g data-edge-from="art" data-edge-to="server" data-edge-label="Authorization header" data-edge-key="12" data-edge-id="art-server">
           <rect x="1178" y="515" width="106" height="14" rx="3" class="c-mask"/>
