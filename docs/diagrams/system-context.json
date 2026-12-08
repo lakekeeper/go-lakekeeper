@@ -3,14 +3,14 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "System context: go-lakekeeper",
-    "output": ".archify/architecture-system-context-20261208-105302/system-context.html",
+    "output": ".archify/architecture-system-context-20261208-112357/system-context.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:lakekeeper/go-lakekeeper.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "bb29d6515e6fd75ea0d9cf9dfc8b199f7125ebf8"
+      "revision": "b3a3f366f2eee871a4d6b1adc1ddad262d88274b"
     },
     "legend": {
       "entries": {

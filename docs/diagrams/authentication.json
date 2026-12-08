@@ -3,14 +3,14 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "Authentication: auth sources, construction and requests",
-    "output": ".archify/architecture-authentication-20261208-105311/authentication.html",
+    "output": ".archify/architecture-authentication-20261208-112342/authentication.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:lakekeeper/go-lakekeeper.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "bb29d6515e6fd75ea0d9cf9dfc8b199f7125ebf8"
+      "revision": "b3a3f366f2eee871a4d6b1adc1ddad262d88274b"
     },
     "legend": {
       "entries": {
@@ -218,7 +218,7 @@
       "items": [
         "--auth-mode (or LAKEKEEPER_AUTH_MODE) picks oauth2, token or k8s; oauth2 is the default.",
         "lkctl first checks the flags the mode needs and rejects an unknown mode.",
-        "In oauth2 mode it fetches the first token before building the auth source."
+        "In oauth2 mode it builds the auth source and fetches the first token through it."
       ]
     },
     {
