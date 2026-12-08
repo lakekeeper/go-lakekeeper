@@ -111,9 +111,19 @@ export LAKEKEEPER_TOKEN_URL=http://localhost:30080/realms/iceberg/protocol/openi
 export LAKEKEEPER_CLIENT_ID=<your-client-id>
 export LAKEKEEPER_CLIENT_SECRET=<your-client-secret>
 export LAKEKEEPER_SCOPE=lakekeeper
+# Optional: a resource indicator (RFC 8707), see below
+export LAKEKEEPER_RESOURCE=http://localhost:8181
 
 lkctl whoami        # smoke test
 ```
+
+Some identity providers bind a token to one resource (RFC 8707) and expect
+a `resource` parameter on the token request. `--resource` (or
+`LAKEKEEPER_RESOURCE`) sends it on every token request. Its value is the
+Lakekeeper server URL, or a token audience URN that the identity provider
+defines. An empty value sends nothing. It applies only to
+`--auth-mode=oauth2`; the other modes ignore it. Identity providers without
+resource indicators ignore the parameter.
 
 **SDK** — see [PACKAGES.md `TokenSourceAuthSource`](PACKAGES.md#tokensourceauthsource--oauth-2-token-sources)
 for the sequence diagram and full reference. The umbrella package's
@@ -365,6 +375,7 @@ symmetric behaviour in your own binaries.
 | `LAKEKEEPER_CLIENT_ID` | _(none)_ | CLI | OAuth2 only |
 | `LAKEKEEPER_CLIENT_SECRET` | _(none)_ | CLI | OAuth2 only |
 | `LAKEKEEPER_SCOPE` | `lakekeeper` | CLI | OAuth2 only; space-separated |
+| `LAKEKEEPER_RESOURCE` | _(none)_ | CLI | OAuth2 only; resource indicator (RFC 8707), empty sends none. SDK: `WithResource` |
 | `LAKEKEEPER_ACCESS_TOKEN` | _(none)_ | CLI | Token mode only |
 | `LAKEKEEPER_K8S_TOKEN_PATH` | `/var/run/secrets/kubernetes.io/serviceaccount/token` | CLI | K8s mode only |
 | `LAKEKEEPER_BOOTSTRAP` | `false` | CLI | Auto-bootstrap on first run |
