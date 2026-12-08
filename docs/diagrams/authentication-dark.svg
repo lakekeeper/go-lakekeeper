@@ -452,8 +452,8 @@ svg[data-preset="editorial"] { --flow-halo-peak: 0.07; --flow-glow-peak: 0.28; -
   10.856%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-4 { 
-  0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  7.861% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  0%, 2.358% { opacity: 0; }
+  7.861% { opacity: var(--flow-peak, 0.3); }
   24.706%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-5 { 
@@ -745,7 +745,7 @@ svg[data-node-ui][data-preset="editorial"] :is([data-graph-role="structural-fram
         </g>
         <g data-graph-role="automatic-crossover" style="--step:4">
           <path data-graph-role="automatic-crossover-underlay" d="M 480 264 L 480 340" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="ncc" data-edge-to="construct" data-edge-label="same steps" data-edge-key="4" data-edge-id="ncc-construct" data-composition-points="480,264;480,340" data-composition-crossover="halo" data-composition-independent="true" d="M 480 264 L 480 340" class="a-default" data-animate="edge" style="--step: 4;" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-edge-from="ncc" data-edge-to="construct" data-edge-label="shares Init and wiring" data-edge-key="4" data-edge-id="ncc-construct" data-composition-points="480,264;480,340" data-composition-crossover="halo" data-composition-independent="true" d="M 480 264 L 480 340" class="a-dashed" data-animate="edge" style="--step: 4;" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:5">
           <path data-graph-role="automatic-crossover-underlay" d="M 240 496 L 388 496 Q 396 496 396 488 L 396 404" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
@@ -958,9 +958,9 @@ svg[data-node-ui][data-preset="editorial"] :is([data-graph-role="structural-fram
           <rect x="271.4" y="383.05" width="77.2" height="14" rx="3" class="c-mask"/>
           <text x="310" y="393.05" class="t-edge-emphasis" font-size="8" text-anchor="middle">by constructor</text>
         </g>
-        <g data-edge-from="ncc" data-edge-to="construct" data-edge-label="same steps" data-edge-key="4" data-edge-id="ncc-construct">
-          <rect x="416" y="295" width="58" height="14" rx="3" class="c-mask"/>
-          <text x="445" y="305" class="t-edge-default" font-size="8" text-anchor="middle">same steps</text>
+        <g data-edge-from="ncc" data-edge-to="construct" data-edge-label="shares Init and wiring" data-edge-key="4" data-edge-id="ncc-construct">
+          <rect x="358.4" y="295" width="115.6" height="14" rx="3" class="c-mask"/>
+          <text x="416.2" y="305" class="t-edge-dashed" font-size="8" text-anchor="middle">shares Init and wiring</text>
         </g>
         <g data-edge-from="app" data-edge-to="construct" data-edge-label="any AuthSource" data-edge-key="5" data-edge-id="app-construct">
           <rect x="357.4" y="430" width="77.2" height="14" rx="3" class="c-mask"/>
