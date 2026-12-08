@@ -139,8 +139,7 @@ c, err := lakekeeper.NewOAuthClientCredentials(ctx,
     []string{"lakekeeper"})
 ```
 
-Some identity providers bind a token to one resource (RFC 8707) and expect
-a `resource` parameter on the token request. `WithResource` sends it on
+In the SDK, `WithResource` sends the `resource` parameter (RFC 8707) on
 every token request. Its value is the Lakekeeper server URL, or a token
 audience URN that the identity provider defines. An empty value sends
 nothing. Identity providers without resource indicators ignore it.
