@@ -594,12 +594,12 @@ The header always uses the `Bearer` scheme, whatever the token response's
 are not access tokens, and Lakekeeper accepts only `Bearer`.
 
 **Which token is sent.** `TokenKind` selects the token from the token
-response: `core.AccessToken` (the default) or `core.IDToken`, for identity
+response: `core.AccessToken` (the default) or `core.TokenKindID`, for identity
 providers that issue the token Lakekeeper should accept as an ID token.
 `Header` and `GetToken` always return the same one.
 
 ```go
-as := &core.TokenSourceAuthSource{TokenSource: ts, TokenKind: core.IDToken}
+as := &core.TokenSourceAuthSource{TokenSource: ts, TokenKind: core.TokenKindID}
 ```
 
 - A response without `id_token` is an error; the auth source never falls

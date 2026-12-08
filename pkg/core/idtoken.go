@@ -11,17 +11,6 @@ import (
 	"golang.org/x/oauth2"
 )
 
-// TokenKind selects which token of a token response an auth source sends.
-type TokenKind int
-
-const (
-	// AccessToken sends the access_token of the token response. It is the
-	// default.
-	AccessToken TokenKind = iota
-	// IDToken sends the id_token of the token response.
-	IDToken
-)
-
 // WithIDTokenExpiry wraps a token source so that each token's Expiry is the
 // earlier of the access token's expiry and the ID token's exp claim. Put it
 // below the cache, around a source that fetches a new token on every call, so

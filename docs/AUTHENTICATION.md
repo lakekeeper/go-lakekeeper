@@ -143,7 +143,7 @@ c, err := client.NewWithAuthSource(ctx, baseURL, as)
 ```
 
 To send the ID token of the token response instead of the access token,
-set `TokenKind: core.IDToken`; see
+set `TokenKind: core.TokenKindID`; see
 [PACKAGES.md](PACKAGES.md#tokensourceauthsource--oauth-2-token-sources).
 
 ## Static access token

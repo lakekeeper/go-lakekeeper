@@ -17,6 +17,17 @@ import (
 // lkctl --k8s-token-path default.
 const DefaultK8sServiceAccountTokenPath = "/var/run/secrets/kubernetes.io/serviceaccount/token"
 
+// TokenKind selects which token of a token response an auth source sends.
+type TokenKind int
+
+const (
+	// TokenKindAccess sends the access_token of the token response. It is
+	// the default.
+	TokenKindAccess TokenKind = iota
+	// TokenKindID sends the id_token of the token response.
+	TokenKindID
+)
+
 type (
 	// AuthSource is used to obtain access tokens.
 	AuthSource interface {
@@ -45,15 +56,15 @@ type (
 		TokenSource oauth2.TokenSource
 
 		// TokenKind selects which token from the token response is sent:
-		// AccessToken (the default) or IDToken.
+		// TokenKindAccess (the default) or TokenKindID.
 		//
-		// IDToken suits flows that run a full grant on every fetch, such as
+		// TokenKindID suits flows that run a full grant on every fetch, such as
 		// client credentials or JWT bearer, against identity providers that
 		// issue the token Lakekeeper should accept as an ID token. A refresh
 		// response may omit id_token (OpenID Connect Core 1.0, section 12.2);
 		// the auth source then returns an error rather than sending the access
 		// token. Token exchange (RFC 8693) returns the issued token in
-		// access_token even when it is an ID token, so it uses AccessToken.
+		// access_token even when it is an ID token, so it uses TokenKindAccess.
 		//
 		// Token caching follows the token source's Expiry, which comes from
 		// the access token. Wrap the uncached source with WithIDTokenExpiry
@@ -138,9 +149,9 @@ func (as *TokenSourceAuthSource) token() (string, error) {
 		return "", err
 	}
 	switch as.TokenKind {
-	case AccessToken:
+	case TokenKindAccess:
 		return t.AccessToken, nil
-	case IDToken:
+	case TokenKindID:
 		idToken, _ := t.Extra("id_token").(string)
 		if idToken == "" {
 			return "", errors.New("TokenSourceAuthSource: the token response has no id_token; " +

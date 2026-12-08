@@ -114,7 +114,7 @@ func TestIntegrationTokenSourceAuthSource_IDToken(t *testing.T) {
 	c, err := client.NewWithAuthSource(
 		t.Context(),
 		os.Getenv("LAKEKEEPER_BASE_URL"),
-		&core.TokenSourceAuthSource{TokenSource: idTokenOnly, TokenKind: core.IDToken},
+		&core.TokenSourceAuthSource{TokenSource: idTokenOnly, TokenKind: core.TokenKindID},
 	)
 	require.NoError(t, err)
 

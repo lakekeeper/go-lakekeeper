@@ -205,7 +205,7 @@ func TestTokenSourceAuthSource_TokenKind(t *testing.T) {
 		t.Parallel()
 		as := TokenSourceAuthSource{
 			TokenSource: &stubTokenSource{token: withIDToken(&oauth2.Token{AccessToken: "access"}, idToken)},
-			TokenKind:   IDToken,
+			TokenKind:   TokenKindID,
 		}
 		_, value, err := as.Header(context.Background())
 		require.NoError(t, err)
@@ -219,7 +219,7 @@ func TestTokenSourceAuthSource_TokenKind(t *testing.T) {
 		t.Parallel()
 		as := TokenSourceAuthSource{
 			TokenSource: &stubTokenSource{token: &oauth2.Token{AccessToken: "access"}},
-			TokenKind:   IDToken,
+			TokenKind:   TokenKindID,
 		}
 		_, _, err := as.Header(context.Background())
 		require.Error(t, err)
@@ -233,7 +233,7 @@ func TestTokenSourceAuthSource_TokenKind(t *testing.T) {
 		expired := fakeJWT(t, map[string]any{"exp": time.Now().Add(-time.Minute).Unix()})
 		as := TokenSourceAuthSource{
 			TokenSource: &stubTokenSource{token: withIDToken(&oauth2.Token{AccessToken: "access"}, expired)},
-			TokenKind:   IDToken,
+			TokenKind:   TokenKindID,
 		}
 		_, _, err := as.Header(context.Background())
 		require.Error(t, err)
@@ -244,7 +244,7 @@ func TestTokenSourceAuthSource_TokenKind(t *testing.T) {
 		t.Parallel()
 		as := TokenSourceAuthSource{
 			TokenSource: &stubTokenSource{token: withIDToken(&oauth2.Token{AccessToken: "access"}, "not-a-jwt")},
-			TokenKind:   IDToken,
+			TokenKind:   TokenKindID,
 		}
 		_, _, err := as.Header(context.Background())
 		require.Error(t, err)
