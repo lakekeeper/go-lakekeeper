@@ -113,7 +113,7 @@ func newClient(ctx context.Context, opts *clientOptions) (*client.Client, error)
 		return nil, err
 	}
 
-	c, err := connect(ctx, opts)
+	c, err := buildClient(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -133,12 +133,11 @@ func newClient(ctx context.Context, opts *clientOptions) (*client.Client, error)
 	return c, nil
 }
 
-// connect constructs the client for the selected auth mode. Only oauth2
+// buildClient constructs the client for the selected auth mode. Only oauth2
 // sends token requests, so only oauth2 uses the resource indicator; the
 // other modes ignore it, as they ignore the other oauth2 flags.
-func connect(ctx context.Context, opts *clientOptions) (*client.Client, error) {
-	switch opts.authMode {
-	case authModeOAuth2:
+func buildClient(ctx context.Context, opts *clientOptions) (*client.Client, error) {
+	if opts.authMode == authModeOAuth2 {
 		// Fetches the first token, so a wrong token URL or wrong credentials
 		// fail before any command runs.
 		return client.NewWithClientCredentials(ctx, opts.baseURL, &clientcredentials.Config{
@@ -147,10 +146,22 @@ func connect(ctx context.Context, opts *clientOptions) (*client.Client, error) {
 			TokenURL:     opts.tokenURL,
 			Scopes:       opts.scope,
 		}, client.WithResource(opts.resource))
+	}
+	authSource, err := buildAuthSource(opts)
+	if err != nil {
+		return nil, err
+	}
+	return client.NewWithAuthSource(ctx, opts.baseURL, authSource)
+}
+
+// buildAuthSource returns the AuthSource for the auth modes that send no
+// token requests.
+func buildAuthSource(opts *clientOptions) (core.AuthSource, error) {
+	switch opts.authMode {
 	case authModeToken:
-		return client.NewWithAuthSource(ctx, opts.baseURL, &core.AccessTokenAuthSource{Token: opts.accessToken})
+		return &core.AccessTokenAuthSource{Token: opts.accessToken}, nil
 	case authModeK8s:
-		return client.NewWithAuthSource(ctx, opts.baseURL, &core.K8sServiceAccountAuthSource{ServiceAccountTokenPath: &opts.k8sTokenPath})
+		return &core.K8sServiceAccountAuthSource{ServiceAccountTokenPath: &opts.k8sTokenPath}, nil
 	default:
 		return nil, fmt.Errorf("unknown auth mode %q", opts.authMode)
 	}

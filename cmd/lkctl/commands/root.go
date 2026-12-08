@@ -64,7 +64,7 @@ func NewCommand() *cobra.Command {
 		"OAuth2 scopes (auth-mode=oauth2); or set "+common.EnvScope)
 	cmd.PersistentFlags().StringVar(&opts.resource, "resource",
 		common.GetEnvOr(common.EnvResource, ""),
-		"Resource indicator (RFC 8707) for OAuth2 token requests: the server URL or a token audience URN (auth-mode=oauth2); or set "+common.EnvResource)
+		"OAuth2 resource indicator (RFC 8707): server URL or token audience URN (auth-mode=oauth2); or set "+common.EnvResource)
 	cmd.PersistentFlags().StringVar(&opts.accessToken, "access-token",
 		common.GetEnvOr(common.EnvAccessToken, ""),
 		"Static bearer token (auth-mode=token); or set "+common.EnvAccessToken)
