@@ -97,32 +97,32 @@ func (s *countingTokenSource) Token() (*oauth2.Token, error) {
 // The server accepts the ID token from the token response when the auth
 // source is told to send it, cached the way the docs recommend. The access
 // token is replaced with garbage, so the request can only succeed if the ID
-// token was sent.
+// token was sent. Its expiry is pushed out by an hour, so the cached token's
+// Expiry is the ID token's exp only if WithIDTokenExpiry read Keycloak's ID
+// token.
 func TestIntegrationTokenSourceAuthSource_IDToken(t *testing.T) {
 	t.Parallel()
 
 	src := newCountingTokenSource(true)
+	var accessExpiry time.Time
 	idTokenOnly := oauth2.TokenSource(tokenSourceFunc(func() (*oauth2.Token, error) {
 		tok, err := src.Token()
 		if err != nil {
 			return nil, err
 		}
-		idToken, _ := tok.Extra("id_token").(string)
-		require.NotEmpty(t, idToken, "Keycloak returned no id_token for scope openid")
-		return (&oauth2.Token{
-			AccessToken: "not-a-token",
-			TokenType:   "Bearer",
-			Expiry:      tok.Expiry,
-		}).WithExtra(map[string]any{"id_token": idToken}), nil
+		// A copy keeps the token response's extra fields, the ID token among them.
+		garbled := *tok
+		garbled.AccessToken = "not-a-token"
+		garbled.Expiry = tok.Expiry.Add(time.Hour)
+		accessExpiry = garbled.Expiry
+		return &garbled, nil
 	}))
+	cached := oauth2.ReuseTokenSource(nil, core.WithIDTokenExpiry(idTokenOnly))
 
 	c, err := client.NewWithAuthSource(
 		t.Context(),
 		os.Getenv("LAKEKEEPER_BASE_URL"),
-		&core.TokenSourceAuthSource{
-			TokenSource: oauth2.ReuseTokenSource(nil, core.WithIDTokenExpiry(idTokenOnly)),
-			TokenKind:   core.TokenKindID,
-		},
+		&core.TokenSourceAuthSource{TokenSource: cached, TokenKind: core.TokenKindID},
 	)
 	require.NoError(t, err)
 
@@ -131,6 +131,12 @@ func TestIntegrationTokenSourceAuthSource_IDToken(t *testing.T) {
 	want, err := sharedClient.Users.Whoami(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, want.GetId(), got.GetId(), "the ID token identifies the same user as the access token")
+
+	tok, err := cached.Token()
+	require.NoError(t, err)
+	assert.True(t, tok.Expiry.Before(accessExpiry),
+		"the cache must refresh on the ID token's exp, not on the access token's expiry")
+	assert.Equal(t, int32(1), src.calls.Load(), "the cache must reuse the token")
 }
 
 type tokenSourceFunc func() (*oauth2.Token, error)
