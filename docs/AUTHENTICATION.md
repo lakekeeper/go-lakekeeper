@@ -21,9 +21,10 @@ abstraction both surfaces consume. `lkctl` selects an implementation from
 service-account token surfaces there rather than at the first request.
 `TokenSourceAuthSource.Init` does not fetch a token, so an interactive
 source does not start a login just because a client is created;
-`lkctl` and `lakekeeper.NewOAuthClientCredentials` fetch the first token
-through `core.NewClientCredentialsAuthSource`, so a misconfigured token URL
-still fails at construction.
+`lkctl` and `client.NewWithClientCredentials` (behind
+`lakekeeper.NewOAuthClientCredentials`) fetch the first token through
+`core.NewClientCredentialsAuthSource`, so a misconfigured token URL still
+fails at construction.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="diagrams/authentication-dark.svg">
@@ -49,7 +50,9 @@ Request Lifecycle, and these:
 - **Umbrella constructors**: `lakekeeper.NewOAuthClientCredentials`,
   `lakekeeper.New` (static access token) and
   `lakekeeper.NewK8sServiceAccount`, each building one auth source and
-  calling `NewWithAuthSource`.
+  calling `NewWithAuthSource`. `NewOAuthClientCredentials` goes through
+  `client.NewWithClientCredentials`, which shares its option handling and
+  client assembly with `NewWithAuthSource`.
 - **`NewWithAuthSource`**: `client.NewWithAuthSource`, the constructor every
   path ends in. It calls `Init`, applies the options, wires
   `AuthRoundTripper` and, if asked, runs the bootstrap.
@@ -124,6 +127,32 @@ c, err := lakekeeper.NewOAuthClientCredentials(ctx,
     "<your-client-id>", "<your-client-secret>",
     []string{"lakekeeper"})
 ```
+
+Some identity providers bind a token to one resource (RFC 8707) and expect
+a `resource` parameter on the token request. `WithResource` sends it on
+every token request. Its value is the Lakekeeper server URL, or a token
+audience URN that the identity provider defines. An empty value sends
+nothing. Identity providers without resource indicators ignore it.
+
+```go
+c, err := lakekeeper.NewOAuthClientCredentials(ctx, baseURL, tokenURL, clientID, clientSecret,
+    []string{"lakekeeper"}, lakekeeper.WithResource("<server URL or token audience URN>"))
+```
+
+To start from your own `clientcredentials.Config` (extra `EndpointParams`,
+an `AuthStyle`), pass it to `client.NewWithClientCredentials`. It copies
+the config, never changes it, and fetches the first token. A non-empty
+`WithResource` replaces any `resource` already in `EndpointParams`.
+
+```go
+cfg := &clientcredentials.Config{ /* ... */ }
+c, err := client.NewWithClientCredentials(ctx, baseURL, cfg,
+    client.WithResource("https://lakekeeper.example.com"))
+```
+
+`New` and `NewWithAuthSource` send no token requests. They reject a
+non-empty `WithResource` rather than ignore it; set `resource` in your own
+token source instead.
 
 If you need to pass a pre-built `oauth2.TokenSource` (e.g. for an
 auth-code or device-flow source), drop down to the underlying type. It

@@ -139,9 +139,11 @@ What it does **not** re-export:
   an alias would only add a second name for the same value.
 
 The umbrella is a thin file (~400 LoC) that runs `go vet` clean. Apart
-from the two convenience constructors, which build an `AuthSource` and
-call `NewWithAuthSource` (`NewOAuthClientCredentials` first fetches the
-first token, so bad credentials fail at construction), it provides no
+from the two convenience constructors (`NewK8sServiceAccount` builds an
+`AuthSource` and calls `NewWithAuthSource`; `NewOAuthClientCredentials`
+builds a `clientcredentials.Config` and calls `NewWithClientCredentials`,
+which fetches the first token, so bad credentials fail at construction),
+it provides no
 behaviour of its own: every
 symbol resolves through `type X = …` aliases, `const X = …` or
 `var X = …` function-value references.
@@ -169,10 +171,19 @@ client, err := client.New(ctx, baseURL, token, options...)
 
 // Pluggable auth via AuthSource.
 client, err := client.NewWithAuthSource(ctx, baseURL, authSource, options...)
+
+// OAuth 2.0 client credentials; fetches the first token.
+client, err := client.NewWithClientCredentials(ctx, baseURL, cfg, options...)
 ```
 
 `AuthSource.Init` is invoked **once during construction** — no lazy
 initialisation on the first request.
+
+`NewWithClientCredentials` takes a `*clientcredentials.Config`, copies it
+(never mutating the caller's), and fetches the first token through
+`core.NewClientCredentialsAuthSource`, so a wrong token URL or wrong
+credentials fail at construction. It checks the base URL and options
+first. With `WithResource`, the copy's `EndpointParams` carry `resource`.
 
 `baseURL` is the server root (`https://host`). A trailing `/management/v1`
 (with or without a trailing slash) is trimmed, because the generated client
@@ -496,6 +507,7 @@ Management API client). Transport options in `opts` take precedence:
 | Option | Effect |
 |---|---|
 | `WithUserAgent(ua)` | Override the `User-Agent` header (default: `go-lakekeeper/<version>`) |
+| `WithResource(r)` | `NewWithClientCredentials` sends `r` as the `resource` parameter (RFC 8707 resource indicator) on every token request: the server URL or a token audience URN the identity provider defines. Replaces a `resource` in the config's `EndpointParams`. Empty sends none (a no-op). Identity providers without resource indicators ignore it. `New` and `NewWithAuthSource` build no token requests and fail construction on a non-empty `r` |
 | `WithHTTPClient(hc)` | Build on `hc`: its `Transport` (nil → `http.DefaultTransport`) sits under the auth and retry layers; `Timeout`, `CheckRedirect` and `Jar` carry over. `hc` is copied, never mutated. Also used by `WithInitialBootstrap`; `CatalogV1` uses its transport (see [Catalog helper](#catalog-helper)). For a private CA, `InsecureSkipVerify`, a proxy, or timeouts. `nil` fails construction |
 | `WithoutRetries()` | Disable the retry layer entirely |
 | `WithRetryMax(n)` | Override the maximum retry count |
@@ -565,6 +577,11 @@ c, err := lakekeeper.NewOAuthClientCredentials(ctx,
     []string{"lakekeeper"})
 ```
 
+Add `lakekeeper.WithResource("<server URL or token audience URN>")` to ask
+an identity provider that binds tokens to a resource (RFC 8707) for a token
+for this server. To start from your own `clientcredentials.Config`, use
+`client.NewWithClientCredentials` (see [Constructors](#constructors)).
+
 The lower-level shape, when you need to pass a pre-built `oauth2.TokenSource`
 (auth-code, device flow, refresh-only) or attach extra `client.Option`s:
 
@@ -596,7 +613,8 @@ so an interactive source (a browser login, say) does not start a login
 just because a client is created. `core.NewClientCredentialsAuthSource`
 builds a client-credentials `TokenSourceAuthSource` and fetches its first
 token, so a wrong token URL or wrong credentials still fail at
-construction; `lakekeeper.NewOAuthClientCredentials` and `lkctl` use it.
+construction; `client.NewWithClientCredentials` (and so
+`lakekeeper.NewOAuthClientCredentials`) and `lkctl` use it.
 Its `ctx` bounds that first fetch only: later fetches keep the context's
 values (such as an HTTP client set with `oauth2.HTTPClient`) but not its
 deadline or cancellation, so the client keeps working after `ctx` ends.

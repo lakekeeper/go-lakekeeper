@@ -115,10 +115,7 @@ func main() {
         Scopes:       []string{"lakekeeper"},
     }
 
-    // The token source keeps this context for every later fetch, so it must
-    // outlive the client.
-    as := &core.TokenSourceAuthSource{TokenSource: cfg.TokenSource(ctx)}
-    c, err := client.NewWithAuthSource(ctx, "http://localhost:8181", as,
+    c, err := client.NewWithClientCredentials(ctx, "http://localhost:8181", cfg,
         client.WithInitialBootstrap(true, true, core.Ptr(managementv1.USERTYPE_APPLICATION)),
     )
     if err != nil {
@@ -133,9 +130,10 @@ func main() {
 }
 ```
 
-The client fetches its first token on its first request, here the initial
-bootstrap, so a wrong token URL or wrong credentials fail there.
-`lakekeeper.NewOAuthClientCredentials` fetches it at construction.
+`NewWithClientCredentials` fetches the first token at construction, so a
+wrong token URL or wrong credentials fail there. If your identity provider
+binds tokens to a resource (RFC 8707), add
+`client.WithResource("<server URL or token audience URN>")`.
 
 Resource façades on `*client.Client` (`c.Server`, `c.Projects`,
 `c.Warehouses`, `c.Roles`, `c.Users`, `c.Permissions`) cover the common
