@@ -15,6 +15,7 @@ const (
 	EnvAccessToken  = "LAKEKEEPER_ACCESS_TOKEN"
 	EnvK8sTokenPath = "LAKEKEEPER_K8S_TOKEN_PATH"
 	EnvBootstrap    = "LAKEKEEPER_BOOTSTRAP"
+	EnvResource     = "LAKEKEEPER_RESOURCE"
 )
 
 func GetEnvOr(key, fallback string) string {

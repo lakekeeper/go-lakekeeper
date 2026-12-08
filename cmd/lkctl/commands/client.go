@@ -29,6 +29,7 @@ type clientOptions struct {
 	clientID     string
 	clientSecret string
 	scope        []string
+	resource     string
 	accessToken  string
 	k8sTokenPath string
 	bootstrap    bool
@@ -104,20 +105,15 @@ func (o *clientOptions) validate() error {
 	return nil
 }
 
-// newClient validates opts, builds an AuthSource for the selected auth mode,
-// and constructs an authenticated *client.Client. If the bootstrap flag is
-// set, it bootstraps the server.
+// newClient validates opts, constructs an authenticated *client.Client for
+// the selected auth mode, and records it in the run state. If the bootstrap
+// flag is set, it bootstraps the server.
 func newClient(ctx context.Context, opts *clientOptions) (*client.Client, error) {
 	if err := opts.validate(); err != nil {
 		return nil, err
 	}
 
-	authSource, err := buildAuthSource(ctx, opts)
-	if err != nil {
-		return nil, err
-	}
-
-	c, err := client.NewWithAuthSource(ctx, opts.baseURL, authSource)
+	c, err := connect(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -137,21 +133,24 @@ func newClient(ctx context.Context, opts *clientOptions) (*client.Client, error)
 	return c, nil
 }
 
-func buildAuthSource(ctx context.Context, opts *clientOptions) (core.AuthSource, error) {
+// connect constructs the client for the selected auth mode. Only oauth2
+// sends token requests, so only oauth2 uses the resource indicator; the
+// other modes ignore it, as they ignore the other oauth2 flags.
+func connect(ctx context.Context, opts *clientOptions) (*client.Client, error) {
 	switch opts.authMode {
 	case authModeOAuth2:
 		// Fetches the first token, so a wrong token URL or wrong credentials
 		// fail before any command runs.
-		return core.NewClientCredentialsAuthSource(ctx, &clientcredentials.Config{
+		return client.NewWithClientCredentials(ctx, opts.baseURL, &clientcredentials.Config{
 			ClientID:     opts.clientID,
 			ClientSecret: opts.clientSecret,
 			TokenURL:     opts.tokenURL,
 			Scopes:       opts.scope,
-		}, core.TokenKindAccess)
+		}, client.WithResource(opts.resource))
 	case authModeToken:
-		return &core.AccessTokenAuthSource{Token: opts.accessToken}, nil
+		return client.NewWithAuthSource(ctx, opts.baseURL, &core.AccessTokenAuthSource{Token: opts.accessToken})
 	case authModeK8s:
-		return &core.K8sServiceAccountAuthSource{ServiceAccountTokenPath: &opts.k8sTokenPath}, nil
+		return client.NewWithAuthSource(ctx, opts.baseURL, &core.K8sServiceAccountAuthSource{ServiceAccountTokenPath: &opts.k8sTokenPath})
 	default:
 		return nil, fmt.Errorf("unknown auth mode %q", opts.authMode)
 	}

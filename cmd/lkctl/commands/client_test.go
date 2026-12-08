@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -146,4 +147,57 @@ func TestNewClientOAuth2FailsEarly(t *testing.T) {
 			assert.Zero(t, lakekeeper.Len(), "no request may reach Lakekeeper")
 		})
 	}
+}
+
+// oauth2Options returns client options for oauth2 against the token endpoint
+// at tokenURL and a Lakekeeper stub, with resource as the resource indicator.
+func oauth2Options(t *testing.T, tokenURL, resource string) *clientOptions {
+	t.Helper()
+	_, baseURL := testutil.NewServer(t)
+	return &clientOptions{
+		baseURL:      baseURL,
+		authMode:     authModeOAuth2,
+		tokenURL:     tokenURL,
+		clientID:     "id",
+		clientSecret: "secret",
+		scope:        []string{"lakekeeper"},
+		resource:     resource,
+	}
+}
+
+func TestNewClientOAuth2SendsResource(t *testing.T) {
+	t.Parallel()
+	tokenURL, tokens := testutil.TokenEndpoint(t, time.Hour)
+
+	_, err := newClient(t.Context(), oauth2Options(t, tokenURL, "https://lakekeeper.example.com"))
+
+	require.NoError(t, err)
+	assert.Equal(t, "https://lakekeeper.example.com", tokens.Last(t).Get("resource"))
+}
+
+func TestNewClientOAuth2OmitsEmptyResource(t *testing.T) {
+	t.Parallel()
+	tokenURL, tokens := testutil.TokenEndpoint(t, time.Hour)
+
+	_, err := newClient(t.Context(), oauth2Options(t, tokenURL, ""))
+
+	require.NoError(t, err)
+	assert.NotContains(t, tokens.Last(t), "resource")
+}
+
+// A LAKEKEEPER_RESOURCE left in the environment must not break the other
+// auth modes: they send no token requests and ignore it.
+func TestNewClientTokenModeIgnoresResource(t *testing.T) {
+	t.Parallel()
+	_, baseURL := testutil.NewServer(t)
+
+	c, err := newClient(t.Context(), &clientOptions{
+		baseURL:     baseURL,
+		authMode:    authModeToken,
+		accessToken: "abc",
+		resource:    "https://lakekeeper.example.com",
+	})
+
+	require.NoError(t, err)
+	assert.NotNil(t, c)
 }
