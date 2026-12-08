@@ -81,3 +81,23 @@ func TestWhoamiK8sServiceAccount(t *testing.T) {
 	decodeJSON(t, stdout, &user)
 	assert.NotEmpty(t, user.ID)
 }
+
+// With --resource, the token request carries a resource indicator (RFC 8707).
+// The test realm's Keycloak accepts it, and the server accepts the token it
+// issues. Kind has no Keycloak.
+func TestWhoamiOAuth2WithResource(t *testing.T) {
+	t.Parallel()
+	requireBackend(t, BackendCompose)
+
+	args := append(authFlagsOAuth2(),
+		"--resource", os.Getenv("LAKEKEEPER_BASE_URL"),
+		"whoami", "--output", "json")
+	stdout, stderr, code := runRaw(t, nil, args...)
+	require.Equalf(t, 0, code, "exit %d\nstderr: %s", code, stderr)
+
+	var user struct {
+		ID string `json:"id"`
+	}
+	decodeJSON(t, stdout, &user)
+	assert.NotEmpty(t, user.ID)
+}
