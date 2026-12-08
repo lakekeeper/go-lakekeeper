@@ -500,7 +500,7 @@ Management API client). Transport options in `opts` take precedence:
 | `WithoutRetries()` | Disable the retry layer entirely |
 | `WithRetryMax(n)` | Override the maximum retry count |
 | `WithRetryWait(min, max)` | Override the backoff window |
-| `WithCheckRetry(fn)` | Replace the retry predicate. The default is `retryablehttp.DefaultRetryPolicy`, except that a request whose auth source failed (`*core.AuthSourceError`) is retried only when the token endpoint answered 429 or 5xx or could not be reached; `fn` replaces that handling too |
+| `WithCheckRetry(fn)` | Replace the retry predicate. The default is `retryablehttp.DefaultRetryPolicy`, except that a request whose auth source failed (`*core.AuthSourceError`) is retried only when `AuthSourceError.Transient` reports it; `fn` replaces that handling too |
 | `WithBackoff(fn)` | Replace `retryablehttp`'s backoff algorithm |
 | `WithErrorHandler(fn)` | Replace `retryablehttp`'s error handler |
 | `WithInitialBootstrap(acceptTermsOfUse, isOperator, userType)` | Auto-bootstrap on first construction if the server is not yet bootstrapped. No-op when `acceptTermsOfUse` is false |
@@ -691,7 +691,7 @@ without exchanging it through an IdP.
 | Type / function | Description |
 |---|---|
 | `AuthRoundTripper` | `http.RoundTripper` that injects the `AuthSource`'s header on every outbound request. Used by `pkg/client` to wire auth into the generated client's underlying `*http.Client` |
-| `AuthSourceError` | The error `AuthRoundTripper` returns when the `AuthSource` fails to produce a header; the request was not sent. Detect it with `errors.As` |
+| `AuthSourceError` | The error `AuthRoundTripper` returns when the `AuthSource` fails to produce a header; the request was not sent. Detect it with `errors.As`. `Transient()` reports whether asking again may succeed: the token endpoint answered 429 or 5xx, or could not be reached for a reason `retryablehttp.DefaultRetryPolicy` retries; not for a missing or expired ID token, rejected credentials, an untrusted certificate or an unsupported URL scheme |
 | `TokenKind`, `TokenKindAccess`, `TokenKindID` | Which token of a token response `TokenSourceAuthSource` sends (see [TokenSourceAuthSource](#tokensourceauthsource--oauth-2-token-sources)) |
 | `ReuseIDTokenSource(fetch)` | Caches the tokens of an uncached `oauth2.TokenSource`, like `oauth2.ReuseTokenSource`, and refreshes before the ID token's `exp` as well as before the access token's expiry |
 | `RequestOptionFunc`, `WithHeader`, `WithHeaders`, `WithContext`, `WithQueryParams` | Per-request modifiers |

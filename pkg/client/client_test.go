@@ -358,13 +358,37 @@ func (s *countingTokenSource) Token() (*oauth2.Token, error) {
 }
 
 // tokenEndpointSource makes a client-credentials token source against a
-// token endpoint that always answers with status.
+// token endpoint that always fails with status.
 func tokenEndpointSource(status int) func(*testing.T) oauth2.TokenSource {
+	return tokenURLSource(func(t *testing.T) string { return testutil.TokenEndpoint(t, status) })
+}
+
+// tokenURLSource makes a client-credentials token source against the token
+// URL that tokenURL returns.
+func tokenURLSource(tokenURL func(*testing.T) string) func(*testing.T) oauth2.TokenSource {
 	return func(t *testing.T) oauth2.TokenSource {
 		t.Helper()
-		cfg := clientcredentials.Config{ClientID: "id", ClientSecret: "secret", TokenURL: testutil.TokenEndpoint(t, status)}
+		cfg := clientcredentials.Config{ClientID: "id", ClientSecret: "secret", TokenURL: tokenURL(t)}
 		return cfg.TokenSource(t.Context())
 	}
+}
+
+// unreachableTokenURL returns the URL of a token endpoint that has shut down,
+// so connecting to it fails.
+func unreachableTokenURL(t *testing.T) string {
+	t.Helper()
+	server := httptest.NewServer(http.NotFoundHandler())
+	server.Close()
+	return server.URL
+}
+
+// untrustedTokenURL returns the URL of a token endpoint whose certificate the
+// default HTTP client does not trust.
+func untrustedTokenURL(t *testing.T) string {
+	t.Helper()
+	server := httptest.NewTLSServer(http.NotFoundHandler())
+	t.Cleanup(server.Close)
+	return server.URL
 }
 
 // staticResponseSource makes a token source that always returns an access
@@ -393,6 +417,10 @@ func TestNew_RetriesAuthSourceErrorsOnlyWhenTransient(t *testing.T) {
 		{name: "expired ID token", source: staticResponseSource(jwttest.Unsigned(t, map[string]any{"exp": time.Now().Add(-time.Minute).Unix()})), kind: core.TokenKindID, wantCalls: 1},
 		{name: "token endpoint rejects the credentials", source: tokenEndpointSource(http.StatusUnauthorized), wantCalls: 1},
 		{name: "token endpoint unavailable", source: tokenEndpointSource(http.StatusServiceUnavailable), wantCalls: 3},
+		{name: "token endpoint rate limits", source: tokenEndpointSource(http.StatusTooManyRequests), wantCalls: 3},
+		{name: "token endpoint unreachable", source: tokenURLSource(unreachableTokenURL), wantCalls: 3},
+		{name: "token URL with an unsupported scheme", source: tokenURLSource(func(*testing.T) string { return "ftp://idp.invalid/token" }), wantCalls: 1},
+		{name: "token endpoint certificate not trusted", source: tokenURLSource(untrustedTokenURL), wantCalls: 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

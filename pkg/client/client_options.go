@@ -105,9 +105,8 @@ func WithRetryWait(minWait, maxWait time.Duration) Option {
 
 // WithCheckRetry overrides the retry policy. The default is
 // retryablehttp.DefaultRetryPolicy, except that a request whose auth source
-// failed (a *core.AuthSourceError) is retried only when the token endpoint
-// answered 429 or 5xx or could not be reached. A custom policy replaces that
-// handling too.
+// failed (a *core.AuthSourceError) is retried only when its Transient method
+// reports true. A custom policy replaces that handling too.
 func WithCheckRetry(check retryablehttp.CheckRetry) Option {
 	return func(s *settings) error {
 		s.checkRetry = check

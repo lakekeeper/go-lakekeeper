@@ -2,15 +2,22 @@ package core
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"errors"
+	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/oauth2"
 )
 
 // fakeAuthSource implements AuthSource with values set by the test.
@@ -175,4 +182,36 @@ func TestAuthRoundTripper(t *testing.T) {
 		assert.Equal(t, http.StatusOK, resp.StatusCode)
 		assert.Equal(t, "Bearer fallback", seenAuth)
 	})
+}
+
+// Transient is true only when asking the token endpoint again may succeed.
+func TestAuthSourceError_Transient(t *testing.T) {
+	t.Parallel()
+	retrieveErr := func(status int) error {
+		return &oauth2.RetrieveError{Response: &http.Response{StatusCode: status}}
+	}
+	urlErr := func(err error) error {
+		return &url.Error{Op: "Post", URL: "https://idp.invalid/token", Err: err}
+	}
+	for _, tc := range []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{name: "token endpoint answers 503", err: retrieveErr(http.StatusServiceUnavailable), want: true},
+		{name: "token endpoint answers 429", err: retrieveErr(http.StatusTooManyRequests), want: true},
+		{name: "token endpoint rejects the credentials", err: retrieveErr(http.StatusUnauthorized), want: false},
+		{name: "token endpoint error without a response", err: &oauth2.RetrieveError{}, want: false},
+		{name: "connection refused", err: urlErr(&net.OpError{Op: "dial", Net: "tcp", Err: syscall.ECONNREFUSED}), want: true},
+		{name: "timeout", err: urlErr(context.DeadlineExceeded), want: true},
+		{name: "certificate signed by an unknown authority", err: urlErr(&tls.CertificateVerificationError{Err: x509.UnknownAuthorityError{}}), want: false},
+		{name: "unsupported scheme", err: urlErr(errors.New(`unsupported protocol scheme "ftp"`)), want: false},
+		{name: "wrapped network error", err: fmt.Errorf("TokenSourceAuthSource: %w", urlErr(syscall.ECONNRESET)), want: true},
+		{name: "missing ID token", err: errors.New("TokenSourceAuthSource: the token response has no ID token"), want: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tc.want, (&AuthSourceError{Err: tc.err}).Transient())
+		})
+	}
 }
