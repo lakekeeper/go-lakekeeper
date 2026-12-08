@@ -114,7 +114,7 @@ func (s *stubTokenSource) Token() (*oauth2.Token, error) {
 	return s.token, s.err
 }
 
-func TestOAuthClientCredentialsAuthSource_InitFetchesToken(t *testing.T) {
+func TestTokenSourceAuthSource_InitFetchesToken(t *testing.T) {
 	t.Parallel()
 
 	t.Run("Init returns nil and primes the source on success", func(t *testing.T) {
@@ -122,7 +122,7 @@ func TestOAuthClientCredentialsAuthSource_InitFetchesToken(t *testing.T) {
 		stub := &stubTokenSource{
 			token: &oauth2.Token{AccessToken: "abc", TokenType: "Bearer", Expiry: time.Now().Add(time.Hour)},
 		}
-		as := OAuthClientCredentialsAuthSource{TokenSource: stub}
+		as := TokenSourceAuthSource{TokenSource: stub}
 		require.NoError(t, as.Init(context.Background()))
 		assert.GreaterOrEqual(t, stub.calls, 1, "Init must touch the token source so misconfiguration surfaces here")
 	})
@@ -130,7 +130,7 @@ func TestOAuthClientCredentialsAuthSource_InitFetchesToken(t *testing.T) {
 	t.Run("Init surfaces token endpoint failures", func(t *testing.T) {
 		t.Parallel()
 		stub := &stubTokenSource{err: errors.New("token URL unreachable")}
-		as := OAuthClientCredentialsAuthSource{TokenSource: stub}
+		as := TokenSourceAuthSource{TokenSource: stub}
 		err := as.Init(context.Background())
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "initial token fetch failed")
@@ -138,9 +138,18 @@ func TestOAuthClientCredentialsAuthSource_InitFetchesToken(t *testing.T) {
 
 	t.Run("Init rejects nil TokenSource", func(t *testing.T) {
 		t.Parallel()
-		as := OAuthClientCredentialsAuthSource{}
+		as := TokenSourceAuthSource{}
 		err := as.Init(context.Background())
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "TokenSource is nil")
 	})
+}
+
+// The deprecated name must keep compiling as a struct literal and as an
+// AuthSource, so existing SDK users are unaffected by the rename.
+func TestOAuthClientCredentialsAuthSource_DeprecatedAlias(t *testing.T) {
+	t.Parallel()
+	var as AuthSource = &OAuthClientCredentialsAuthSource{TokenSource: &stubTokenSource{}}
+	_, ok := as.(*TokenSourceAuthSource)
+	assert.True(t, ok)
 }

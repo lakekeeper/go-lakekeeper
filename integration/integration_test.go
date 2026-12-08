@@ -88,7 +88,7 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 
-	authSource := &core.OAuthClientCredentialsAuthSource{TokenSource: tokenSource}
+	authSource := &core.TokenSourceAuthSource{TokenSource: tokenSource}
 
 	c, err := client.NewWithAuthSource(
 		context.Background(),

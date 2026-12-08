@@ -32,7 +32,7 @@ func sdkClient(t *testing.T) *client.Client {
 		Scopes:       strings.Fields(os.Getenv("LAKEKEEPER_SCOPE")),
 	}
 	c, err := client.NewWithAuthSource(t.Context(), os.Getenv("LAKEKEEPER_BASE_URL"),
-		&core.OAuthClientCredentialsAuthSource{TokenSource: cfg.TokenSource(t.Context())})
+		&core.TokenSourceAuthSource{TokenSource: cfg.TokenSource(t.Context())})
 	if err != nil {
 		t.Fatalf("create SDK client: %v", err)
 	}

@@ -150,7 +150,7 @@ func buildAuthSource(ctx context.Context, opts *clientOptions) (core.AuthSource,
 		if _, err := tokenSource.Token(); err != nil {
 			return nil, fmt.Errorf("oauth2 token: %w", err)
 		}
-		return &core.OAuthClientCredentialsAuthSource{TokenSource: tokenSource}, nil
+		return &core.TokenSourceAuthSource{TokenSource: tokenSource}, nil
 	case authModeToken:
 		return &core.AccessTokenAuthSource{Token: opts.accessToken}, nil
 	case authModeK8s:

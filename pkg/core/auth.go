@@ -32,28 +32,28 @@ type (
 		GetToken(context.Context) (string, error)
 	}
 
-	// OAuthClientCredentialsAuthSource wraps a `golang.org/x/oauth2.TokenSource`
-	// produced by the OAuth 2.0 client-credentials flow (typically via
-	// `(*clientcredentials.Config).TokenSource(ctx)`). The wrapper delegates
-	// caching and refresh-before-expiry to the underlying TokenSource — for
-	// the standard `clientcredentials` source that is `oauth2.ReuseTokenSource`,
+	// TokenSourceAuthSource wraps any `golang.org/x/oauth2.TokenSource`: the
+	// OAuth 2.0 client-credentials flow (typically via
+	// `(*clientcredentials.Config).TokenSource(ctx)`) or any other flow that
+	// yields an `oauth2.TokenSource`. New login flows plug in here. The wrapper
+	// delegates caching and refresh-before-expiry to the underlying
+	// TokenSource; for the standard sources that is `oauth2.ReuseTokenSource`,
 	// which is goroutine-safe and refreshes ~10 seconds before stated expiry
 	// without any custom timer.
-	//
-	// The struct technically accepts any `oauth2.TokenSource`, so it also
-	// works for other OAuth flows (auth-code, device, refresh-token-only). The
-	// type name is deliberately specific to the client-credentials flow because
-	// that is the only flow the SDK documents and tests; if you need another
-	// flow, construct your own `oauth2.TokenSource` and pass it in here, or
-	// implement `AuthSource` directly.
-	OAuthClientCredentialsAuthSource struct {
+	TokenSourceAuthSource struct {
 		TokenSource oauth2.TokenSource
 	}
+
+	// OAuthClientCredentialsAuthSource is the former name of
+	// TokenSourceAuthSource.
+	//
+	// Deprecated: use TokenSourceAuthSource.
+	OAuthClientCredentialsAuthSource = TokenSourceAuthSource
 
 	// AccessTokenAuthSource is an AuthSource that uses a static access token.
 	// The token is added to the Authorization header using the Bearer scheme.
 	// There is no expiry handling — if the token expires, requests start
-	// returning 401. Use `OAuthClientCredentialsAuthSource` for long-running
+	// returning 401. Use `TokenSourceAuthSource` for long-running
 	// processes.
 	AccessTokenAuthSource struct {
 		Token string
@@ -76,7 +76,7 @@ type (
 
 // check the implementations
 var (
-	_ AuthSource = (*OAuthClientCredentialsAuthSource)(nil)
+	_ AuthSource = (*TokenSourceAuthSource)(nil)
 	_ AuthSource = (*AccessTokenAuthSource)(nil)
 	_ AuthSource = (*K8sServiceAccountAuthSource)(nil)
 )
@@ -85,17 +85,17 @@ var (
 // against the configured token endpoint, so a misconfigured TokenURL or set
 // of credentials surfaces here at construction time rather than on the first
 // API request.
-func (as *OAuthClientCredentialsAuthSource) Init(_ context.Context) error {
+func (as *TokenSourceAuthSource) Init(_ context.Context) error {
 	if as.TokenSource == nil {
-		return errors.New("OAuthClientCredentialsAuthSource: TokenSource is nil")
+		return errors.New("TokenSourceAuthSource: TokenSource is nil")
 	}
 	if _, err := as.TokenSource.Token(); err != nil {
-		return fmt.Errorf("OAuthClientCredentialsAuthSource: initial token fetch failed (check token URL and credentials): %w", err)
+		return fmt.Errorf("TokenSourceAuthSource: initial token fetch failed (check token URL and credentials): %w", err)
 	}
 	return nil
 }
 
-func (as *OAuthClientCredentialsAuthSource) Header(_ context.Context) (string, string, error) {
+func (as *TokenSourceAuthSource) Header(_ context.Context) (string, string, error) {
 	t, err := as.TokenSource.Token()
 	if err != nil {
 		return "", "", err
@@ -104,7 +104,7 @@ func (as *OAuthClientCredentialsAuthSource) Header(_ context.Context) (string, s
 	return "Authorization", fmt.Sprintf("%s %s", t.TokenType, t.AccessToken), nil
 }
 
-func (as *OAuthClientCredentialsAuthSource) GetToken(_ context.Context) (string, error) {
+func (as *TokenSourceAuthSource) GetToken(_ context.Context) (string, error) {
 	t, err := as.TokenSource.Token()
 	if err != nil {
 		return "", fmt.Errorf("failed to get token: %w", err)
