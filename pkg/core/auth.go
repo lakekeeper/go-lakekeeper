@@ -153,14 +153,13 @@ func (as *TokenSourceAuthSource) token() (string, error) {
 	case TokenKindAccess:
 		return t.AccessToken, nil
 	case TokenKindID:
-		idToken := idTokenOf(t)
+		idToken, exp, err := idTokenOf(t)
+		if err != nil {
+			return "", fmt.Errorf("TokenSourceAuthSource: %w", err)
+		}
 		if idToken == "" {
 			return "", errors.New("TokenSourceAuthSource: the token response has no id_token; " +
 				"ask for the openid scope, or send the access token")
-		}
-		exp, err := idTokenExpiry(idToken)
-		if err != nil {
-			return "", fmt.Errorf("TokenSourceAuthSource: %w", err)
 		}
 		if !exp.IsZero() && !time.Now().Before(exp) {
 			return "", fmt.Errorf("TokenSourceAuthSource: the ID token expired at %s; "+

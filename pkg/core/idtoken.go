@@ -41,15 +41,11 @@ func (s idTokenExpirySource) Token() (*oauth2.Token, error) {
 	if err != nil {
 		return nil, err
 	}
-	idToken := idTokenOf(t)
-	if idToken == "" {
-		return t, nil
-	}
-	exp, err := idTokenExpiry(idToken)
+	idToken, exp, err := idTokenOf(t)
 	if err != nil {
 		return nil, err
 	}
-	if exp.IsZero() || (!t.Expiry.IsZero() && !exp.Before(t.Expiry)) {
+	if idToken == "" || exp.IsZero() || (!t.Expiry.IsZero() && !exp.Before(t.Expiry)) {
 		return t, nil
 	}
 	// Copy, so the source's own token keeps its expiry.
@@ -62,10 +58,19 @@ func (s idTokenExpirySource) Token() (*oauth2.Token, error) {
 // (OpenID Connect Core 1.0, section 3.1.3.3).
 const idTokenField = "id_token"
 
-// idTokenOf returns the ID token of a token response, or "" when it has none.
-func idTokenOf(t *oauth2.Token) string {
+// idTokenOf returns the ID token of a token response and its exp claim. It
+// returns "" when the response has no ID token, and the zero time when the ID
+// token has no exp claim.
+func idTokenOf(t *oauth2.Token) (string, time.Time, error) {
 	idToken, _ := t.Extra(idTokenField).(string)
-	return idToken
+	if idToken == "" {
+		return "", time.Time{}, nil
+	}
+	exp, err := idTokenExpiry(idToken)
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	return idToken, exp, nil
 }
 
 // idTokenExpiry reads the exp claim of a JWT without verifying its signature.
