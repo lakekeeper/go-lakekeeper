@@ -136,6 +136,9 @@ func NewClientCredentialsAuthSource(ctx context.Context, cfg *clientcredentials.
 	return as, nil
 }
 
+// Header returns the Authorization header carrying the token TokenKind
+// selects, with the Bearer scheme. It asks the TokenSource on every call, so
+// a caching source decides when to fetch a new token.
 func (as *TokenSourceAuthSource) Header(_ context.Context) (string, string, error) {
 	tok, err := as.token()
 	if err != nil {
@@ -147,6 +150,7 @@ func (as *TokenSourceAuthSource) Header(_ context.Context) (string, string, erro
 	return "Authorization", "Bearer " + tok, nil
 }
 
+// GetToken returns the token TokenKind selects, without a scheme.
 func (as *TokenSourceAuthSource) GetToken(_ context.Context) (string, error) {
 	tok, err := as.token()
 	if err != nil {
