@@ -196,7 +196,7 @@ func (c *Client) CatalogV1(ctx context.Context, projectID, warehouse string, opt
 		// asks the auth source for its header on every request, so it keeps
 		// working after the first token expires, and creating it does not
 		// fetch a token.
-		opts = append([]rest.Option{rest.WithAuthManager(catalogAuthManager{as: c.authSource})}, opts...)
+		opts = append([]rest.Option{rest.WithAuthManager(catalogAuthManager{source: c.authSource})}, opts...)
 	}
 	opts = append(opts, rest.WithWarehouseLocation(fmt.Sprintf("%s/%s", projectID, warehouse)))
 
@@ -282,17 +282,17 @@ func newHTTPClient(as core.AuthSource, s settings) *http.Client {
 // catalogAuthManager lets the Iceberg REST catalog ask the client's auth
 // source for its header on every request.
 type catalogAuthManager struct {
-	as core.AuthSource
+	source core.AuthSource
 }
 
 var _ rest.ContextAuthManager = catalogAuthManager{}
 
 func (m catalogAuthManager) AuthHeader() (string, string, error) {
-	return m.as.Header(context.Background())
+	return m.source.Header(context.Background())
 }
 
 func (m catalogAuthManager) AuthHeaderWithContext(ctx context.Context) (string, string, error) {
-	return m.as.Header(ctx)
+	return m.source.Header(ctx)
 }
 
 // defaultCheckRetry is retryablehttp.DefaultRetryPolicy, except for requests
