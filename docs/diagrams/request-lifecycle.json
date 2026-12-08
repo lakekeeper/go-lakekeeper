@@ -338,7 +338,7 @@
       "dot": "rose",
       "title": "Authorization header",
       "items": [
-        "AuthSource.Init runs once in NewWithAuthSource",
+        "AuthSource.Init runs once, at construction",
         "AuthSource.Header runs on every request; a header the caller already set is kept",
         "A failing auth source fails the attempt before anything is sent"
       ]

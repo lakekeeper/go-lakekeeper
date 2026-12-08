@@ -84,7 +84,7 @@
       "size": [200, 64],
       "sources": [
         { "path": "pkg/client/client.go", "line": 78, "end_line": 105, "label": "New, NewWithAuthSource: options, no resource" },
-        { "path": "pkg/client/client.go", "line": 173, "end_line": 178, "label": "Init once, shared by both constructors" },
+        { "path": "pkg/client/client.go", "line": 173, "end_line": 178, "label": "Init once, also for NewWithClientCredentials" },
         { "path": "pkg/client/client.go", "line": 302, "end_line": 311, "label": "wires AuthRoundTripper" }
       ]
     },
@@ -97,7 +97,6 @@
       "size": [220, 64],
       "sources": [
         { "path": "pkg/client/client.go", "line": 123, "end_line": 137, "label": "resource parameter, first token" },
-        { "path": "cmd/lkctl/commands/client.go", "line": 140, "end_line": 148, "label": "lkctl oauth2 mode, --resource" },
         { "path": "pkg/core/auth.go", "line": 150, "end_line": 188, "label": "NewClientCredentialsAuthSource, first token, 30 s timeout" }
       ]
     },
@@ -194,7 +193,7 @@
       "via": [[20, 372], [20, 170], [480, 170]]
     },
     { "id": "umbrella-construct", "from": "umbrella", "to": "construct", "label": "by constructor", "variant": "emphasis" },
-    { "id": "ncc-construct", "from": "ncc", "to": "construct", "label": "same steps" },
+    { "id": "ncc-construct", "from": "ncc", "to": "construct", "label": "shares Init and wiring", "variant": "dashed" },
     { "id": "app-construct", "from": "app", "to": "construct", "label": "any AuthSource" },
     { "id": "init-oauth", "from": "construct", "to": "oauth", "label": "Init: token source set", "variant": "security" },
     { "id": "init-token", "from": "construct", "to": "token", "label": "Init: token not empty", "variant": "security" },
