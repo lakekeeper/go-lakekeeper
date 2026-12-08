@@ -2,7 +2,7 @@ module github.com/lakekeeper/go-lakekeeper
 
 go 1.26.3
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 require (
 	github.com/apache/iceberg-go v0.8.0
