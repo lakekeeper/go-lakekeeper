@@ -1,7 +1,9 @@
 package client_test
 
 import (
+	"context"
 	"crypto/tls"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -267,4 +269,74 @@ func TestNew_WithHTTPClient_RetriesThroughSuppliedTransport(t *testing.T) {
 			assert.Len(t, rt.requests(), tc.wantReqs)
 		})
 	}
+}
+
+// sequenceAuthSource hands out a new token on every call, standing in for a
+// source that refreshes.
+type sequenceAuthSource struct {
+	mu    sync.Mutex
+	calls int
+}
+
+func (s *sequenceAuthSource) Init(context.Context) error { return nil }
+
+func (s *sequenceAuthSource) next() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.calls++
+	return fmt.Sprintf("token-%d", s.calls)
+}
+
+func (s *sequenceAuthSource) Header(context.Context) (string, string, error) {
+	return "Authorization", "Bearer " + s.next(), nil
+}
+
+func (s *sequenceAuthSource) GetToken(context.Context) (string, error) { return s.next(), nil }
+
+// The catalog asks the auth source for its header on every request, so a
+// catalog that outlives its first token keeps working.
+func TestCatalogV1_AsksAuthSourcePerRequest(t *testing.T) {
+	t.Parallel()
+	mux := http.NewServeMux()
+	config := testutil.Respond(t, mux, "GET /catalog/v1/config", http.StatusOK,
+		map[string]any{"defaults": map[string]string{}, "overrides": map[string]string{}})
+	namespaces := testutil.Respond(t, mux, "GET /catalog/v1/namespaces", http.StatusOK,
+		map[string]any{"namespaces": []any{}})
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+
+	c, err := client.NewWithAuthSource(t.Context(), server.URL, &sequenceAuthSource{}, client.WithoutRetries())
+	require.NoError(t, err)
+
+	cat, err := c.CatalogV1(t.Context(), "project-1", "warehouse-1")
+	require.NoError(t, err)
+	_, err = cat.ListNamespaces(t.Context(), nil)
+	require.NoError(t, err)
+
+	first := config.Last(t).Header.Get("Authorization")
+	second := namespaces.Last(t).Header.Get("Authorization")
+	assert.NotEmpty(t, first)
+	assert.NotEqual(t, first, second, "the catalog must not reuse the first token")
+}
+
+// A caller's own rest.WithAuthManager takes precedence over the client's
+// auth source, as before.
+func TestCatalogV1_CallerAuthManagerWins(t *testing.T) {
+	t.Parallel()
+	server, config := newCatalogTLSServer(t)
+	c, err := client.New(t.Context(), server.URL, "client-token", client.WithoutRetries(),
+		client.WithHTTPClient(server.Client()))
+	require.NoError(t, err)
+
+	_, err = c.CatalogV1(t.Context(), "project-1", "warehouse-1",
+		rest.WithAuthManager(staticAuthManager("Bearer caller-token")))
+
+	require.NoError(t, err)
+	assert.Equal(t, "Bearer caller-token", config.Last(t).Header.Get("Authorization"))
+}
+
+type staticAuthManager string
+
+func (m staticAuthManager) AuthHeader() (string, string, error) {
+	return "Authorization", string(m), nil
 }

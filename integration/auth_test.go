@@ -148,3 +148,28 @@ func TestIntegrationTokenSourceAuthSource_Lazy(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, int32(1), src.calls.Load())
 }
+
+// A catalog asks the auth source for its header on every request, so a
+// catalog that outlives its first token keeps working. The token source here
+// fetches a new token on every call, which stands in for expiry.
+func TestIntegrationCatalogV1_RefreshesToken(t *testing.T) {
+	t.Parallel()
+
+	_, wh := MustCreateWarehouse(t, sharedClient, defaultProjectID)
+
+	src := newCountingTokenSource(false)
+	c, err := client.NewWithAuthSource(
+		t.Context(),
+		os.Getenv("LAKEKEEPER_BASE_URL"),
+		&core.TokenSourceAuthSource{TokenSource: src},
+	)
+	require.NoError(t, err)
+
+	cat, err := c.CatalogV1(t.Context(), defaultProjectID, wh)
+	require.NoError(t, err)
+
+	before := src.calls.Load()
+	_, err = cat.ListNamespaces(t.Context(), nil)
+	require.NoError(t, err)
+	assert.Greater(t, src.calls.Load(), before, "the catalog must ask for a token per request, not reuse the first one")
+}

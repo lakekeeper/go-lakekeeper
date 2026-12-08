@@ -178,6 +178,10 @@ func (c *Client) AuthSource() core.AuthSource {
 // options in opts take precedence: rest.WithCustomTransport and
 // rest.WithTransportFactory replace it, and rest.WithTLSConfig applies to a
 // clone of it (or to a fresh transport if it is not an *http.Transport).
+//
+// The catalog authenticates with the Client's AuthSource, asking it for the
+// header on every request, so it keeps working after a token expires. A
+// rest.WithAuthManager in opts replaces it.
 func (c *Client) CatalogV1(ctx context.Context, projectID, warehouse string, opts ...rest.Option) (*rest.Catalog, error) {
 	if c.catalogTransport != nil {
 		// A factory, prepended: a transport or factory in opts overrides it,
@@ -186,11 +190,11 @@ func (c *Client) CatalogV1(ctx context.Context, projectID, warehouse string, opt
 		opts = append([]rest.Option{rest.WithTransportFactory(c.catalogTransportFactory)}, opts...)
 	}
 	if c.authSource != nil {
-		token, err := c.authSource.GetToken(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("get token: %w", err)
-		}
-		opts = append(opts, rest.WithOAuthToken(token))
+		// Prepended, so a caller's own rest.WithAuthManager wins. The catalog
+		// asks the auth source for its header on every request, so it keeps
+		// working after the first token expires, and creating it does not
+		// fetch a token.
+		opts = append([]rest.Option{rest.WithAuthManager(catalogAuthManager{as: c.authSource})}, opts...)
 	}
 	opts = append(opts, rest.WithWarehouseLocation(fmt.Sprintf("%s/%s", projectID, warehouse)))
 
@@ -270,4 +274,20 @@ func newHTTPClient(as core.AuthSource, s settings) *http.Client {
 	}
 
 	return retry.StandardClient()
+}
+
+// catalogAuthManager lets the Iceberg REST catalog ask the client's auth
+// source for its header on every request.
+type catalogAuthManager struct {
+	as core.AuthSource
+}
+
+var _ rest.ContextAuthManager = catalogAuthManager{}
+
+func (m catalogAuthManager) AuthHeader() (string, string, error) {
+	return m.as.Header(context.Background())
+}
+
+func (m catalogAuthManager) AuthHeaderWithContext(ctx context.Context) (string, string, error) {
+	return m.as.Header(ctx)
 }
