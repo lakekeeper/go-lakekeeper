@@ -14,12 +14,16 @@ package integration
 
 import (
 	"context"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
+	"github.com/apache/iceberg-go/catalog/rest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/oauth2"
@@ -91,8 +95,9 @@ func (s *countingTokenSource) Token() (*oauth2.Token, error) {
 }
 
 // The server accepts the ID token from the token response when the auth
-// source is told to send it. The access token is replaced with garbage, so
-// the request can only succeed if the ID token was sent.
+// source is told to send it, cached the way the docs recommend. The access
+// token is replaced with garbage, so the request can only succeed if the ID
+// token was sent.
 func TestIntegrationTokenSourceAuthSource_IDToken(t *testing.T) {
 	t.Parallel()
 
@@ -114,7 +119,10 @@ func TestIntegrationTokenSourceAuthSource_IDToken(t *testing.T) {
 	c, err := client.NewWithAuthSource(
 		t.Context(),
 		os.Getenv("LAKEKEEPER_BASE_URL"),
-		&core.TokenSourceAuthSource{TokenSource: idTokenOnly, TokenKind: core.TokenKindID},
+		&core.TokenSourceAuthSource{
+			TokenSource: oauth2.ReuseTokenSource(nil, core.WithIDTokenExpiry(idTokenOnly)),
+			TokenKind:   core.TokenKindID,
+		},
 	)
 	require.NoError(t, err)
 
@@ -149,27 +157,65 @@ func TestIntegrationTokenSourceAuthSource_Lazy(t *testing.T) {
 	assert.Equal(t, int32(1), src.calls.Load())
 }
 
-// A catalog asks the auth source for its header on every request, so a
-// catalog that outlives its first token keeps working. The token source here
-// fetches a new token on every call, which stands in for expiry.
-func TestIntegrationCatalogV1_RefreshesToken(t *testing.T) {
+// headerRecorder records the Authorization header of every request it
+// forwards.
+type headerRecorder struct {
+	mu      sync.Mutex
+	headers []string
+}
+
+func (r *headerRecorder) RoundTrip(req *http.Request) (*http.Response, error) {
+	r.mu.Lock()
+	r.headers = append(r.headers, req.Header.Get("Authorization"))
+	r.mu.Unlock()
+	return http.DefaultTransport.RoundTrip(req)
+}
+
+func (r *headerRecorder) last() string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.headers[len(r.headers)-1]
+}
+
+// A catalog keeps working after its first token expires: it asks the auth
+// source on every request, and the cache fetches a new token. The tokens are
+// real Keycloak tokens whose Expiry is cut to a second, so the test need not
+// wait out Keycloak's token lifespan. The cache's early expiry is cut to a
+// millisecond too (0 would mean oauth2's default of 10 seconds).
+func TestIntegrationCatalogV1_RefreshesExpiredToken(t *testing.T) {
 	t.Parallel()
 
 	_, wh := MustCreateWarehouse(t, sharedClient, defaultProjectID)
 
+	const lifetime = time.Second
 	src := newCountingTokenSource(false)
+	shortLived := tokenSourceFunc(func() (*oauth2.Token, error) {
+		tok, err := src.Token()
+		if err != nil {
+			return nil, err
+		}
+		tok.Expiry = time.Now().Add(lifetime)
+		return tok, nil
+	})
 	c, err := client.NewWithAuthSource(
 		t.Context(),
 		os.Getenv("LAKEKEEPER_BASE_URL"),
-		&core.TokenSourceAuthSource{TokenSource: src},
+		&core.TokenSourceAuthSource{TokenSource: oauth2.ReuseTokenSourceWithExpiry(nil, shortLived, time.Millisecond)},
 	)
 	require.NoError(t, err)
 
-	cat, err := c.CatalogV1(t.Context(), defaultProjectID, wh)
+	rec := &headerRecorder{}
+	cat, err := c.CatalogV1(t.Context(), defaultProjectID, wh, rest.WithCustomTransport(rec))
 	require.NoError(t, err)
-
-	before := src.calls.Load()
 	_, err = cat.ListNamespaces(t.Context(), nil)
 	require.NoError(t, err)
-	assert.Greater(t, src.calls.Load(), before, "the catalog must ask for a token per request, not reuse the first one")
+	first := rec.last()
+	require.Equal(t, int32(1), src.calls.Load(), "the catalog reuses the cached token while it is valid")
+
+	time.Sleep(lifetime + 100*time.Millisecond)
+
+	_, err = cat.ListNamespaces(t.Context(), nil)
+	require.NoError(t, err, "the catalog must keep working after the first token expired")
+	assert.Equal(t, int32(2), src.calls.Load(), "the expired token must be replaced")
+	assert.NotEqual(t, first, rec.last(), "the request after expiry must carry the new token")
 }
