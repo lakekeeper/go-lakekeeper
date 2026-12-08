@@ -152,7 +152,7 @@ func (as *TokenSourceAuthSource) token() (string, error) {
 	case TokenKindAccess:
 		return t.AccessToken, nil
 	case TokenKindID:
-		idToken, _ := t.Extra("id_token").(string)
+		idToken := idTokenOf(t)
 		if idToken == "" {
 			return "", errors.New("TokenSourceAuthSource: the token response has no id_token; " +
 				"ask for the openid scope, or send the access token")

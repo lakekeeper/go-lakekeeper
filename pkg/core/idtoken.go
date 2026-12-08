@@ -39,7 +39,7 @@ func (s idTokenExpirySource) Token() (*oauth2.Token, error) {
 	if err != nil {
 		return nil, err
 	}
-	idToken, _ := t.Extra("id_token").(string)
+	idToken := idTokenOf(t)
 	if idToken == "" {
 		return t, nil
 	}
@@ -54,6 +54,16 @@ func (s idTokenExpirySource) Token() (*oauth2.Token, error) {
 	adjusted := *t
 	adjusted.Expiry = exp
 	return &adjusted, nil
+}
+
+// idTokenField is the token response field that carries the ID token
+// (OpenID Connect Core 1.0, section 3.1.3.3).
+const idTokenField = "id_token"
+
+// idTokenOf returns the ID token of a token response, or "" when it has none.
+func idTokenOf(t *oauth2.Token) string {
+	idToken, _ := t.Extra(idTokenField).(string)
+	return idToken
 }
 
 // idTokenExpiry reads the exp claim of a JWT without verifying its signature.
