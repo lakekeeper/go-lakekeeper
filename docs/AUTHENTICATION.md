@@ -22,7 +22,8 @@ service-account token surfaces there rather than at the first request.
 `TokenSourceAuthSource.Init` does not fetch a token, so an interactive
 source does not start a login just because a client is created;
 `lkctl` and `lakekeeper.NewOAuthClientCredentials` fetch the first token
-themselves, so a misconfigured token URL still fails at construction.
+through `core.NewClientCredentialsAuthSource`, so a misconfigured token URL
+still fails at construction.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="diagrams/authentication-dark.svg">
@@ -127,7 +128,9 @@ c, err := lakekeeper.NewOAuthClientCredentials(ctx,
 If you need to pass a pre-built `oauth2.TokenSource` (e.g. for an
 auth-code or device-flow source), drop down to the underlying type. It
 does not fetch a token at construction; fetch one yourself if you want
-configuration errors there:
+configuration errors there. For client credentials,
+`core.NewClientCredentialsAuthSource` builds the auth source and fetches
+its first token in one call:
 
 ```go
 import (

@@ -589,9 +589,10 @@ c, err := client.NewWithAuthSource(ctx, baseURL, as)
 
 `Init` only checks that a token source is set; it does not fetch a token,
 so an interactive source (a browser login, say) does not start a login
-just because a client is created. `lakekeeper.NewOAuthClientCredentials`
-and `lkctl` fetch the first token themselves, so a wrong token URL or
-wrong credentials still fail at construction. `Header` asks the token
+just because a client is created. `core.NewClientCredentialsAuthSource`
+builds a client-credentials `TokenSourceAuthSource` and fetches its first
+token, so a wrong token URL or wrong credentials still fail at
+construction; `lakekeeper.NewOAuthClientCredentials` and `lkctl` use it. `Header` asks the token
 source for a token on every request. With the
 standard client credentials token source, `golang.org/x/oauth2` returns
 the cached token until it is about 10 seconds from expiry, then sends a

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"golang.org/x/oauth2"
+	"golang.org/x/oauth2/clientcredentials"
 )
 
 // DefaultK8sServiceAccountTokenPath is the standard projected-volume mount
@@ -121,6 +122,18 @@ func (as *TokenSourceAuthSource) Init(_ context.Context) error {
 		return errors.New("TokenSourceAuthSource: TokenSource is nil")
 	}
 	return nil
+}
+
+// NewClientCredentialsAuthSource returns a TokenSourceAuthSource for the
+// OAuth 2.0 client-credentials flow and fetches its first token, so a wrong
+// token URL or wrong credentials fail here rather than on the first request.
+// The token source caches the token and refreshes it before it expires.
+func NewClientCredentialsAuthSource(ctx context.Context, cfg *clientcredentials.Config) (*TokenSourceAuthSource, error) {
+	as := &TokenSourceAuthSource{TokenSource: cfg.TokenSource(ctx)}
+	if _, err := as.GetToken(ctx); err != nil {
+		return nil, fmt.Errorf("initial token fetch failed (check token URL and credentials): %w", err)
+	}
+	return as, nil
 }
 
 func (as *TokenSourceAuthSource) Header(_ context.Context) (string, string, error) {

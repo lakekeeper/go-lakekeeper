@@ -45,7 +45,6 @@ package lakekeeper
 
 import (
 	"context"
-	"fmt"
 
 	"golang.org/x/oauth2/clientcredentials"
 
@@ -70,11 +69,9 @@ func NewOAuthClientCredentials(ctx context.Context, baseURL, tokenURL, clientID,
 		TokenURL:     tokenURL,
 		Scopes:       scopes,
 	}
-	as := &core.TokenSourceAuthSource{TokenSource: cfg.TokenSource(ctx)}
-	// The auth source fetches lazily; fetch the first token here so a wrong
-	// token URL or wrong credentials fail at construction.
-	if _, err := as.GetToken(ctx); err != nil {
-		return nil, fmt.Errorf("initial token fetch failed (check token URL and credentials): %w", err)
+	as, err := core.NewClientCredentialsAuthSource(ctx, cfg)
+	if err != nil {
+		return nil, err
 	}
 	return client.NewWithAuthSource(ctx, baseURL, as, options...)
 }
