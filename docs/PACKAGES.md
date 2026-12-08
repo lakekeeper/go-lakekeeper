@@ -143,7 +143,8 @@ from the two convenience constructors (`NewK8sServiceAccount` builds an
 `AuthSource` and calls `NewWithAuthSource`; `NewOAuthClientCredentials`
 builds a `clientcredentials.Config` and calls `NewWithClientCredentials`,
 which fetches the first token, so bad credentials fail at construction),
-it provides no behaviour of its own: every symbol resolves through `type X = …` aliases, `const X = …` or
+it provides no behaviour of its own: every symbol resolves through
+`type X = …` aliases, `const X = …` or
 `var X = …` function-value references.
 
 ---
@@ -543,13 +544,13 @@ type AuthSource interface {
 
 | Method | Called | Purpose |
 |---|---|---|
-| `Init` | Once, during `client.NewWithAuthSource` | One-time check — e.g. that a file is readable; must not start a login |
+| `Init` | Once, during construction (`client.NewWithAuthSource` or `client.NewWithClientCredentials`) | One-time check — e.g. that a file is readable; must not start a login |
 | `Header` | Every request, by `AuthRoundTripper` | Returns the `Authorization` header key+value to inject |
 | `GetToken` | On demand | Returns the raw token that `Header` sends |
 
 Three implementations ship in the package.
 
-`Init` checks each implementation during `client.NewWithAuthSource`: an
+`Init` checks each implementation during construction: an
 empty access token or an unreadable service-account file surfaces there rather
 than as a deferred 401 on the first API call. `TokenSourceAuthSource.Init`
 does not fetch a token (see below).
@@ -582,7 +583,7 @@ for this server. To start from your own `clientcredentials.Config`, use
 `client.NewWithClientCredentials` (see [Constructors](#constructors)).
 
 The lower-level shape, when you need to pass a pre-built `oauth2.TokenSource`
-(auth-code, device flow, refresh-only) or attach extra `client.Option`s:
+(auth-code, device flow, refresh-only):
 
 ```go
 import (

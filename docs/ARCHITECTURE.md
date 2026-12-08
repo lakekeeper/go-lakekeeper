@@ -179,8 +179,8 @@ Key points:
 ## Bootstrap Flow
 
 When `WithInitialBootstrap(true, isOperator, userType)` is passed to
-`NewWithAuthSource` or `NewWithClientCredentials`, the client calls `Server.BootstrapIfNeeded` during
-construction: it reads `Server.Info`, and if the server reports
+`NewWithAuthSource` or `NewWithClientCredentials`, the client calls
+`Server.BootstrapIfNeeded` during construction: it reads `Server.Info`, and if the server reports
 `bootstrapped: false`, it calls `Server.Bootstrap`. An already bootstrapped
 server is left alone. This happens at most once per client instance (see
 [`pkg/client/client.go`](../pkg/client/client.go) → `runBootstrap`), and a

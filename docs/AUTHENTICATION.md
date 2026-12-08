@@ -178,8 +178,8 @@ If you need to pass a pre-built `oauth2.TokenSource` (e.g. for an
 auth-code or device-flow source), drop down to the underlying type. It
 does not fetch a token at construction; fetch one yourself if you want
 configuration errors there. For client credentials,
-`core.NewClientCredentialsAuthSource` builds the auth source and fetches
-its first token in one call:
+`client.NewWithClientCredentials` (above) does this for you; by hand it
+looks like this:
 
 ```go
 import (
