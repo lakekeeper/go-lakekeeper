@@ -128,3 +128,23 @@ func TestIntegrationTokenSourceAuthSource_IDToken(t *testing.T) {
 type tokenSourceFunc func() (*oauth2.Token, error)
 
 func (f tokenSourceFunc) Token() (*oauth2.Token, error) { return f() }
+
+// Creating a client does not ask for a token; the first request does. An
+// interactive token source would otherwise start a login just by creating
+// a client.
+func TestIntegrationTokenSourceAuthSource_Lazy(t *testing.T) {
+	t.Parallel()
+
+	src := newCountingTokenSource(false)
+	c, err := client.NewWithAuthSource(
+		t.Context(),
+		os.Getenv("LAKEKEEPER_BASE_URL"),
+		&core.TokenSourceAuthSource{TokenSource: src},
+	)
+	require.NoError(t, err)
+	assert.Equal(t, int32(0), src.calls.Load(), "creating a client must not fetch a token")
+
+	_, err = c.Server.Info(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, int32(1), src.calls.Load())
+}

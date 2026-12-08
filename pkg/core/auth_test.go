@@ -116,26 +116,18 @@ func (s *stubTokenSource) Token() (*oauth2.Token, error) {
 	return s.token, s.err
 }
 
-func TestTokenSourceAuthSource_InitFetchesToken(t *testing.T) {
+// Init does not fetch a token: an interactive token source would otherwise
+// start a login just by creating a client. Constructors that want early
+// errors fetch the first token themselves.
+func TestTokenSourceAuthSource_InitIsLazy(t *testing.T) {
 	t.Parallel()
 
-	t.Run("Init returns nil and primes the source on success", func(t *testing.T) {
+	t.Run("Init does not touch the token source", func(t *testing.T) {
 		t.Parallel()
-		stub := &stubTokenSource{
-			token: &oauth2.Token{AccessToken: "abc", TokenType: "Bearer", Expiry: time.Now().Add(time.Hour)},
-		}
+		stub := &stubTokenSource{err: errors.New("must not be called")}
 		as := TokenSourceAuthSource{TokenSource: stub}
 		require.NoError(t, as.Init(context.Background()))
-		assert.GreaterOrEqual(t, stub.calls, 1, "Init must touch the token source so misconfiguration surfaces here")
-	})
-
-	t.Run("Init surfaces token endpoint failures", func(t *testing.T) {
-		t.Parallel()
-		stub := &stubTokenSource{err: errors.New("token URL unreachable")}
-		as := TokenSourceAuthSource{TokenSource: stub}
-		err := as.Init(context.Background())
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "initial token fetch failed")
+		assert.Equal(t, 0, stub.calls)
 	})
 
 	t.Run("Init rejects nil TokenSource", func(t *testing.T) {

@@ -99,16 +99,14 @@ var (
 	_ AuthSource = (*K8sServiceAccountAuthSource)(nil)
 )
 
-// Init validates that the configured TokenSource can actually obtain a token
-// against the configured token endpoint, so a misconfigured TokenURL or set
-// of credentials surfaces here at construction time rather than on the first
-// API request.
+// Init only checks that a TokenSource is set. It does not fetch a token: for
+// an interactive source (a browser login, say) that would start the login
+// just by creating a client. The first request fetches the first token.
+// Constructors that want configuration errors at construction, such as
+// lakekeeper.NewOAuthClientCredentials, fetch the first token themselves.
 func (as *TokenSourceAuthSource) Init(_ context.Context) error {
 	if as.TokenSource == nil {
 		return errors.New("TokenSourceAuthSource: TokenSource is nil")
-	}
-	if _, err := as.TokenSource.Token(); err != nil {
-		return fmt.Errorf("TokenSourceAuthSource: initial token fetch failed (check token URL and credentials): %w", err)
 	}
 	return nil
 }
