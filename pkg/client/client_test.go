@@ -3,6 +3,7 @@ package client_test
 import (
 	"context"
 	"crypto/tls"
+	"encoding/base64"
 	"fmt"
 	"net"
 	"net/http"
@@ -358,16 +359,32 @@ func (s *countingTokenSource) Token() (*oauth2.Token, error) {
 
 // tokenEndpoint is a client-credentials token source against a token
 // endpoint that always answers with status.
-func tokenEndpoint(t *testing.T, status int) oauth2.TokenSource {
-	t.Helper()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(status)
-		_, _ = w.Write([]byte(`{"error":"failed"}`))
-	}))
-	t.Cleanup(server.Close)
-	cfg := clientcredentials.Config{ClientID: "id", ClientSecret: "secret", TokenURL: server.URL}
-	return cfg.TokenSource(t.Context())
+func tokenEndpoint(status int) func(*testing.T) oauth2.TokenSource {
+	return func(t *testing.T) oauth2.TokenSource {
+		t.Helper()
+		cfg := clientcredentials.Config{ClientID: "id", ClientSecret: "secret", TokenURL: testutil.TokenEndpoint(t, status)}
+		return cfg.TokenSource(t.Context())
+	}
+}
+
+// tokenResponse is a token source that always returns an access token and,
+// unless idToken is "", an ID token.
+func tokenResponse(idToken string) func(*testing.T) oauth2.TokenSource {
+	return func(*testing.T) oauth2.TokenSource {
+		tok := &oauth2.Token{AccessToken: "access"}
+		if idToken != "" {
+			tok = tok.WithExtra(map[string]any{"id_token": idToken})
+		}
+		return oauth2.StaticTokenSource(tok)
+	}
+}
+
+// expiredIDToken is an unsigned JWT whose exp lies in the past. The SDK
+// reads exp without verifying the signature.
+func expiredIDToken() string {
+	enc := base64.RawURLEncoding
+	claims := fmt.Sprintf(`{"exp":%d}`, time.Now().Add(-time.Minute).Unix())
+	return enc.EncodeToString([]byte(`{"alg":"none"}`)) + "." + enc.EncodeToString([]byte(claims)) + ".sig"
 }
 
 // A request whose auth source fails is retried only when the token endpoint
@@ -375,25 +392,21 @@ func tokenEndpoint(t *testing.T, status int) oauth2.TokenSource {
 func TestNew_RetriesAuthSourceErrorsOnlyWhenTransient(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		name string
-		// tokenStatus is the token endpoint's status; 0 means a token
-		// response without an id_token, with no token endpoint.
-		tokenStatus int
-		kind        core.TokenKind
-		wantCalls   int32
+		name      string
+		source    func(*testing.T) oauth2.TokenSource
+		kind      core.TokenKind
+		wantCalls int32
 	}{
-		{name: "missing ID token", kind: core.TokenKindID, wantCalls: 1},
-		{name: "token endpoint rejects the credentials", tokenStatus: http.StatusUnauthorized, wantCalls: 1},
-		{name: "token endpoint unavailable", tokenStatus: http.StatusServiceUnavailable, wantCalls: 3},
+		{name: "missing ID token", source: tokenResponse(""), kind: core.TokenKindID, wantCalls: 1},
+		{name: "expired ID token", source: tokenResponse(expiredIDToken()), kind: core.TokenKindID, wantCalls: 1},
+		{name: "token endpoint rejects the credentials", source: tokenEndpoint(http.StatusUnauthorized), wantCalls: 1},
+		{name: "token endpoint unavailable", source: tokenEndpoint(http.StatusServiceUnavailable), wantCalls: 3},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			mux, baseURL := testutil.NewServer(t)
 			info := testutil.Respond(t, mux, "GET /management/v1/info", http.StatusOK, map[string]any{})
-			src := oauth2.StaticTokenSource(&oauth2.Token{AccessToken: "access"})
-			if tc.tokenStatus != 0 {
-				src = tokenEndpoint(t, tc.tokenStatus)
-			}
+			src := tc.source(t)
 			ts := &countingTokenSource{next: src}
 			as := &core.TokenSourceAuthSource{TokenSource: ts, TokenKind: tc.kind}
 			c, err := client.NewWithAuthSource(t.Context(), baseURL, as,

@@ -30,6 +30,20 @@ func NewServer(t *testing.T) (*http.ServeMux, string) {
 	return mux, server.URL
 }
 
+// TokenEndpoint starts an OAuth token endpoint that answers every request
+// with status and an OAuth error body, and returns its URL. The server is
+// closed when the test ends.
+func TokenEndpoint(t *testing.T, status int) string {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(`{"error":"invalid_client"}`))
+	}))
+	t.Cleanup(server.Close)
+	return server.URL
+}
+
 // ServerMux starts a test server like NewServer and returns a *client.Client
 // talking to it, with a static token and retries disabled. Register handlers
 // on the mux (Respond, or mux.HandleFunc for custom behaviour) before calling

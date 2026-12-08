@@ -2,7 +2,6 @@ package lakekeeper_test
 
 import (
 	"net/http"
-	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -165,14 +164,9 @@ func TestUmbrellaErrUnsupported(t *testing.T) {
 func TestNewOAuthClientCredentialsFailsEarly(t *testing.T) {
 	t.Parallel()
 
-	idp := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusUnauthorized)
-		_, _ = w.Write([]byte(`{"error":"invalid_client"}`))
-	}))
-	t.Cleanup(idp.Close)
+	tokenURL := testutil.TokenEndpoint(t, http.StatusUnauthorized)
 
-	_, err := lakekeeper.NewOAuthClientCredentials(t.Context(), "http://lakekeeper.invalid", idp.URL, "id", "wrong", nil)
+	_, err := lakekeeper.NewOAuthClientCredentials(t.Context(), "http://lakekeeper.invalid", tokenURL, "id", "wrong", nil)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "initial token fetch failed")
 }
