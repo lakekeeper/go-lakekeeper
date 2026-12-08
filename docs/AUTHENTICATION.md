@@ -49,13 +49,14 @@ Request Lifecycle, and these:
   rejects an unknown mode.
 - **Umbrella constructors**: `lakekeeper.NewOAuthClientCredentials`,
   `lakekeeper.New` (static access token) and
-  `lakekeeper.NewK8sServiceAccount`, each building one auth source and
-  calling `NewWithAuthSource`. `NewOAuthClientCredentials` goes through
-  `client.NewWithClientCredentials`, which shares its option handling and
-  client assembly with `NewWithAuthSource`.
-- **`NewWithAuthSource`**: `client.NewWithAuthSource`, the constructor every
-  path ends in. It calls `Init`, applies the options, wires
+  `lakekeeper.NewK8sServiceAccount`. `New` and `NewK8sServiceAccount` build
+  one auth source and call `NewWithAuthSource`; `NewOAuthClientCredentials`
+  builds a `clientcredentials.Config` and calls
+  `client.NewWithClientCredentials`, which fetches the first token.
+- **`NewWithAuthSource`**: `client.NewWithAuthSource`, the constructor the
+  other paths end in. It applies the options, calls `Init`, wires
   `AuthRoundTripper` and, if asked, runs the bootstrap.
+  `NewWithClientCredentials` shares these steps.
 - **`Init`**: the auth source's one-time check during construction. An
   error fails the constructor with `init auth source: …`. It never fetches
   an OAuth2 token.

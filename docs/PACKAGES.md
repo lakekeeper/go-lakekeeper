@@ -1001,6 +1001,8 @@ for use outside tests.
 | `Respond(t, mux, pattern, status, body)` | Registers a canned response and returns a `*RequestLog` |
 | `RequestLog.Last(t)` / `Len()` | The recorded requests as `CapturedRequest` (method, path, query, header, body) |
 | `FailingTokenEndpoint(t, status)` | Starts an OAuth 2.0 token endpoint that fails every request with `status` (4xx or 5xx), with the OAuth error that status carries; returns its URL |
+| `TokenEndpoint(t, lifetime)` | Starts an OAuth 2.0 token endpoint that grants every request with a new Bearer token (`token-1`, `token-2`, …) valid for `lifetime`; returns its URL and a `*TokenRequests`. A lifetime under 10 seconds makes every use fetch a new token |
+| `TokenRequests.Last(t)` / `All()` / `Len()` | The form values (`url.Values`) of the token requests received |
 
 Façade tests live in `package client_test` (an internal test importing
 `testutil` would be an import cycle).
