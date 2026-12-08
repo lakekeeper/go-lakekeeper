@@ -2,10 +2,13 @@ package commands
 
 import (
 	"context"
+	"net/http"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/lakekeeper/go-lakekeeper/pkg/testutil"
 )
 
 func TestNewClientReturnsValidationError(t *testing.T) {
@@ -102,6 +105,43 @@ func TestClientOptionsValidate(t *testing.T) {
 			err := tc.opts.validate()
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), tc.wantMsg)
+		})
+	}
+}
+
+// With oauth2, newClient fetches the first token itself, so a wrong token URL
+// or wrong credentials fail before any request reaches Lakekeeper.
+func TestNewClientOAuth2FailsEarly(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name     string
+		tokenURL func(*testing.T) string
+	}{
+		{name: "wrong credentials", tokenURL: func(t *testing.T) string {
+			return testutil.FailingTokenEndpoint(t, http.StatusUnauthorized)
+		}},
+		{name: "wrong token URL", tokenURL: func(t *testing.T) string {
+			_, tokenURL := testutil.NewServer(t) // answers 404 to the token request
+			return tokenURL
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			mux, baseURL := testutil.NewServer(t)
+			lakekeeper := testutil.Respond(t, mux, "/", http.StatusOK, map[string]any{})
+
+			_, err := newClient(t.Context(), &clientOptions{
+				baseURL:      baseURL,
+				authMode:     authModeOAuth2,
+				tokenURL:     tc.tokenURL(t),
+				clientID:     "id",
+				clientSecret: "wrong",
+				scope:        []string{"lakekeeper"},
+			})
+
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "initial token fetch failed")
+			assert.Zero(t, lakekeeper.Len(), "no request may reach Lakekeeper")
 		})
 	}
 }
