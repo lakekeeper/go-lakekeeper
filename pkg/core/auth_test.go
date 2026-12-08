@@ -153,3 +153,23 @@ func TestOAuthClientCredentialsAuthSource_DeprecatedAlias(t *testing.T) {
 	_, ok := as.(*TokenSourceAuthSource)
 	assert.True(t, ok)
 }
+
+// The header always uses the Bearer scheme: token_type describes the token
+// response, and token exchange returns N_A for tokens that are not access
+// tokens. Lakekeeper accepts only Bearer.
+func TestTokenSourceAuthSource_BearerScheme(t *testing.T) {
+	t.Parallel()
+
+	for _, tokenType := range []string{"Bearer", "bearer", "N_A", ""} {
+		t.Run("token_type="+tokenType, func(t *testing.T) {
+			t.Parallel()
+			as := TokenSourceAuthSource{TokenSource: &stubTokenSource{
+				token: &oauth2.Token{AccessToken: "abc", TokenType: tokenType},
+			}}
+			key, value, err := as.Header(context.Background())
+			require.NoError(t, err)
+			assert.Equal(t, "Authorization", key)
+			assert.Equal(t, "Bearer abc", value)
+		})
+	}
+}

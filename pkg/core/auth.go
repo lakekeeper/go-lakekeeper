@@ -101,7 +101,10 @@ func (as *TokenSourceAuthSource) Header(_ context.Context) (string, string, erro
 		return "", "", err
 	}
 
-	return "Authorization", fmt.Sprintf("%s %s", t.TokenType, t.AccessToken), nil
+	// Always Bearer: token_type describes the token response, not the scheme
+	// Lakekeeper expects. Token exchange (RFC 8693) returns "N_A" for issued
+	// tokens that are not access tokens, and Lakekeeper accepts only Bearer.
+	return "Authorization", "Bearer " + t.AccessToken, nil
 }
 
 func (as *TokenSourceAuthSource) GetToken(_ context.Context) (string, error) {
