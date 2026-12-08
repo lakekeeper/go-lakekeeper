@@ -375,35 +375,26 @@ func tokenEndpoint(t *testing.T, status int) oauth2.TokenSource {
 func TestNew_RetriesAuthSourceErrorsOnlyWhenTransient(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		name      string
-		source    func(t *testing.T) oauth2.TokenSource
-		kind      core.TokenKind
-		wantCalls int32
+		name string
+		// tokenStatus is the token endpoint's status; 0 means a token
+		// response without an id_token, with no token endpoint.
+		tokenStatus int
+		kind        core.TokenKind
+		wantCalls   int32
 	}{
-		{
-			name: "missing ID token",
-			source: func(*testing.T) oauth2.TokenSource {
-				return oauth2.StaticTokenSource(&oauth2.Token{AccessToken: "access"})
-			},
-			kind:      core.TokenKindID,
-			wantCalls: 1,
-		},
-		{
-			name:      "token endpoint rejects the credentials",
-			source:    func(t *testing.T) oauth2.TokenSource { return tokenEndpoint(t, http.StatusUnauthorized) },
-			wantCalls: 1,
-		},
-		{
-			name:      "token endpoint unavailable",
-			source:    func(t *testing.T) oauth2.TokenSource { return tokenEndpoint(t, http.StatusServiceUnavailable) },
-			wantCalls: 3,
-		},
+		{name: "missing ID token", kind: core.TokenKindID, wantCalls: 1},
+		{name: "token endpoint rejects the credentials", tokenStatus: http.StatusUnauthorized, wantCalls: 1},
+		{name: "token endpoint unavailable", tokenStatus: http.StatusServiceUnavailable, wantCalls: 3},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			mux, baseURL := testutil.NewServer(t)
 			info := testutil.Respond(t, mux, "GET /management/v1/info", http.StatusOK, map[string]any{})
-			ts := &countingTokenSource{next: tc.source(t)}
+			src := oauth2.StaticTokenSource(&oauth2.Token{AccessToken: "access"})
+			if tc.tokenStatus != 0 {
+				src = tokenEndpoint(t, tc.tokenStatus)
+			}
+			ts := &countingTokenSource{next: src}
 			as := &core.TokenSourceAuthSource{TokenSource: ts, TokenKind: tc.kind}
 			c, err := client.NewWithAuthSource(t.Context(), baseURL, as,
 				client.WithRetryMax(2), client.WithRetryWait(time.Millisecond, time.Millisecond))
