@@ -2,8 +2,6 @@ package core
 
 import (
 	"context"
-	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"os"
 	"testing"
@@ -12,6 +10,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/oauth2"
+
+	"github.com/lakekeeper/go-lakekeeper/pkg/testutil/jwttest"
 )
 
 func TestK8sAuthSource(t *testing.T) {
@@ -168,16 +168,6 @@ func TestTokenSourceAuthSource_BearerScheme(t *testing.T) {
 	}
 }
 
-// fakeJWT builds an unsigned JWT with the given claims. The SDK reads claims
-// without verifying the signature, so the signature part is a placeholder.
-func fakeJWT(t *testing.T, claims map[string]any) string {
-	t.Helper()
-	payload, err := json.Marshal(claims)
-	require.NoError(t, err)
-	enc := base64.RawURLEncoding
-	return enc.EncodeToString([]byte(`{"alg":"none"}`)) + "." + enc.EncodeToString(payload) + ".sig"
-}
-
 func withIDToken(tok *oauth2.Token, idToken string) *oauth2.Token {
 	return tok.WithExtra(map[string]any{"id_token": idToken})
 }
@@ -186,7 +176,7 @@ func TestTokenSourceAuthSource_TokenKind(t *testing.T) {
 	t.Parallel()
 
 	future := time.Now().Add(time.Hour)
-	idToken := fakeJWT(t, map[string]any{"exp": future.Unix()})
+	idToken := jwttest.Unsigned(t, map[string]any{"exp": future.Unix()})
 
 	t.Run("access token by default", func(t *testing.T) {
 		t.Parallel()
@@ -230,7 +220,7 @@ func TestTokenSourceAuthSource_TokenKind(t *testing.T) {
 
 	t.Run("expired ID token is an error, not a request", func(t *testing.T) {
 		t.Parallel()
-		expired := fakeJWT(t, map[string]any{"exp": time.Now().Add(-time.Minute).Unix()})
+		expired := jwttest.Unsigned(t, map[string]any{"exp": time.Now().Add(-time.Minute).Unix()})
 		as := TokenSourceAuthSource{
 			TokenSource: &stubTokenSource{token: withIDToken(&oauth2.Token{AccessToken: "access"}, expired)},
 			TokenKind:   TokenKindID,
@@ -277,21 +267,21 @@ func TestIDTokenExpirySource(t *testing.T) {
 	t.Run("ID token expires first", func(t *testing.T) {
 		t.Parallel()
 		idExp := now.Add(10 * time.Minute)
-		tok := withIDToken(&oauth2.Token{AccessToken: "a", Expiry: accessExpiry}, fakeJWT(t, map[string]any{"exp": idExp.Unix()}))
+		tok := withIDToken(&oauth2.Token{AccessToken: "a", Expiry: accessExpiry}, jwttest.Unsigned(t, map[string]any{"exp": idExp.Unix()}))
 		assert.Equal(t, idExp, expiryOf(t, tok).Truncate(time.Second))
 		assert.Equal(t, accessExpiry, tok.Expiry, "the source's token is not modified")
 	})
 
 	t.Run("access token expires first", func(t *testing.T) {
 		t.Parallel()
-		tok := withIDToken(&oauth2.Token{AccessToken: "a", Expiry: accessExpiry}, fakeJWT(t, map[string]any{"exp": now.Add(2 * time.Hour).Unix()}))
+		tok := withIDToken(&oauth2.Token{AccessToken: "a", Expiry: accessExpiry}, jwttest.Unsigned(t, map[string]any{"exp": now.Add(2 * time.Hour).Unix()}))
 		assert.Equal(t, accessExpiry, expiryOf(t, tok))
 	})
 
 	t.Run("no access token expiry", func(t *testing.T) {
 		t.Parallel()
 		idExp := now.Add(10 * time.Minute)
-		tok := withIDToken(&oauth2.Token{AccessToken: "a"}, fakeJWT(t, map[string]any{"exp": idExp.Unix()}))
+		tok := withIDToken(&oauth2.Token{AccessToken: "a"}, jwttest.Unsigned(t, map[string]any{"exp": idExp.Unix()}))
 		assert.Equal(t, idExp, expiryOf(t, tok).Truncate(time.Second))
 	})
 
@@ -302,7 +292,7 @@ func TestIDTokenExpirySource(t *testing.T) {
 
 	t.Run("ID token without exp", func(t *testing.T) {
 		t.Parallel()
-		tok := withIDToken(&oauth2.Token{AccessToken: "a", Expiry: accessExpiry}, fakeJWT(t, map[string]any{"sub": "x"}))
+		tok := withIDToken(&oauth2.Token{AccessToken: "a", Expiry: accessExpiry}, jwttest.Unsigned(t, map[string]any{"sub": "x"}))
 		assert.Equal(t, accessExpiry, expiryOf(t, tok))
 	})
 
@@ -338,7 +328,7 @@ func TestReuseIDTokenSource(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			tok := withIDToken(&oauth2.Token{AccessToken: "a", Expiry: accessExpiry}, fakeJWT(t, map[string]any{"exp": tc.idTokenExp.Unix()}))
+			tok := withIDToken(&oauth2.Token{AccessToken: "a", Expiry: accessExpiry}, jwttest.Unsigned(t, map[string]any{"exp": tc.idTokenExp.Unix()}))
 			fetch := &stubTokenSource{token: tok}
 			ts := ReuseIDTokenSource(fetch)
 
