@@ -3,14 +3,14 @@
   "diagram_type": "sequence",
   "meta": {
     "title": "Request lifecycle: one façade call",
-    "output": ".archify/sequence-request-lifecycle-20261208-102038/request-lifecycle.html",
+    "output": ".archify/sequence-request-lifecycle-20261208-105307/request-lifecycle.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:lakekeeper/go-lakekeeper.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "bb7d9f2af261c51ad4a517f0604a150b58963c7a"
+      "revision": "bb29d6515e6fd75ea0d9cf9dfc8b199f7125ebf8"
     },
     "legend": {
       "entries": {
@@ -76,8 +76,8 @@
         },
         {
           "path": "pkg/client/client.go",
-          "line": 122,
-          "end_line": 130,
+          "line": 124,
+          "end_line": 132,
           "label": "façade wraps service"
         }
       ]
@@ -96,8 +96,8 @@
         },
         {
           "path": "pkg/client/client.go",
-          "line": 114,
-          "end_line": 122,
+          "line": 116,
+          "end_line": 124,
           "label": "base URL and HTTP client"
         }
       ]
@@ -110,9 +110,15 @@
       "sources": [
         {
           "path": "pkg/client/client.go",
-          "line": 233,
-          "end_line": 277,
+          "line": 235,
+          "end_line": 280,
           "label": "newHTTPClient"
+        },
+        {
+          "path": "pkg/client/client.go",
+          "line": 298,
+          "end_line": 311,
+          "label": "auth source errors retried only when transient"
         },
         {
           "path": "pkg/client/client_options.go",
@@ -130,14 +136,14 @@
       "sources": [
         {
           "path": "pkg/core/transport.go",
-          "line": 8,
-          "end_line": 38,
+          "line": 17,
+          "end_line": 47,
           "label": "RoundTrip"
         },
         {
           "path": "pkg/client/client.go",
-          "line": 100,
-          "end_line": 102,
+          "line": 102,
+          "end_line": 104,
           "label": "AuthSource.Init once"
         }
       ]
@@ -323,6 +329,7 @@
       "items": [
         "The retrying HTTP client repeats the whole round trip, so the auth round-tripper runs, and fetches the header, on every attempt",
         "Defaults: up to 4 retries, exponential backoff from 1 s to 30 s",
+        "A failed auth source is retried only when its token endpoint answered 429 or 5xx or could not be reached",
         "Once retries are used up, the default error handler (PassthroughErrorHandler) hands back the last response or transport error",
         "WithoutRetries removes this layer; WithRetryMax, WithRetryWait, WithCheckRetry, WithBackoff and WithErrorHandler tune it"
       ]

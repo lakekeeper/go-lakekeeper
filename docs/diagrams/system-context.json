@@ -3,14 +3,14 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "System context: go-lakekeeper",
-    "output": ".archify/architecture-system-context-20261208-102123/system-context.html",
+    "output": ".archify/architecture-system-context-20261208-105302/system-context.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:lakekeeper/go-lakekeeper.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "bb7d9f2af261c51ad4a517f0604a150b58963c7a"
+      "revision": "bb29d6515e6fd75ea0d9cf9dfc8b199f7125ebf8"
     },
     "legend": {
       "entries": {
@@ -69,9 +69,9 @@
       "pos": [530, 200],
       "size": [340, 64],
       "sources": [
-        { "path": "pkg/client/client.go", "line": 44, "end_line": 74, "label": "Client: façades + embedded APIClient" },
-        { "path": "pkg/client/client.go", "line": 233, "end_line": 255, "label": "auth round-tripper under retries" },
-        { "path": "pkg/core/transport.go", "line": 8, "end_line": 38, "label": "AuthRoundTripper sets the header" }
+        { "path": "pkg/client/client.go", "line": 46, "end_line": 76, "label": "Client: façades + embedded APIClient" },
+        { "path": "pkg/client/client.go", "line": 235, "end_line": 257, "label": "auth round-tripper under retries" },
+        { "path": "pkg/core/transport.go", "line": 17, "end_line": 47, "label": "AuthRoundTripper sets the header" }
       ]
     },
     {
@@ -83,8 +83,8 @@
       "pos": [970, 200],
       "size": [150, 64],
       "sources": [
-        { "path": "pkg/client/client.go", "line": 173, "end_line": 205, "label": "CatalogV1 delegates to iceberg-go" },
-        { "path": "pkg/client/client.go", "line": 279, "end_line": 293, "label": "catalog asks the auth source for its header" },
+        { "path": "pkg/client/client.go", "line": 175, "end_line": 207, "label": "CatalogV1 delegates to iceberg-go" },
+        { "path": "pkg/client/client.go", "line": 282, "end_line": 296, "label": "catalog asks the auth source for its header" },
         { "path": "go.mod", "line": 8, "end_line": 8, "label": "iceberg-go dependency" }
       ]
     },
@@ -96,7 +96,7 @@
       "pos": [550, 380],
       "size": [150, 64],
       "sources": [
-        { "path": "pkg/client/client.go", "line": 114, "end_line": 145, "label": "façades wrap the generated services" },
+        { "path": "pkg/client/client.go", "line": 116, "end_line": 147, "label": "façades wrap the generated services" },
         { "path": "pkg/apis/management/v1/client.go", "line": 450, "end_line": 474, "label": "callAPI sends through the client's HTTP client" }
       ]
     },
@@ -108,7 +108,7 @@
       "pos": [730, 380],
       "size": [150, 64],
       "sources": [
-        { "path": "pkg/core/auth.go", "line": 133, "end_line": 162, "label": "auth source asks its token source for a token" },
+        { "path": "pkg/core/auth.go", "line": 145, "end_line": 174, "label": "auth source asks its token source for a token" },
         { "path": "pkg/lakekeeper/lakekeeper.go", "line": 60, "end_line": 81, "label": "NewOAuthClientCredentials: first token fetch" },
         { "path": "docker-compose.yml", "line": 274, "end_line": 288, "label": "Keycloak in the compose stack" }
       ]
@@ -121,7 +121,7 @@
       "pos": [550, 560],
       "size": [150, 64],
       "sources": [
-        { "path": "pkg/client/client.go", "line": 23, "end_line": 25, "label": "management path prefix" },
+        { "path": "pkg/client/client.go", "line": 25, "end_line": 27, "label": "management path prefix" },
         { "path": "docker-compose.yml", "line": 6, "end_line": 25, "label": "Lakekeeper server" }
       ]
     },
@@ -133,7 +133,7 @@
       "pos": [970, 560],
       "size": [150, 64],
       "sources": [
-        { "path": "pkg/client/client.go", "line": 199, "end_line": 204, "label": "catalog URL and warehouse" }
+        { "path": "pkg/client/client.go", "line": 201, "end_line": 206, "label": "catalog URL and warehouse" }
       ]
     },
     {
