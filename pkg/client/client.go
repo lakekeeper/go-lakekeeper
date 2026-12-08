@@ -98,8 +98,8 @@ func NewWithAuthSource(ctx context.Context, baseURL string, as core.AuthSource, 
 		return nil, err
 	}
 	if settings.resource != "" {
-		return nil, errors.New("WithResource applies only to NewWithClientCredentials: " +
-			"New and NewWithAuthSource send no token requests")
+		return nil, errors.New("WithResource needs NewWithClientCredentials: " +
+			"the auth source of this constructor sends no token requests")
 	}
 	return newClient(ctx, root, as, settings)
 }
