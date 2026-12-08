@@ -31,6 +31,7 @@ import (
 
 	"github.com/lakekeeper/go-lakekeeper/pkg/client"
 	"github.com/lakekeeper/go-lakekeeper/pkg/core"
+	"github.com/lakekeeper/go-lakekeeper/pkg/lakekeeper"
 )
 
 func TestIntegrationAccessTokenAuthSource(t *testing.T) {
@@ -250,4 +251,28 @@ func TestIntegrationCatalogV1_RefreshesExpiredToken(t *testing.T) {
 	require.NoError(t, err, "the catalog must keep working after the first token expired")
 	assert.Equal(t, int32(2), src.calls.Load(), "the expired token must be replaced")
 	assert.NotEqual(t, first, rec.last(), "the request after expiry must carry the new token")
+}
+
+// The test realm's Keycloak accepts a token request with a resource
+// indicator (RFC 8707), and the server accepts the token it issues.
+func TestIntegrationOAuthClientCredentials_Resource(t *testing.T) {
+	t.Parallel()
+
+	baseURL := os.Getenv("LAKEKEEPER_BASE_URL")
+	c, err := lakekeeper.NewOAuthClientCredentials(
+		t.Context(),
+		baseURL,
+		os.Getenv("LAKEKEEPER_TOKEN_URL"),
+		os.Getenv("LAKEKEEPER_CLIENT_ID"),
+		os.Getenv("LAKEKEEPER_CLIENT_SECRET"),
+		strings.Fields(os.Getenv("LAKEKEEPER_SCOPE")),
+		lakekeeper.WithResource(baseURL),
+	)
+	require.NoError(t, err)
+
+	got, err := c.Users.Whoami(t.Context())
+	require.NoError(t, err)
+	want, err := sharedClient.Users.Whoami(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, want.GetId(), got.GetId())
 }
