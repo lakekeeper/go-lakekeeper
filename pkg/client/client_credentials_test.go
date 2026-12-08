@@ -1,0 +1,169 @@
+package client_test
+
+import (
+	"net/http"
+	"net/url"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"golang.org/x/oauth2/clientcredentials"
+
+	"github.com/lakekeeper/go-lakekeeper/pkg/client"
+	"github.com/lakekeeper/go-lakekeeper/pkg/core"
+	"github.com/lakekeeper/go-lakekeeper/pkg/testutil"
+)
+
+const testResource = "https://lakekeeper.example.com"
+
+// shortLived makes the fake token endpoint's tokens expire at once for
+// golang.org/x/oauth2, so every request fetches a new token.
+const shortLived = time.Second
+
+// The resource goes on every token request: the first, fetched at
+// construction, and the ones that replace an expired token.
+func TestNewWithClientCredentials_SendsResourceOnEveryTokenRequest(t *testing.T) {
+	t.Parallel()
+	tokenURL, tokens := testutil.TokenEndpoint(t, shortLived)
+	mux, baseURL := testutil.NewServer(t)
+	list := testutil.Respond(t, mux, "GET /management/v1/warehouse", http.StatusOK, map[string]any{"warehouses": []any{}})
+	cfg := &clientcredentials.Config{ClientID: "id", ClientSecret: "secret", TokenURL: tokenURL}
+
+	c, err := client.NewWithClientCredentials(t.Context(), baseURL, cfg,
+		client.WithResource(testResource), client.WithoutRetries())
+	require.NoError(t, err)
+	require.Equal(t, 1, tokens.Len(), "construction fetches the first token")
+
+	_, err = c.Warehouses.List(t.Context(), nil)
+	require.NoError(t, err)
+
+	require.Equal(t, 2, tokens.Len(), "the expired token is replaced")
+	for i, form := range tokens.All() {
+		assert.Equal(t, []string{testResource}, form["resource"], "token request %d", i+1)
+	}
+	assert.Equal(t, "Bearer token-2", list.Last(t).Header.Get("Authorization"))
+}
+
+// An empty resource, or none, sends no resource parameter.
+func TestNewWithClientCredentials_EmptyResourceSendsNone(t *testing.T) {
+	t.Parallel()
+	for name, opts := range map[string][]client.Option{
+		"not given": nil,
+		"empty":     {client.WithResource("")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			tokenURL, tokens := testutil.TokenEndpoint(t, time.Hour)
+			cfg := &clientcredentials.Config{ClientID: "id", ClientSecret: "secret", TokenURL: tokenURL}
+
+			_, err := client.NewWithClientCredentials(t.Context(), "http://lakekeeper.invalid", cfg, opts...)
+
+			require.NoError(t, err)
+			assert.NotContains(t, tokens.Last(t), "resource")
+		})
+	}
+}
+
+// The caller's config is copied, never mutated.
+func TestNewWithClientCredentials_LeavesCallerConfigAlone(t *testing.T) {
+	t.Parallel()
+	tokenURL, tokens := testutil.TokenEndpoint(t, time.Hour)
+	cfg := &clientcredentials.Config{
+		ClientID: "id", ClientSecret: "secret", TokenURL: tokenURL,
+		EndpointParams: url.Values{"audience": {"lakekeeper"}},
+	}
+
+	_, err := client.NewWithClientCredentials(t.Context(), "http://lakekeeper.invalid", cfg,
+		client.WithResource(testResource))
+
+	require.NoError(t, err)
+	assert.Equal(t, url.Values{"audience": {"lakekeeper"}}, cfg.EndpointParams)
+	assert.Equal(t, "lakekeeper", tokens.Last(t).Get("audience"), "the other endpoint params are still sent")
+}
+
+// WithResource replaces a resource already in the config; an empty one
+// leaves it.
+func TestNewWithClientCredentials_ResourceInConfig(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name     string
+		resource string
+		want     []string
+	}{
+		{name: "replaced", resource: testResource, want: []string{testResource}},
+		{name: "kept when empty", resource: "", want: []string{"https://old.example.com"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			tokenURL, tokens := testutil.TokenEndpoint(t, time.Hour)
+			cfg := &clientcredentials.Config{
+				ClientID: "id", ClientSecret: "secret", TokenURL: tokenURL,
+				EndpointParams: url.Values{"resource": {"https://old.example.com"}},
+			}
+
+			_, err := client.NewWithClientCredentials(t.Context(), "http://lakekeeper.invalid", cfg,
+				client.WithResource(tc.resource))
+
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, tokens.Last(t)["resource"])
+		})
+	}
+}
+
+// New and NewWithAuthSource send no token requests, so a resource would be
+// silently dropped: they reject it.
+func TestNew_RejectsResource(t *testing.T) {
+	t.Parallel()
+	ctors := map[string]func(...client.Option) (*client.Client, error){
+		"New": func(opts ...client.Option) (*client.Client, error) {
+			return client.New(t.Context(), "http://lakekeeper.invalid", "token", opts...)
+		},
+		"NewWithAuthSource": func(opts ...client.Option) (*client.Client, error) {
+			return client.NewWithAuthSource(t.Context(), "http://lakekeeper.invalid",
+				&core.AccessTokenAuthSource{Token: "token"}, opts...)
+		},
+	}
+	for name, ctor := range ctors {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, err := ctor(client.WithResource(testResource))
+			require.ErrorContains(t, err, "WithResource")
+
+			_, err = ctor(client.WithResource(""))
+			require.NoError(t, err, "an empty resource is a no-op")
+		})
+	}
+}
+
+func TestNewWithClientCredentials_NilConfigFails(t *testing.T) {
+	t.Parallel()
+	_, err := client.NewWithClientCredentials(t.Context(), "http://lakekeeper.invalid", nil)
+	require.ErrorContains(t, err, "config must not be nil")
+}
+
+// Wrong credentials fail at construction, not on the first request.
+func TestNewWithClientCredentials_BadCredentialsFailEarly(t *testing.T) {
+	t.Parallel()
+	cfg := &clientcredentials.Config{
+		ClientID: "id", ClientSecret: "wrong",
+		TokenURL: testutil.FailingTokenEndpoint(t, http.StatusUnauthorized),
+	}
+
+	_, err := client.NewWithClientCredentials(t.Context(), "http://lakekeeper.invalid", cfg,
+		client.WithResource(testResource))
+
+	require.ErrorContains(t, err, "initial token fetch failed")
+}
+
+// A bad base URL fails before the token request.
+func TestNewWithClientCredentials_ChecksBaseURLBeforeFetchingToken(t *testing.T) {
+	t.Parallel()
+	tokenURL, tokens := testutil.TokenEndpoint(t, time.Hour)
+	cfg := &clientcredentials.Config{ClientID: "id", ClientSecret: "secret", TokenURL: tokenURL}
+
+	_, err := client.NewWithClientCredentials(t.Context(), "no-host", cfg)
+
+	require.ErrorContains(t, err, "host")
+	assert.Zero(t, tokens.Len())
+}

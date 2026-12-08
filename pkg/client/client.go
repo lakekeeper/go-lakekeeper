@@ -7,11 +7,13 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/apache/iceberg-go/catalog/rest"
 	"github.com/hashicorp/go-cleanhttp"
 	"github.com/hashicorp/go-retryablehttp"
+	"golang.org/x/oauth2/clientcredentials"
 
 	managementv1 "github.com/lakekeeper/go-lakekeeper/pkg/apis/management/v1"
 	"github.com/lakekeeper/go-lakekeeper/pkg/core"
@@ -83,11 +85,83 @@ func New(ctx context.Context, baseURL, token string, options ...Option) (*Client
 //
 // baseURL is the server root (https://host). A trailing /management/v1, with
 // or without a trailing slash, is trimmed, so BaseURL returns the root.
+//
+// It builds no token requests, so a non-empty WithResource fails
+// construction; use NewWithClientCredentials, or set the resource in the
+// AuthSource's own token requests.
 func NewWithAuthSource(ctx context.Context, baseURL string, as core.AuthSource, options ...Option) (*Client, error) {
 	if as == nil {
 		return nil, errors.New("auth source must not be nil")
 	}
+	root, settings, err := prepare(baseURL, options)
+	if err != nil {
+		return nil, err
+	}
+	if settings.resource != "" {
+		return nil, errors.New("WithResource applies only to NewWithClientCredentials: " +
+			"New and NewWithAuthSource send no token requests")
+	}
+	if err := as.Init(ctx); err != nil {
+		return nil, fmt.Errorf("init auth source: %w", err)
+	}
+	return newClient(ctx, root, as, settings)
+}
 
+// NewWithClientCredentials constructs a Client authenticated via the OAuth
+// 2.0 client-credentials flow that cfg describes, and fetches the first
+// token, so a wrong token URL or wrong credentials fail at construction.
+// The token is cached and refreshed before it expires.
+//
+// WithResource adds the resource parameter (RFC 8707) to every token
+// request. cfg is copied, never mutated. baseURL is treated as in
+// NewWithAuthSource.
+func NewWithClientCredentials(ctx context.Context, baseURL string, cfg *clientcredentials.Config, options ...Option) (*Client, error) {
+	if cfg == nil {
+		return nil, errors.New("client credentials config must not be nil")
+	}
+	root, settings, err := prepare(baseURL, options)
+	if err != nil {
+		return nil, err
+	}
+	copied := *cfg
+	if settings.resource != "" {
+		// Clone, so the caller's EndpointParams stay as they are.
+		params := make(url.Values, len(cfg.EndpointParams)+1)
+		for k, v := range cfg.EndpointParams {
+			params[k] = slices.Clone(v)
+		}
+		params.Set("resource", settings.resource)
+		copied.EndpointParams = params
+	}
+	as, err := core.NewClientCredentialsAuthSource(ctx, &copied, core.TokenKindAccess)
+	if err != nil {
+		return nil, err
+	}
+	return newClient(ctx, root, as, settings)
+}
+
+// prepare parses baseURL and applies the options: the checks every
+// constructor runs before it contacts anything.
+func prepare(baseURL string, options []Option) (*url.URL, settings, error) {
+	root, err := parseBaseURL(baseURL)
+	if err != nil {
+		return nil, settings{}, err
+	}
+	s := defaultSettings()
+	for _, opt := range options {
+		if opt == nil {
+			continue
+		}
+		if err := opt(&s); err != nil {
+			return nil, settings{}, err
+		}
+	}
+	return root, s, nil
+}
+
+// parseBaseURL trims a trailing /management/v1 and slashes from baseURL and
+// checks that it names a host.
+func parseBaseURL(baseURL string) (*url.URL, error) {
 	root := strings.TrimSuffix(strings.TrimRight(baseURL, "/"), managementPathPrefix)
 	parsed, err := url.Parse(strings.TrimRight(root, "/"))
 	if err != nil {
@@ -96,21 +170,12 @@ func NewWithAuthSource(ctx context.Context, baseURL string, as core.AuthSource, 
 	if parsed.Host == "" {
 		return nil, errors.New("base URL must include a host")
 	}
+	return parsed, nil
+}
 
-	if err := as.Init(ctx); err != nil {
-		return nil, fmt.Errorf("init auth source: %w", err)
-	}
-
-	settings := defaultSettings()
-	for _, opt := range options {
-		if opt == nil {
-			continue
-		}
-		if err := opt(&settings); err != nil {
-			return nil, err
-		}
-	}
-
+// newClient assembles the Client around a ready auth source and runs the
+// optional bootstrap.
+func newClient(ctx context.Context, parsed *url.URL, as core.AuthSource, settings settings) (*Client, error) {
 	cfg := managementv1.NewConfiguration()
 	cfg.UserAgent = defaultUserAgent
 	if settings.userAgent != "" {

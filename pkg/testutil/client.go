@@ -8,12 +8,14 @@ package testutil
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/lakekeeper/go-lakekeeper/pkg/client"
 )
@@ -56,6 +58,78 @@ func FailingTokenEndpoint(t *testing.T, status int) string {
 	}))
 	t.Cleanup(server.Close)
 	return server.URL
+}
+
+// TokenRequests records the form values of the token requests a
+// TokenEndpoint receives. It is safe for concurrent use.
+type TokenRequests struct {
+	mu    sync.Mutex
+	forms []url.Values
+}
+
+// Len returns how many token requests were received.
+func (r *TokenRequests) Len() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return len(r.forms)
+}
+
+// All returns the form values of every token request, oldest first.
+func (r *TokenRequests) All() []url.Values {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]url.Values(nil), r.forms...)
+}
+
+// Last returns the form values of the most recent token request. It fails
+// the test immediately if no request was received.
+func (r *TokenRequests) Last(t *testing.T) url.Values {
+	t.Helper()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if len(r.forms) == 0 {
+		t.Fatal("token endpoint received no request")
+	}
+	return r.forms[len(r.forms)-1]
+}
+
+// TokenEndpoint starts an OAuth token endpoint that grants every request and
+// returns its URL and a record of the requests' form values. Each response
+// carries a new access token ("token-1", "token-2", ...) of type Bearer.
+//
+// lifetime, rounded down to whole seconds, is sent as expires_in; under a
+// second sends none, so the token never expires. golang.org/x/oauth2 treats a
+// token as expired 10 seconds before its expiry, so a lifetime under 10
+// seconds makes every use of the token fetch a new one: use it to force a
+// second token request. The server is closed when the test ends.
+func TokenEndpoint(t *testing.T, lifetime time.Duration) (string, *TokenRequests) {
+	t.Helper()
+	reqs := &TokenRequests{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := r.ParseForm(); err != nil {
+			t.Errorf("TokenEndpoint: parse form: %v", err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		reqs.mu.Lock()
+		reqs.forms = append(reqs.forms, r.PostForm)
+		n := len(reqs.forms)
+		reqs.mu.Unlock()
+
+		resp := map[string]any{
+			"access_token": fmt.Sprintf("token-%d", n),
+			"token_type":   "Bearer",
+		}
+		if secs := int64(lifetime / time.Second); secs > 0 {
+			resp["expires_in"] = secs
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if err := json.NewEncoder(w).Encode(resp); err != nil {
+			t.Errorf("TokenEndpoint: write response: %v", err)
+		}
+	}))
+	t.Cleanup(server.Close)
+	return server.URL, reqs
 }
 
 // ServerMux starts a test server like NewServer and returns a *client.Client

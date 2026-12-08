@@ -139,7 +139,7 @@ var (
 // an interactive source (a browser login, say) that would start the login
 // just by creating a client. The first request fetches the first token.
 // Constructors that want configuration errors at construction, such as
-// lakekeeper.NewOAuthClientCredentials, fetch the first token themselves.
+// client.NewWithClientCredentials, fetch the first token themselves.
 func (as *TokenSourceAuthSource) Init(_ context.Context) error {
 	if as.TokenSource == nil {
 		return errors.New("TokenSourceAuthSource: TokenSource is nil")

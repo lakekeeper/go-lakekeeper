@@ -20,6 +20,10 @@ type Option func(*settings) error
 type settings struct {
 	userAgent string
 
+	// resource is sent as the resource parameter (RFC 8707) on every token
+	// request of NewWithClientCredentials; "" sends none.
+	resource string
+
 	// httpClient, if set, is a copy of the client given to WithHTTPClient,
 	// with a nil Transport resolved to http.DefaultTransport.
 	httpClient *http.Client
@@ -48,6 +52,23 @@ func defaultSettings() settings {
 func WithUserAgent(userAgent string) Option {
 	return func(s *settings) error {
 		s.userAgent = userAgent
+		return nil
+	}
+}
+
+// WithResource sets the resource indicator (RFC 8707) that
+// NewWithClientCredentials sends as the resource parameter on every token
+// request: the Lakekeeper server URL, or a token audience URN that the
+// identity provider defines. It asks the identity provider for a token bound
+// to that resource. Identity providers without resource indicators ignore
+// it. An empty resource sends none, so the option is a no-op.
+//
+// It replaces a resource already in the config's EndpointParams. New and
+// NewWithAuthSource send no token requests, so a non-empty resource fails
+// their construction.
+func WithResource(resource string) Option {
+	return func(s *settings) error {
+		s.resource = resource
 		return nil
 	}
 }

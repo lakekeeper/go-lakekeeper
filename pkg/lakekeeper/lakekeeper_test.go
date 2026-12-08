@@ -170,3 +170,19 @@ func TestNewOAuthClientCredentialsFailsEarly(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "initial token fetch failed")
 }
+
+// TestNewOAuthClientCredentialsSendsResource confirms umbrella callers can
+// ask for a token bound to the server with WithResource.
+func TestNewOAuthClientCredentialsSendsResource(t *testing.T) {
+	t.Parallel()
+
+	tokenURL, tokens := testutil.TokenEndpoint(t, time.Hour)
+
+	_, err := lakekeeper.NewOAuthClientCredentials(t.Context(), "http://lakekeeper.invalid", tokenURL, "id", "secret",
+		[]string{"lakekeeper"}, lakekeeper.WithResource("https://lakekeeper.example.com"))
+
+	require.NoError(t, err)
+	form := tokens.Last(t)
+	assert.Equal(t, "https://lakekeeper.example.com", form.Get("resource"))
+	assert.Equal(t, "lakekeeper", form.Get("scope"))
+}

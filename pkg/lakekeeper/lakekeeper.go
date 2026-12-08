@@ -15,9 +15,11 @@
 //
 // What it re-exports:
 //
-//   - Client + constructors and client Options, APIError and WrapAPIError
-//     from pkg/client, plus two convenience constructors of its own
-//     (NewOAuthClientCredentials, NewK8sServiceAccount)
+//   - Client + constructors (New, NewWithAuthSource,
+//     NewWithClientCredentials) and client Options (WithResource,
+//     WithHTTPClient, …), APIError and WrapAPIError from pkg/client, plus two
+//     convenience constructors of its own (NewOAuthClientCredentials,
+//     NewK8sServiceAccount)
 //   - CallOption, WithProject and WithBreakGlass, and every façade
 //     …Options type (e.g. ListWarehousesOptions, ListRolesOptions,
 //     GetServerAccessOptions, PredefinedPoliciesOptions)
@@ -57,11 +59,14 @@ import (
 )
 
 // NewOAuthClientCredentials constructs a Client authenticated via the OAuth
-// 2.0 client-credentials flow. Tokens are cached and refreshed before expiry
-// by the underlying golang.org/x/oauth2 stack — no manual ticker required.
+// 2.0 client-credentials flow, and fetches the first token, so a wrong token
+// URL or wrong credentials fail here. Tokens are cached and refreshed before
+// expiry by the underlying golang.org/x/oauth2 stack — no manual ticker
+// required. It builds the config and calls NewWithClientCredentials.
 //
 // scopes may be empty; pass each scope as a separate argument
-// (`"lakekeeper", "openid"`) to avoid space-splitting confusion.
+// (`"lakekeeper", "openid"`) to avoid space-splitting confusion. To ask for a
+// token bound to the server (RFC 8707), pass WithResource.
 func NewOAuthClientCredentials(ctx context.Context, baseURL, tokenURL, clientID, clientSecret string, scopes []string, options ...client.Option) (*client.Client, error) {
 	cfg := &clientcredentials.Config{
 		ClientID:     clientID,
@@ -69,11 +74,7 @@ func NewOAuthClientCredentials(ctx context.Context, baseURL, tokenURL, clientID,
 		TokenURL:     tokenURL,
 		Scopes:       scopes,
 	}
-	as, err := core.NewClientCredentialsAuthSource(ctx, cfg, core.TokenKindAccess)
-	if err != nil {
-		return nil, err
-	}
-	return client.NewWithAuthSource(ctx, baseURL, as, options...)
+	return client.NewWithClientCredentials(ctx, baseURL, cfg, options...)
 }
 
 // NewK8sServiceAccount constructs a Client authenticated via the projected
@@ -190,17 +191,19 @@ const (
 var ErrUnsupported = client.ErrUnsupported
 
 var (
-	New                  = client.New
-	NewWithAuthSource    = client.NewWithAuthSource
-	WithUserAgent        = client.WithUserAgent
-	WithHTTPClient       = client.WithHTTPClient
-	WithoutRetries       = client.WithoutRetries
-	WithRetryMax         = client.WithRetryMax
-	WithRetryWait        = client.WithRetryWait
-	WithCheckRetry       = client.WithCheckRetry
-	WithBackoff          = client.WithBackoff
-	WithErrorHandler     = client.WithErrorHandler
-	WithInitialBootstrap = client.WithInitialBootstrap
+	New                      = client.New
+	NewWithAuthSource        = client.NewWithAuthSource
+	NewWithClientCredentials = client.NewWithClientCredentials
+	WithUserAgent            = client.WithUserAgent
+	WithResource             = client.WithResource
+	WithHTTPClient           = client.WithHTTPClient
+	WithoutRetries           = client.WithoutRetries
+	WithRetryMax             = client.WithRetryMax
+	WithRetryWait            = client.WithRetryWait
+	WithCheckRetry           = client.WithCheckRetry
+	WithBackoff              = client.WithBackoff
+	WithErrorHandler         = client.WithErrorHandler
+	WithInitialBootstrap     = client.WithInitialBootstrap
 
 	SupportedVersions = client.SupportedVersions
 
