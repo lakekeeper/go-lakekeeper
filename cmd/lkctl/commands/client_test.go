@@ -175,6 +175,18 @@ func TestNewClientOAuth2SendsResource(t *testing.T) {
 	assert.Equal(t, "https://lakekeeper.example.com", tokens.Last(t).Get("resource"))
 }
 
+// Identity providers without resource indicators ignore the parameter, so
+// a typo in --resource fails here, before the token request.
+func TestNewClientOAuth2RejectsInvalidResource(t *testing.T) {
+	t.Parallel()
+	tokenURL, tokens := testutil.TokenEndpoint(t, time.Hour)
+
+	_, err := newClient(t.Context(), oauth2Options(t, tokenURL, "lakekeeper.example.com"))
+
+	require.ErrorContains(t, err, `resource "lakekeeper.example.com" must be an absolute URI`)
+	assert.Zero(t, tokens.Len())
+}
+
 func TestNewClientOAuth2OmitsEmptyResource(t *testing.T) {
 	t.Parallel()
 	tokenURL, tokens := testutil.TokenEndpoint(t, time.Hour)

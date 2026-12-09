@@ -2,7 +2,10 @@ package client
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/hashicorp/go-retryablehttp"
@@ -63,16 +66,24 @@ func WithUserAgent(userAgent string) Option {
 // to that resource. Identity providers without resource indicators ignore
 // it. An empty resource sends none, so the option is a no-op.
 //
+// A non-empty resource must be an absolute URI without a fragment (RFC 8707,
+// section 2); any other fails construction, so that a typo fails even
+// against an identity provider that ignores the parameter.
+//
 // It replaces a resource already in the config's EndpointParams. New and
 // NewWithAuthSource send no token requests, so a non-empty resource fails
 // their construction.
 func WithResource(resource string) Option {
-        return func(s *settings) error {
-                if u, err := url.Parse(resource); resource != "" && (err != nil || !u.IsAbs() || u.Fragment != "") {
-                        return fmt.Errorf("resource %q must be an absolute URI without a fragment (RFC 8707)", resource)
-                }
-        }
+	return func(s *settings) error {
+		// A "#" can only start a fragment; url.Parse drops an empty one.
+		if u, err := url.Parse(resource); resource != "" && (err != nil || !u.IsAbs() || strings.Contains(resource, "#")) {
+			return fmt.Errorf("resource %q must be an absolute URI without a fragment (RFC 8707)", resource)
+		}
+		s.resource = resource
+		return nil
+	}
 }
+
 // WithHTTPClient supplies the HTTP client whose settings the SDK builds on.
 //
 // The client's Transport becomes the base transport under the SDK's auth

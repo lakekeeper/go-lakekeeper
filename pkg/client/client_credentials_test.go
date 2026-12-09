@@ -146,6 +146,50 @@ func TestNewWithClientCredentials_ResourceInConfig(t *testing.T) {
 	}
 }
 
+// A resource must be an absolute URI without a fragment (RFC 8707, section
+// 2). An invalid one fails construction before the first token request.
+func TestNewWithClientCredentials_RejectsInvalidResource(t *testing.T) {
+	t.Parallel()
+	for name, resource := range map[string]string{
+		"relative":       "lakekeeper",
+		"path only":      "/catalog",
+		"fragment":       "https://lakekeeper.example.com#catalog",
+		"empty fragment": "https://lakekeeper.example.com#",
+		"unparsable":     "https://[::1",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			tokenURL, tokens := testutil.TokenEndpoint(t, time.Hour)
+
+			_, err := client.NewWithClientCredentials(t.Context(), "http://lakekeeper.invalid",
+				credentials(tokenURL), client.WithResource(resource))
+
+			require.ErrorContains(t, err, "must be an absolute URI without a fragment")
+			assert.Zero(t, tokens.Len())
+		})
+	}
+}
+
+// A URL with a path and query, and a URN, are absolute URIs.
+func TestNewWithClientCredentials_AcceptsAbsoluteURIResource(t *testing.T) {
+	t.Parallel()
+	for name, resource := range map[string]string{
+		"URL with path and query": "https://lakekeeper.example.com/catalog?tenant=a",
+		"URN":                     "urn:example:lakekeeper",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			tokenURL, tokens := testutil.TokenEndpoint(t, time.Hour)
+
+			_, err := client.NewWithClientCredentials(t.Context(), "http://lakekeeper.invalid",
+				credentials(tokenURL), client.WithResource(resource))
+
+			require.NoError(t, err)
+			assert.Equal(t, []string{resource}, tokens.Last(t)["resource"])
+		})
+	}
+}
+
 // New and NewWithAuthSource send no token requests, so a resource would be
 // silently dropped: they reject it.
 func TestNew_RejectsResource(t *testing.T) {
