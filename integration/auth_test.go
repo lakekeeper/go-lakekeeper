@@ -14,6 +14,8 @@ package integration
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -253,8 +255,11 @@ func TestIntegrationCatalogV1_RefreshesExpiredToken(t *testing.T) {
 	assert.NotEqual(t, first, rec.last(), "the request after expiry must carry the new token")
 }
 
-// The test realm's Keycloak accepts a token request with a resource
-// indicator (RFC 8707), and the server accepts the token it issues.
+// The test realm's Keycloak binds the token to the resource indicator
+// (RFC 8707), the server URL: it becomes the token's only audience. The
+// server accepts that audience, so the token still works. An identity
+// provider that ignores the parameter issues a token that works too, so only
+// the aud check shows that the token is bound.
 func TestIntegrationOAuthClientCredentials_Resource(t *testing.T) {
 	t.Parallel()
 
@@ -270,9 +275,35 @@ func TestIntegrationOAuthClientCredentials_Resource(t *testing.T) {
 	)
 	require.NoError(t, err)
 
+	token, err := c.AuthSource().GetToken(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, []string{baseURL}, tokenAudience(t, token))
+
 	got, err := c.Users.Whoami(t.Context())
 	require.NoError(t, err)
 	want, err := sharedClient.Users.Whoami(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, want.GetId(), got.GetId())
+}
+
+// tokenAudience returns the aud claim of a JWT, without verifying it. RFC
+// 7519 allows a single audience as a string; Keycloak sends one that way.
+func tokenAudience(t *testing.T, token string) []string {
+	t.Helper()
+	parts := strings.Split(token, ".")
+	require.Len(t, parts, 3, "a JWT has three parts")
+	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
+	require.NoError(t, err)
+	var claims struct {
+		Aud json.RawMessage `json:"aud"`
+	}
+	require.NoError(t, json.Unmarshal(payload, &claims))
+
+	var aud []string
+	if json.Unmarshal(claims.Aud, &aud) == nil {
+		return aud
+	}
+	var one string
+	require.NoError(t, json.Unmarshal(claims.Aud, &one), "aud is a string or an array of strings")
+	return []string{one}
 }
