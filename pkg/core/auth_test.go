@@ -169,6 +169,39 @@ func TestTokenSourceAuthSource_BearerScheme(t *testing.T) {
 	}
 }
 
+// An access token of another type, such as a DPoP-bound token, would fail
+// at the server as a Bearer token, so the auth source refuses it. The
+// token_type describes the access token, so it does not matter for the
+// ID token.
+func TestTokenSourceAuthSource_UnknownTokenType(t *testing.T) {
+	t.Parallel()
+
+	for _, tokenType := range []string{"DPoP", "MAC", "PoP"} {
+		t.Run("access token, token_type="+tokenType, func(t *testing.T) {
+			t.Parallel()
+			as := TokenSourceAuthSource{TokenSource: &stubTokenSource{
+				token: &oauth2.Token{AccessToken: "abc", TokenType: tokenType},
+			}}
+			_, _, err := as.Header(context.Background())
+			require.ErrorContains(t, err, tokenType)
+			_, err = as.GetToken(context.Background())
+			require.ErrorContains(t, err, tokenType)
+		})
+	}
+
+	t.Run("ID token, token_type=DPoP", func(t *testing.T) {
+		t.Parallel()
+		idToken := jwttest.Unsigned(t, map[string]any{"exp": time.Now().Add(time.Hour).Unix()})
+		as := TokenSourceAuthSource{
+			TokenSource: &stubTokenSource{token: withIDToken(&oauth2.Token{AccessToken: "access", TokenType: "DPoP"}, idToken)},
+			TokenKind:   TokenKindID,
+		}
+		_, value, err := as.Header(context.Background())
+		require.NoError(t, err)
+		assert.Equal(t, "Bearer "+idToken, value)
+	})
+}
+
 func withIDToken(tok *oauth2.Token, idToken string) *oauth2.Token {
 	return tok.WithExtra(map[string]any{"id_token": idToken})
 }

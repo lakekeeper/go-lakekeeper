@@ -171,6 +171,7 @@ func (as *TokenSourceAuthSource) Header(_ context.Context) (string, string, erro
 	// Always Bearer: token_type describes the token response, not the scheme
 	// Lakekeeper expects. Token exchange (RFC 8693) returns "N_A" for issued
 	// tokens that are not access tokens, and Lakekeeper accepts only Bearer.
+	// token() refuses access tokens of other types.
 	return "Authorization", "Bearer " + tok, nil
 }
 
@@ -181,6 +182,15 @@ func (as *TokenSourceAuthSource) GetToken(_ context.Context) (string, error) {
 		return "", fmt.Errorf("failed to get token: %w", err)
 	}
 	return tok, nil
+}
+
+// sendsAsBearer reports whether an access token of the token_type tokenType
+// may be sent with the Bearer scheme: a Bearer token, a token response that
+// gives no type, or a token exchange result that is no access token ("N_A",
+// RFC 8693, section 2.2.1). Another type, such as a DPoP-bound token, needs
+// a scheme or proof that Lakekeeper does not accept.
+func sendsAsBearer(tokenType string) bool {
+	return tokenType == "" || strings.EqualFold(tokenType, "Bearer") || strings.EqualFold(tokenType, "N_A")
 }
 
 // idTokenExpiryMargin is how long an ID token must still be valid to be
@@ -199,6 +209,10 @@ func (as *TokenSourceAuthSource) token() (string, error) {
 	}
 	switch as.TokenKind {
 	case TokenKindAccess:
+		if !sendsAsBearer(t.TokenType) {
+			return "", fmt.Errorf("TokenSourceAuthSource: the access token has token_type %q; "+
+				"Lakekeeper accepts only Bearer tokens", t.TokenType)
+		}
 		return t.AccessToken, nil
 	case TokenKindID:
 		idToken, exp, err := idTokenOf(t)

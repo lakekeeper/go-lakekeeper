@@ -607,9 +607,13 @@ new `grant_type=client_credentials` request with the client ID and secret
 to the identity provider's token endpoint and caches the result. The [authentication diagram](AUTHENTICATION.md#overview) shows
 where this happens in a request.
 
-The header always uses the `Bearer` scheme, whatever the token response's
-`token_type` says: token exchange (RFC 8693) returns `N_A` for tokens that
-are not access tokens, and Lakekeeper accepts only `Bearer`.
+The header always uses the `Bearer` scheme: token exchange (RFC 8693)
+returns `token_type` `N_A` for tokens that are not access tokens, and
+Lakekeeper accepts only `Bearer`. An access token whose `token_type` is
+neither `Bearer` (in any case), `N_A` nor empty, such as a DPoP-bound
+token, is an error rather than a request the server would reject. The
+`token_type` describes the access token, so it does not matter when the
+ID token is sent.
 
 **Which token is sent.** `TokenKind` selects the token from the token
 response: `core.TokenKindAccess` (the default) or `core.TokenKindID`, for identity
