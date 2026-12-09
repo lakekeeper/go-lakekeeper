@@ -3,14 +3,14 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "Authentication: auth sources, construction and requests",
-    "output": ".archify/architecture-authentication-20261209-141329/authentication.html",
+    "output": ".archify/architecture-authentication-20261209-150941/authentication.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:lakekeeper/go-lakekeeper.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "28f2d171c857de046f9cc15f9c23c52d9925516b"
+      "revision": "074f2dc090d3c3b8a5e2d307929f81696e243cee"
     },
     "legend": {
       "entries": {
