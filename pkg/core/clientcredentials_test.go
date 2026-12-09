@@ -180,3 +180,78 @@ func TestNewClientCredentialsAuthSource_IDToken(t *testing.T) {
 		assert.Contains(t, err.Error(), "unknown TokenKind")
 	})
 }
+
+// hangingTokenEndpoint starts a token endpoint that answers the first
+// `answered` requests with a token valid for 1 s, inside the refresh window,
+// and then never answers: its handler returns only when the client gives up
+// or the test ends.
+func hangingTokenEndpoint(t *testing.T, answered int32) *clientcredentials.Config {
+	t.Helper()
+	var fetches atomic.Int32
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if fetches.Add(1) > answered {
+			select {
+			case <-r.Context().Done():
+			case <-release:
+			}
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"access_token": "token", "token_type": "Bearer", "expires_in": 1,
+		})
+	}))
+	t.Cleanup(srv.Close)
+	// Registered after srv.Close, so it runs first: Close waits for handlers.
+	t.Cleanup(func() { close(release) })
+	return &clientcredentials.Config{ClientID: "id", ClientSecret: "secret", TokenURL: srv.URL}
+}
+
+// Without an oauth2.HTTPClient in ctx, NewClientCredentialsAuthSource bounds
+// every token fetch with defaultTokenFetchTimeout, so a token endpoint that
+// never answers fails the fetch with a transient error instead of blocking
+// every request. Not parallel: it shortens the package-level timeout.
+func TestNewClientCredentialsAuthSource_DefaultTimeout(t *testing.T) {
+	saved := defaultTokenFetchTimeout
+	defaultTokenFetchTimeout = 200 * time.Millisecond
+	t.Cleanup(func() { defaultTokenFetchTimeout = saved })
+
+	// requireWithin fails the test when f does not return within 5 s.
+	requireWithin := func(t *testing.T, f func() error) error {
+		t.Helper()
+		done := make(chan error, 1)
+		go func() { done <- f() }()
+		select {
+		case err := <-done:
+			return err
+		case <-time.After(5 * time.Second):
+			require.FailNow(t, "the token fetch is not bounded")
+			return nil
+		}
+	}
+
+	t.Run("bounds a refresh", func(t *testing.T) {
+		cfg := hangingTokenEndpoint(t, 1)
+		as, err := NewClientCredentialsAuthSource(context.Background(), cfg, TokenKindAccess)
+		require.NoError(t, err)
+
+		err = requireWithin(t, func() error {
+			_, _, err := as.Header(context.Background())
+			return err
+		})
+		require.Error(t, err)
+		assert.True(t, (&AuthSourceError{Err: err}).Transient(), "a timeout is transient: %v", err)
+	})
+
+	t.Run("bounds the first fetch with a ctx without deadline", func(t *testing.T) {
+		cfg := hangingTokenEndpoint(t, 0)
+		err := requireWithin(t, func() error {
+			_, err := NewClientCredentialsAuthSource(context.Background(), cfg, TokenKindAccess)
+			return err
+		})
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "initial token fetch failed")
+		assert.True(t, (&AuthSourceError{Err: err}).Transient(), "a timeout is transient: %v", err)
+	})
+}
