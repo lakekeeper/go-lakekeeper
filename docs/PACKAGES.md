@@ -570,6 +570,8 @@ The lower-level shape, when you need to pass a pre-built `oauth2.TokenSource`
 
 ```go
 import (
+    "context"
+
     "golang.org/x/oauth2/clientcredentials"
 
     "github.com/lakekeeper/go-lakekeeper/pkg/client"
@@ -577,7 +579,9 @@ import (
 )
 
 cfg := &clientcredentials.Config{ /* … */ }
-ts := cfg.TokenSource(ctx)
+// The token source keeps this context for every later fetch: it must outlive
+// the client. context.WithoutCancel keeps its values without its deadline.
+ts := cfg.TokenSource(context.WithoutCancel(ctx))
 // Optional: fetch the first token now, so a wrong token URL or wrong
 // credentials fail here rather than on the first request.
 if _, err := ts.Token(); err != nil {
@@ -592,7 +596,10 @@ so an interactive source (a browser login, say) does not start a login
 just because a client is created. `core.NewClientCredentialsAuthSource`
 builds a client-credentials `TokenSourceAuthSource` and fetches its first
 token, so a wrong token URL or wrong credentials still fail at
-construction; `lakekeeper.NewOAuthClientCredentials` and `lkctl` use it. `Header` asks the token
+construction; `lakekeeper.NewOAuthClientCredentials` and `lkctl` use it.
+Its `ctx` bounds that first fetch only: later fetches keep the context's
+values (such as an HTTP client set with `oauth2.HTTPClient`) but not its
+deadline or cancellation, so the client keeps working after `ctx` ends. `Header` asks the token
 source for a token on every request. With the
 standard client credentials token source, `golang.org/x/oauth2` returns
 the cached token until it is about 10 seconds from expiry, then sends a

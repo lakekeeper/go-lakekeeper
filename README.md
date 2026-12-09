@@ -115,6 +115,8 @@ func main() {
         Scopes:       []string{"lakekeeper"},
     }
 
+    // The token source keeps this context for every later fetch, so it must
+    // outlive the client.
     as := &core.TokenSourceAuthSource{TokenSource: cfg.TokenSource(ctx)}
     c, err := client.NewWithAuthSource(ctx, "http://localhost:8181", as,
         client.WithInitialBootstrap(true, true, core.Ptr(managementv1.USERTYPE_APPLICATION)),

@@ -54,6 +54,13 @@ type (
 	// TokenSource; for the standard sources that is `oauth2.ReuseTokenSource`,
 	// which is goroutine-safe and refreshes ~10 seconds before stated expiry
 	// without any custom timer.
+	//
+	// A token source keeps the context it was built with, such as the ctx of
+	// (*clientcredentials.Config).TokenSource(ctx), for every later fetch.
+	// Build it with a context that outlives the client: once that context is
+	// cancelled or past its deadline, every request fails. To keep only the
+	// context's values, pass context.WithoutCancel(ctx), as
+	// NewClientCredentialsAuthSource does.
 	TokenSourceAuthSource struct {
 		TokenSource oauth2.TokenSource
 
@@ -127,13 +134,29 @@ func (as *TokenSourceAuthSource) Init(_ context.Context) error {
 // NewClientCredentialsAuthSource returns a TokenSourceAuthSource for the
 // OAuth 2.0 client-credentials flow and fetches its first token, so a wrong
 // token URL or wrong credentials fail here rather than on the first request.
-// The token source caches the token and refreshes it before it expires.
+// The token source caches the token and fetches a new one before it expires.
+//
+// ctx bounds the first fetch only. Later fetches use ctx's values, such as
+// an HTTP client set with the oauth2.HTTPClient key, but not its deadline or
+// cancellation, so the auth source keeps working after ctx ends.
 func NewClientCredentialsAuthSource(ctx context.Context, cfg *clientcredentials.Config) (*TokenSourceAuthSource, error) {
-	as := &TokenSourceAuthSource{TokenSource: cfg.TokenSource(ctx)}
-	if _, err := as.GetToken(ctx); err != nil {
+	first, err := cfg.Token(ctx)
+	if err != nil {
 		return nil, fmt.Errorf("initial token fetch failed (check token URL and credentials): %w", err)
 	}
-	return as, nil
+	fetch := clientCredentialsFetch{ctx: context.WithoutCancel(ctx), cfg: cfg}
+	return &TokenSourceAuthSource{TokenSource: oauth2.ReuseTokenSource(first, fetch)}, nil
+}
+
+// clientCredentialsFetch fetches a new client-credentials token on every call.
+// It holds a context because oauth2.TokenSource.Token takes none.
+type clientCredentialsFetch struct {
+	ctx context.Context
+	cfg *clientcredentials.Config
+}
+
+func (f clientCredentialsFetch) Token() (*oauth2.Token, error) {
+	return f.cfg.Token(f.ctx)
 }
 
 // Header returns the Authorization header carrying the token TokenKind

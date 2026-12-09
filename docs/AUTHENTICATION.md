@@ -134,6 +134,8 @@ its first token in one call:
 
 ```go
 import (
+    "context"
+
     "golang.org/x/oauth2/clientcredentials"
 
     "github.com/lakekeeper/go-lakekeeper/pkg/client"
@@ -141,7 +143,9 @@ import (
 )
 
 cfg := &clientcredentials.Config{ /* ... */ }
-ts := cfg.TokenSource(ctx)
+// The token source keeps this context for every later fetch: it must outlive
+// the client. context.WithoutCancel keeps its values without its deadline.
+ts := cfg.TokenSource(context.WithoutCancel(ctx))
 // Optional: fetch the first token now, so a wrong token URL or wrong
 // credentials fail here rather than on the first request.
 if _, err := ts.Token(); err != nil {
