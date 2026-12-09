@@ -173,20 +173,30 @@ refreshes before the ID token expires, and fails at construction when the
 response has no ID token. See
 [PACKAGES.md](PACKAGES.md#tokensourceauthsource--oauth-2-token-sources).
 
-**Set a timeout for the token endpoint.** While the token source fetches a
-token, every other request waits for it: the cache holds a lock, and the
-fetch does not use the request's context. By default `golang.org/x/oauth2`
-uses `http.DefaultClient`, which has no timeout, so a token endpoint that
-never answers blocks every request. Pass an HTTP client with a timeout in
-the context the token source is built with:
+**Timeouts for the token endpoint.** A request that needs a new token
+waits for the fetch only until its own context is done, then fails with
+that context's error and is not retried. Concurrent requests share one
+fetch, which keeps running after they stop waiting; its token serves later
+requests. The fetch itself is bounded only by its HTTP client.
+
+`core.NewClientCredentialsAuthSource` bounds every fetch, the first
+included, with a 30 second timeout when its context carries no HTTP client.
+`lkctl` and `lakekeeper.NewOAuthClientCredentials` use it, so they get this
+default. A fetch that times out is transient, so the client retries the
+request. For another timeout or transport, pass an HTTP client in the
+context; it is used unchanged for every fetch:
 
 ```go
-ctx = context.WithValue(ctx, oauth2.HTTPClient, &http.Client{Timeout: 30 * time.Second})
+ctx = context.WithValue(ctx, oauth2.HTTPClient, &http.Client{Timeout: 10 * time.Second})
 as, err := core.NewClientCredentialsAuthSource(ctx, cfg, core.TokenKindAccess)
 ```
 
-`NewClientCredentialsAuthSource` keeps that HTTP client for every later
-fetch. `lkctl` and `lakekeeper.NewOAuthClientCredentials` use the default.
+A token source you build yourself, such as `cfg.TokenSource(ctx)`, has no
+default: `golang.org/x/oauth2` uses `http.DefaultClient`, which has no
+timeout. Requests still stop waiting at their own context, but a token
+endpoint that never answers keeps the fetch open, and every request that
+needs a token waits for it until its context is done. Put an HTTP client
+with a timeout in the context the token source is built with, as above.
 
 ## Static access token
 

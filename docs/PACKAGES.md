@@ -599,13 +599,28 @@ token, so a wrong token URL or wrong credentials still fail at
 construction; `lakekeeper.NewOAuthClientCredentials` and `lkctl` use it.
 Its `ctx` bounds that first fetch only: later fetches keep the context's
 values (such as an HTTP client set with `oauth2.HTTPClient`) but not its
-deadline or cancellation, so the client keeps working after `ctx` ends. `Header` asks the token
+deadline or cancellation, so the client keeps working after `ctx` ends.
+When `ctx` carries no `oauth2.HTTPClient`, every fetch, the first
+included, uses an HTTP client with a 30 second timeout; an
+`*http.Client` set with `oauth2.HTTPClient` is used unchanged instead. A
+token source you build yourself has no such default (see
+[AUTHENTICATION.md](AUTHENTICATION.md#oauth2-client-credentials)).
+`Header` asks the token
 source for a token on every request. With the
 standard client credentials token source, `golang.org/x/oauth2` returns
 the cached token until it is about 10 seconds from expiry, then sends a
 new `grant_type=client_credentials` request with the client ID and secret
 to the identity provider's token endpoint and caches the result. The [authentication diagram](AUTHENTICATION.md#overview) shows
 where this happens in a request.
+
+When the token source must fetch, `Header` and `GetToken` wait only until
+their `ctx` is done, then return its error, which is not transient, so the
+client does not retry the request. Concurrent callers share one fetch
+(`golang.org/x/sync/singleflight`); it keeps running after they stop
+waiting, and its result serves later callers. `AuthRoundTripper` passes
+the request's context, and so does the catalog's auth manager, so every
+Management API and catalog request stops waiting at its own context. Use
+a `TokenSourceAuthSource` by pointer; do not copy it after first use.
 
 The header always uses the `Bearer` scheme: token exchange (RFC 8693)
 returns `token_type` `N_A` for tokens that are not access tokens, and
