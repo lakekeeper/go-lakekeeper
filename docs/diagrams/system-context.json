@@ -84,7 +84,7 @@
       "size": [150, 64],
       "sources": [
         { "path": "pkg/client/client.go", "line": 173, "end_line": 205, "label": "CatalogV1 delegates to iceberg-go" },
-        { "path": "pkg/client/client.go", "line": 280, "end_line": 294, "label": "catalog asks the auth source for its header" },
+        { "path": "pkg/client/client.go", "line": 280, "end_line": 296, "label": "catalog asks the auth source for its header" },
         { "path": "go.mod", "line": 8, "end_line": 8, "label": "iceberg-go dependency" }
       ]
     },
@@ -108,7 +108,7 @@
       "pos": [730, 380],
       "size": [150, 64],
       "sources": [
-        { "path": "pkg/core/auth.go", "line": 216, "end_line": 254, "label": "auth source asks its token source for a token" },
+        { "path": "pkg/core/auth.go", "line": 249, "end_line": 296, "label": "auth source asks its token source for a token" },
         { "path": "pkg/lakekeeper/lakekeeper.go", "line": 59, "end_line": 77, "label": "NewOAuthClientCredentials: first token fetch" },
         { "path": "docker-compose.yml", "line": 274, "end_line": 288, "label": "Keycloak in the compose stack" }
       ]

@@ -116,8 +116,8 @@
         },
         {
           "path": "pkg/client/client.go",
-          "line": 296,
-          "end_line": 308,
+          "line": 298,
+          "end_line": 310,
           "label": "auth source errors retried only when transient"
         },
         {

@@ -58,7 +58,7 @@
       "pos": [40, 480],
       "size": [200, 64],
       "sources": [
-        { "path": "pkg/core/auth.go", "line": 36, "end_line": 47, "label": "AuthSource interface" }
+        { "path": "pkg/core/auth.go", "line": 38, "end_line": 49, "label": "AuthSource interface" }
       ]
     },
     {
@@ -85,7 +85,7 @@
       "sources": [
         { "path": "pkg/lakekeeper/lakekeeper.go", "line": 66, "end_line": 75, "label": "client-credentials config, first token" },
         { "path": "cmd/lkctl/commands/client.go", "line": 142, "end_line": 150, "label": "lkctl oauth2 mode, first token" },
-        { "path": "pkg/core/auth.go", "line": 135, "end_line": 163, "label": "NewClientCredentialsAuthSource, first token" }
+        { "path": "pkg/core/auth.go", "line": 149, "end_line": 187, "label": "NewClientCredentialsAuthSource, 30 s timeout" }
       ]
     },
     {
@@ -97,9 +97,9 @@
       "pos": [800, 200],
       "size": [220, 64],
       "sources": [
-        { "path": "pkg/core/auth.go", "line": 64, "end_line": 84, "label": "wraps an oauth2.TokenSource" },
-        { "path": "pkg/core/auth.go", "line": 123, "end_line": 133, "label": "Init checks the token source is set" },
-        { "path": "pkg/core/auth.go", "line": 179, "end_line": 189, "label": "Header: always Bearer" }
+        { "path": "pkg/core/auth.go", "line": 74, "end_line": 98, "label": "wraps an oauth2.TokenSource" },
+        { "path": "pkg/core/auth.go", "line": 137, "end_line": 147, "label": "Init checks the token source is set" },
+        { "path": "pkg/core/auth.go", "line": 205, "end_line": 266, "label": "Header: Bearer; waits only until ctx is done" }
       ]
     },
     {
@@ -111,9 +111,9 @@
       "pos": [800, 340],
       "size": [220, 64],
       "sources": [
-        { "path": "pkg/core/auth.go", "line": 97, "end_line": 99, "label": "fixed Token" },
-        { "path": "pkg/core/auth.go", "line": 257, "end_line": 263, "label": "Init rejects empty token" },
-        { "path": "pkg/core/auth.go", "line": 265, "end_line": 267, "label": "Header" }
+        { "path": "pkg/core/auth.go", "line": 111, "end_line": 113, "label": "fixed Token" },
+        { "path": "pkg/core/auth.go", "line": 298, "end_line": 305, "label": "Init rejects empty token" },
+        { "path": "pkg/core/auth.go", "line": 307, "end_line": 309, "label": "Header" }
       ]
     },
     {
@@ -125,9 +125,9 @@
       "pos": [800, 480],
       "size": [220, 64],
       "sources": [
-        { "path": "pkg/core/auth.go", "line": 15, "end_line": 19, "label": "default token path" },
-        { "path": "pkg/core/auth.go", "line": 274, "end_line": 284, "label": "Init reads the token file" },
-        { "path": "pkg/core/auth.go", "line": 306, "end_line": 312, "label": "Header re-reads the file" }
+        { "path": "pkg/core/auth.go", "line": 17, "end_line": 21, "label": "default token path" },
+        { "path": "pkg/core/auth.go", "line": 315, "end_line": 326, "label": "Init reads the token file" },
+        { "path": "pkg/core/auth.go", "line": 348, "end_line": 354, "label": "Header re-reads the file" }
       ]
     },
     {
@@ -175,7 +175,7 @@
     { "id": "init-oauth", "from": "construct", "to": "oauth", "label": "Init: token source set", "variant": "security" },
     { "id": "init-token", "from": "construct", "to": "token", "label": "Init: token not empty", "variant": "security" },
     { "id": "init-k8s", "from": "construct", "to": "k8s", "label": "Init: file readable", "variant": "security" },
-    { "id": "oauth-idp", "from": "oauth", "to": "idp", "label": "token request" },
+    { "id": "oauth-idp", "from": "oauth", "to": "idp", "label": "token request, 30 s timeout" },
     {
       "id": "lkctl-idp",
       "from": "lkctl",
@@ -227,7 +227,9 @@
       "title": "Header on every request",
       "items": [
         "AuthRoundTripper calls Header on every attempt, retries included, and keeps a header the caller already set.",
-        "All three send the Bearer scheme. OAuth2 fetches a token on the first request if none is cached and reuses it until it expires, the static token never changes, and the Kubernetes token file is re-read each time."
+        "All three send the Bearer scheme. OAuth2 fetches a token on the first request if none is cached and reuses it until it expires, the static token never changes, and the Kubernetes token file is re-read each time.",
+        "When OAuth2 must fetch, a request waits for the token only until its context is done, then fails without a retry. Concurrent requests share one fetch, which keeps running and serves later requests.",
+        "NewClientCredentialsAuthSource, used by lkctl and lakekeeper.NewOAuthClientCredentials, bounds each fetch with a 30 s timeout unless its ctx sets an HTTP client with oauth2.HTTPClient; a timeout is transient, so the request is retried."
       ]
     },
     {
