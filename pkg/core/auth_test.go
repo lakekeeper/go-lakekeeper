@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"errors"
+	"math"
 	"os"
 	"testing"
 	"time"
@@ -301,6 +302,22 @@ func TestIDTokenExpirySource(t *testing.T) {
 		tok := withIDToken(&oauth2.Token{AccessToken: "a", Expiry: accessExpiry}, "a.%%%.c")
 		_, err := withIDTokenExpiry(&stubTokenSource{token: tok}).Token()
 		require.Error(t, err)
+	})
+
+	t.Run("exp outside the int64 range", func(t *testing.T) {
+		t.Parallel()
+		for _, exp := range []float64{1e19, -1e19, math.MaxInt64} {
+			tok := withIDToken(&oauth2.Token{AccessToken: "a", Expiry: accessExpiry}, jwttest.Unsigned(t, map[string]any{"exp": exp}))
+			_, err := withIDTokenExpiry(&stubTokenSource{token: tok}).Token()
+			require.ErrorContains(t, err, "exp", "exp=%g", exp)
+		}
+	})
+
+	t.Run("fractional exp", func(t *testing.T) {
+		t.Parallel()
+		idExp := now.Add(10 * time.Minute)
+		tok := withIDToken(&oauth2.Token{AccessToken: "a", Expiry: accessExpiry}, jwttest.Unsigned(t, map[string]any{"exp": float64(idExp.Unix()) + 0.5}))
+		assert.Equal(t, idExp, expiryOf(t, tok))
 	})
 
 	t.Run("source error", func(t *testing.T) {

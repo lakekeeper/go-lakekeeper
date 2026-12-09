@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -98,9 +99,17 @@ func idTokenExpiry(token string) (time.Time, error) {
 	if claims.Exp == nil {
 		return time.Time{}, nil
 	}
+	// exp is a NumericDate, which may have a fractional part (RFC 7519,
+	// section 2).
 	exp, err := claims.Exp.Float64()
 	if err != nil {
 		return time.Time{}, fmt.Errorf("parse ID token exp: %w", err)
+	}
+	// Converting a float outside the int64 range gives an
+	// implementation-defined result. float64(math.MaxInt64) rounds up to
+	// 2^63, which is itself out of range.
+	if exp < math.MinInt64 || exp >= math.MaxInt64 {
+		return time.Time{}, fmt.Errorf("ID token exp %s is out of range", claims.Exp)
 	}
 	return time.Unix(int64(exp), 0), nil
 }
