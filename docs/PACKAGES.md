@@ -630,8 +630,9 @@ as := &core.TokenSourceAuthSource{TokenSource: ts, TokenKind: core.TokenKindID}
 - The token source caches by the access token's expiry. Cache a source
   that fetches a new token on every call with `core.ReuseIDTokenSource`
   instead, so it refreshes before the ID token expires:
-  `core.ReuseIDTokenSource(fetch)`. An expired ID token is an error, never
-  sent.
+  `core.ReuseIDTokenSource(fetch)`. An ID token that expires within 5
+  seconds is an error, never sent, so it cannot expire while the request
+  is in flight; `ReuseIDTokenSource` fetches a new one 10 seconds before.
 
 #### `AccessTokenAuthSource` — static bearer token
 

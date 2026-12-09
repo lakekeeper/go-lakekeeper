@@ -231,6 +231,30 @@ func TestTokenSourceAuthSource_TokenKind(t *testing.T) {
 		assert.Contains(t, err.Error(), "ReuseIDTokenSource")
 	})
 
+	t.Run("ID token about to expire is an error, not a request", func(t *testing.T) {
+		t.Parallel()
+		// It could expire while the request is in flight.
+		expiring := jwttest.Unsigned(t, map[string]any{"exp": time.Now().Add(3 * time.Second).Unix()})
+		as := TokenSourceAuthSource{
+			TokenSource: &stubTokenSource{token: withIDToken(&oauth2.Token{AccessToken: "access"}, expiring)},
+			TokenKind:   TokenKindID,
+		}
+		_, _, err := as.Header(context.Background())
+		require.ErrorContains(t, err, "ReuseIDTokenSource")
+	})
+
+	t.Run("ID token valid beyond the margin is sent", func(t *testing.T) {
+		t.Parallel()
+		valid := jwttest.Unsigned(t, map[string]any{"exp": time.Now().Add(30 * time.Second).Unix()})
+		as := TokenSourceAuthSource{
+			TokenSource: &stubTokenSource{token: withIDToken(&oauth2.Token{AccessToken: "access"}, valid)},
+			TokenKind:   TokenKindID,
+		}
+		_, value, err := as.Header(context.Background())
+		require.NoError(t, err)
+		assert.Equal(t, "Bearer "+valid, value)
+	})
+
 	t.Run("malformed ID token is an error", func(t *testing.T) {
 		t.Parallel()
 		as := TokenSourceAuthSource{

@@ -77,8 +77,9 @@ type (
 		//
 		// Token caching follows the token source's Expiry, which comes from
 		// the access token. Cache with ReuseIDTokenSource instead, so the
-		// token source refreshes before the ID token expires; an expired ID
-		// token is an error, never sent.
+		// token source refreshes before the ID token expires. An ID token
+		// that expires within 5 seconds is an error, never sent: it could
+		// expire while the request is in flight.
 		TokenKind TokenKind
 	}
 
@@ -182,6 +183,13 @@ func (as *TokenSourceAuthSource) GetToken(_ context.Context) (string, error) {
 	return tok, nil
 }
 
+// idTokenExpiryMargin is how long an ID token must still be valid to be
+// sent, so it does not expire while the request is in flight. It is shorter
+// than the 10 seconds before expiry at which oauth2.ReuseTokenSource, and so
+// ReuseIDTokenSource, fetches a new token: a token that cache returns always
+// passes.
+const idTokenExpiryMargin = 5 * time.Second
+
 // token returns the token selected by TokenKind from the source's current
 // token response.
 func (as *TokenSourceAuthSource) token() (string, error) {
@@ -201,10 +209,10 @@ func (as *TokenSourceAuthSource) token() (string, error) {
 			return "", errors.New("TokenSourceAuthSource: the token response has no id_token; " +
 				"ask for the openid scope, or send the access token")
 		}
-		if !exp.IsZero() && !time.Now().Before(exp) {
-			return "", fmt.Errorf("TokenSourceAuthSource: the ID token expired at %s; "+
+		if !exp.IsZero() && !time.Now().Add(idTokenExpiryMargin).Before(exp) {
+			return "", fmt.Errorf("TokenSourceAuthSource: the ID token expires at %s, less than %s from now; "+
 				"cache the token source with core.ReuseIDTokenSource so it refreshes before the ID token expires",
-				exp.Format(time.RFC3339))
+				exp.Format(time.RFC3339), idTokenExpiryMargin)
 		}
 		return idToken, nil
 	default:
