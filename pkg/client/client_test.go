@@ -445,3 +445,82 @@ func TestNew_RetriesAuthSourceErrorsOnlyWhenTransient(t *testing.T) {
 		})
 	}
 }
+
+// hangingTokenSource blocks every Token call until the test ends.
+type hangingTokenSource struct{ release chan struct{} }
+
+func newHangingTokenSource(t *testing.T) hangingTokenSource {
+	t.Helper()
+	ts := hangingTokenSource{release: make(chan struct{})}
+	t.Cleanup(func() { close(ts.release) })
+	return ts
+}
+
+func (s hangingTokenSource) Token() (*oauth2.Token, error) {
+	<-s.release
+	return nil, context.Canceled
+}
+
+// countingAuthSource counts the Header calls it passes to next.
+type countingAuthSource struct {
+	core.AuthSource
+	headers atomic.Int32
+}
+
+func (s *countingAuthSource) Header(ctx context.Context) (string, string, error) {
+	s.headers.Add(1)
+	return s.AuthSource.Header(ctx)
+}
+
+// requireWithin fails the test when f does not return within 5 s.
+func requireWithin(t *testing.T, f func() error) error {
+	t.Helper()
+	done := make(chan error, 1)
+	go func() { done <- f() }()
+	select {
+	case err := <-done:
+		return err
+	case <-time.After(5 * time.Second):
+		t.Fatal("did not return within 5 s")
+		return nil
+	}
+}
+
+// A request whose token source never answers fails at the request's
+// deadline with the deadline's error, and is not retried.
+func TestNew_TokenSourceThatNeverAnswers_HonoursRequestContext(t *testing.T) {
+	t.Parallel()
+	mux, baseURL := testutil.NewServer(t)
+	info := testutil.Respond(t, mux, "GET /management/v1/info", http.StatusOK, map[string]any{})
+	as := &countingAuthSource{AuthSource: &core.TokenSourceAuthSource{TokenSource: newHangingTokenSource(t)}}
+	c, err := client.NewWithAuthSource(t.Context(), baseURL, as,
+		client.WithRetryMax(2), client.WithRetryWait(time.Millisecond, time.Millisecond))
+	require.NoError(t, err)
+	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+	defer cancel()
+
+	err = requireWithin(t, func() error {
+		_, err := c.Server.Info(ctx)
+		return err
+	})
+
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	assert.Equal(t, int32(1), as.headers.Load(), "the request must not be retried")
+	assert.Zero(t, info.Len(), "no request may reach the server")
+}
+
+// The catalog's auth manager passes the request's ctx to the auth source, so
+// a catalog request stops waiting for a token when its ctx is done.
+func TestCatalogAuthManager_HonoursContext(t *testing.T) {
+	t.Parallel()
+	m := client.CatalogAuthManager(&core.TokenSourceAuthSource{TokenSource: newHangingTokenSource(t)})
+	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+	defer cancel()
+
+	err := requireWithin(t, func() error {
+		_, _, err := m.AuthHeaderWithContext(ctx)
+		return err
+	})
+
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+}

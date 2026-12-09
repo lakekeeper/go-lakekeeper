@@ -279,6 +279,8 @@ func newHTTPClient(as core.AuthSource, s settings) *http.Client {
 
 // catalogAuthManager lets the Iceberg REST catalog ask the client's auth
 // source for its header on every request.
+// AuthHeaderWithContext passes the request's ctx on, so a catalog request
+// stops waiting for a token when its ctx is done.
 type catalogAuthManager struct {
 	source core.AuthSource
 }

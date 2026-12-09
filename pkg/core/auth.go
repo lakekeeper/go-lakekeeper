@@ -11,6 +11,7 @@ import (
 
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/clientcredentials"
+	"golang.org/x/sync/singleflight"
 )
 
 // DefaultK8sServiceAccountTokenPath is the standard projected-volume mount
@@ -56,6 +57,14 @@ type (
 	// which is goroutine-safe and refreshes ~10 seconds before stated expiry
 	// without any custom timer.
 	//
+	// When the token source must fetch, Header and GetToken wait only until
+	// their ctx is done. The fetch keeps running, shared by concurrent
+	// callers, and its result serves later callers. Bound the fetch itself
+	// with an HTTP client timeout; NewClientCredentialsAuthSource sets one by
+	// default.
+	//
+	// Use a TokenSourceAuthSource by pointer; do not copy it after first use.
+	//
 	// A token source keeps the context it was built with, such as the ctx of
 	// (*clientcredentials.Config).TokenSource(ctx), for every later fetch.
 	// Build it with a context that outlives the client: once that context is
@@ -82,6 +91,10 @@ type (
 		// that expires within 5 seconds is an error, never sent: it could
 		// expire while the request is in flight.
 		TokenKind TokenKind
+
+		// fetch shares one in-flight Token call among callers, so a caller
+		// that stops waiting leaves nothing queued behind it.
+		fetch singleflight.Group
 	}
 
 	// OAuthClientCredentialsAuthSource is the former name of
@@ -191,9 +204,12 @@ func (f clientCredentialsFetch) Token() (*oauth2.Token, error) {
 
 // Header returns the Authorization header carrying the token TokenKind
 // selects, with the Bearer scheme. It asks the TokenSource on every call, so
-// a caching source decides when to fetch a new token.
-func (as *TokenSourceAuthSource) Header(_ context.Context) (string, string, error) {
-	tok, err := as.token()
+// a caching source decides when to fetch a new token. When the source must
+// fetch, Header waits only until ctx is done and then returns ctx's error;
+// the fetch keeps running, shared by concurrent callers, and its result
+// serves later callers.
+func (as *TokenSourceAuthSource) Header(ctx context.Context) (string, string, error) {
+	tok, err := as.token(ctx)
 	if err != nil {
 		return "", "", err
 	}
@@ -204,9 +220,10 @@ func (as *TokenSourceAuthSource) Header(_ context.Context) (string, string, erro
 	return "Authorization", "Bearer " + tok, nil
 }
 
-// GetToken returns the token TokenKind selects, without a scheme.
-func (as *TokenSourceAuthSource) GetToken(_ context.Context) (string, error) {
-	tok, err := as.token()
+// GetToken returns the token TokenKind selects, without a scheme. Like
+// Header, it waits for a fetch only until ctx is done.
+func (as *TokenSourceAuthSource) GetToken(ctx context.Context) (string, error) {
+	tok, err := as.token(ctx)
 	if err != nil {
 		return "", fmt.Errorf("failed to get token: %w", err)
 	}
@@ -230,13 +247,22 @@ func sendsAsBearer(tokenType string) bool {
 const idTokenExpiryMargin = 5 * time.Second
 
 // token returns the token selected by TokenKind from the source's current
-// token response.
-func (as *TokenSourceAuthSource) token() (string, error) {
-	t, err := as.TokenSource.Token()
-	if err != nil {
-		return "", err
+// token response. A ctx that is already done returns its error without
+// asking the source. Otherwise token waits for the source until ctx is done;
+// concurrent callers share one Token call.
+func (as *TokenSourceAuthSource) token(ctx context.Context) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", fmt.Errorf("waiting for a token: %w", err)
 	}
-	return as.selectToken(t)
+	select {
+	case <-ctx.Done():
+		return "", fmt.Errorf("waiting for a token: %w", ctx.Err())
+	case r := <-as.fetch.DoChan("token", func() (any, error) { return as.TokenSource.Token() }):
+		if r.Err != nil {
+			return "", r.Err
+		}
+		return as.selectToken(r.Val.(*oauth2.Token))
+	}
 }
 
 // selectToken returns the token TokenKind selects from the token response t,

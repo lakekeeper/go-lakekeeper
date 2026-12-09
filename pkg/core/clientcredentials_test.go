@@ -255,3 +255,22 @@ func TestNewClientCredentialsAuthSource_DefaultTimeout(t *testing.T) {
 		assert.True(t, (&AuthSourceError{Err: err}).Transient(), "a timeout is transient: %v", err)
 	})
 }
+
+// A token endpoint that never answers holds the token cache's lock for up to
+// defaultTokenFetchTimeout. A request with a shorter deadline stops waiting
+// at its deadline rather than queueing behind the fetch.
+func TestNewClientCredentialsAuthSource_HeaderHonoursContext(t *testing.T) {
+	t.Parallel()
+	cfg := hangingTokenEndpoint(t, 1)
+	as, err := NewClientCredentialsAuthSource(context.Background(), cfg, TokenKindAccess)
+	require.NoError(t, err)
+	// The first token is valid for 1 s, inside the refresh window, so this
+	// call fetches.
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+
+	start := time.Now()
+	err = within(t, header(ctx, as)).err
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	assert.Less(t, time.Since(start), 2*time.Second)
+}

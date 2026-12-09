@@ -5,6 +5,8 @@ import (
 	"errors"
 	"math"
 	"os"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -413,4 +415,133 @@ func TestReuseIDTokenSource(t *testing.T) {
 			assert.Equal(t, tc.wantFetches, fetch.calls)
 		})
 	}
+}
+
+// blockingTokenSource blocks every Token call until it is released, then
+// returns a Bearer token without expiry. It counts its calls.
+type blockingTokenSource struct {
+	release chan struct{}
+	once    sync.Once
+	calls   atomic.Int32
+}
+
+// newBlockingTokenSource returns a blockingTokenSource that is released when
+// the test ends at the latest.
+func newBlockingTokenSource(t *testing.T) *blockingTokenSource {
+	t.Helper()
+	ts := &blockingTokenSource{release: make(chan struct{})}
+	t.Cleanup(ts.unblock)
+	return ts
+}
+
+func (s *blockingTokenSource) Token() (*oauth2.Token, error) {
+	s.calls.Add(1)
+	<-s.release
+	return &oauth2.Token{AccessToken: "late", TokenType: "Bearer"}, nil
+}
+
+// unblock releases every blocked and later Token call.
+func (s *blockingTokenSource) unblock() { s.once.Do(func() { close(s.release) }) }
+
+// headerResult is what Header or GetToken returned.
+type headerResult struct {
+	value string
+	err   error
+}
+
+// within fails the test when f does not return within 5 s, so a regression
+// fails instead of hanging.
+func within(t *testing.T, f func() headerResult) headerResult {
+	t.Helper()
+	done := make(chan headerResult, 1)
+	go func() { done <- f() }()
+	select {
+	case r := <-done:
+		return r
+	case <-time.After(5 * time.Second):
+		t.Fatal("did not return within 5 s")
+		return headerResult{}
+	}
+}
+
+func header(ctx context.Context, as *TokenSourceAuthSource) func() headerResult {
+	return func() headerResult {
+		_, v, err := as.Header(ctx)
+		return headerResult{v, err}
+	}
+}
+
+func getToken(ctx context.Context, as *TokenSourceAuthSource) func() headerResult {
+	return func() headerResult {
+		v, err := as.GetToken(ctx)
+		return headerResult{v, err}
+	}
+}
+
+// Header and GetToken wait for the token source only until ctx is done. The
+// fetch keeps running, shared by concurrent callers, and its result serves
+// later callers.
+func TestTokenSourceAuthSource_HonoursContext(t *testing.T) {
+	t.Parallel()
+
+	t.Run("Header returns when ctx is done", func(t *testing.T) {
+		t.Parallel()
+		as := &TokenSourceAuthSource{TokenSource: newBlockingTokenSource(t)}
+		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+		defer cancel()
+
+		err := within(t, header(ctx, as)).err
+		require.ErrorIs(t, err, context.DeadlineExceeded)
+		assert.False(t, (&AuthSourceError{Err: err}).Transient(), "the request's own deadline is not transient: %v", err)
+	})
+
+	t.Run("GetToken returns when ctx is done", func(t *testing.T) {
+		t.Parallel()
+		as := &TokenSourceAuthSource{TokenSource: newBlockingTokenSource(t)}
+		ctx, cancel := context.WithCancel(context.Background())
+		time.AfterFunc(50*time.Millisecond, cancel)
+
+		err := within(t, getToken(ctx, as)).err
+		require.ErrorIs(t, err, context.Canceled)
+		assert.False(t, (&AuthSourceError{Err: err}).Transient(), "a cancelled request is not transient: %v", err)
+	})
+
+	t.Run("a done ctx does not ask the token source", func(t *testing.T) {
+		t.Parallel()
+		ts := newBlockingTokenSource(t)
+		as := &TokenSourceAuthSource{TokenSource: ts}
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+
+		require.ErrorIs(t, within(t, header(ctx, as)).err, context.Canceled)
+		require.ErrorIs(t, within(t, getToken(ctx, as)).err, context.Canceled)
+		assert.Zero(t, ts.calls.Load())
+	})
+
+	t.Run("concurrent callers share one fetch, and its result serves later callers", func(t *testing.T) {
+		t.Parallel()
+		ts := newBlockingTokenSource(t)
+		as := &TokenSourceAuthSource{TokenSource: oauth2.ReuseTokenSource(nil, ts)}
+
+		const callers = 5
+		results := make(chan headerResult, callers)
+		for range callers {
+			go func() {
+				ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+				defer cancel()
+				results <- header(ctx, as)()
+			}()
+		}
+		for range callers {
+			r := within(t, func() headerResult { return <-results })
+			require.ErrorIs(t, r.err, context.DeadlineExceeded)
+		}
+		assert.Equal(t, int32(1), ts.calls.Load(), "callers must share one in-flight fetch")
+
+		ts.unblock()
+		r := within(t, header(context.Background(), as))
+		require.NoError(t, r.err)
+		assert.Equal(t, "Bearer late", r.value)
+		assert.Equal(t, int32(1), ts.calls.Load(), "the late result must serve the next caller")
+	})
 }
