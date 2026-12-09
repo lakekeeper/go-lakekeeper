@@ -507,7 +507,7 @@ Management API client). Transport options in `opts` take precedence:
 | Option | Effect |
 |---|---|
 | `WithUserAgent(ua)` | Override the `User-Agent` header (default: `go-lakekeeper/<version>`) |
-| `WithResource(r)` | `NewWithClientCredentials` sends `r` as the `resource` parameter (RFC 8707 resource indicator) on every token request: the server URL or a token audience URN the identity provider defines. Replaces a `resource` in the config's `EndpointParams`. Empty sends none (a no-op). Identity providers without resource indicators ignore it. `New` and `NewWithAuthSource` build no token requests and fail construction on a non-empty `r` |
+| `WithResource(r)` | `NewWithClientCredentials` sends `r` as the `resource` parameter (RFC 8707 resource indicator) on every token request: the server URL or a token audience URN the identity provider defines. Replaces a `resource` in the config's `EndpointParams`. Empty sends none (a no-op); any other `r` must be an absolute URI without a fragment, or construction fails. Identity providers without resource indicators ignore it. `New` and `NewWithAuthSource` build no token requests and fail construction on a non-empty `r` |
 | `WithHTTPClient(hc)` | Build on `hc`: its `Transport` (nil → `http.DefaultTransport`) sits under the auth and retry layers; `Timeout`, `CheckRedirect` and `Jar` carry over. `hc` is copied, never mutated. Also used by `WithInitialBootstrap`; `CatalogV1` uses its transport (see [Catalog helper](#catalog-helper)). For a private CA, `InsecureSkipVerify`, a proxy, or timeouts. `nil` fails construction |
 | `WithoutRetries()` | Disable the retry layer entirely |
 | `WithRetryMax(n)` | Override the maximum retry count |

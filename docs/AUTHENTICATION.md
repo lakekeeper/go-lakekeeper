@@ -131,9 +131,17 @@ Some identity providers bind a token to one resource (RFC 8707) and expect
 a `resource` parameter on the token request. `--resource` (or
 `LAKEKEEPER_RESOURCE`) sends it on every token request. Its value is the
 Lakekeeper server URL, or a token audience URN that the identity provider
-defines. An empty value sends nothing. It applies only to
-`--auth-mode=oauth2`; the other modes ignore it. Identity providers without
-resource indicators ignore the parameter.
+defines. An empty value sends nothing. Any other value must be an absolute
+URI without a fragment, or `lkctl` fails before the token request. It
+applies only to `--auth-mode=oauth2`; the other modes ignore it. Identity
+providers without resource indicators ignore the parameter.
+
+An identity provider that binds the token puts the resource in its `aud`
+claim, often in place of the usual audience. Add the resource to the
+audiences the server accepts (`LAKEKEEPER__OPENID_AUDIENCE`, a
+comma-separated list), or the server rejects the token. The test realm's
+Keycloak binds tokens to `http://localhost:8181` through its
+`resource-indicators` feature, and the test server accepts that audience.
 
 **SDK** — see [PACKAGES.md `TokenSourceAuthSource`](PACKAGES.md#tokensourceauthsource--oauth-2-token-sources)
 for the sequence diagram and full reference. The umbrella package's
@@ -152,7 +160,9 @@ c, err := lakekeeper.NewOAuthClientCredentials(ctx,
 In the SDK, `WithResource` sends the `resource` parameter (RFC 8707) on
 every token request. Its value is the Lakekeeper server URL, or a token
 audience URN that the identity provider defines. An empty value sends
-nothing. Identity providers without resource indicators ignore it.
+nothing. Any other value must be an absolute URI without a fragment, or
+construction fails. Identity providers without resource indicators ignore
+it.
 
 ```go
 c, err := lakekeeper.NewOAuthClientCredentials(ctx, baseURL, tokenURL, clientID, clientSecret,
