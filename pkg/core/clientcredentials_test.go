@@ -217,26 +217,12 @@ func TestNewClientCredentialsAuthSource_DefaultTimeout(t *testing.T) {
 	defaultTokenFetchTimeout = 200 * time.Millisecond
 	t.Cleanup(func() { defaultTokenFetchTimeout = saved })
 
-	// requireWithin fails the test when f does not return within 5 s.
-	requireWithin := func(t *testing.T, f func() error) error {
-		t.Helper()
-		done := make(chan error, 1)
-		go func() { done <- f() }()
-		select {
-		case err := <-done:
-			return err
-		case <-time.After(5 * time.Second):
-			require.FailNow(t, "the token fetch is not bounded")
-			return nil
-		}
-	}
-
 	t.Run("bounds a refresh", func(t *testing.T) {
 		cfg := hangingTokenEndpoint(t, 1)
 		as, err := NewClientCredentialsAuthSource(context.Background(), cfg, TokenKindAccess)
 		require.NoError(t, err)
 
-		err = requireWithin(t, func() error {
+		err = within(t, func() error {
 			_, _, err := as.Header(context.Background())
 			return err
 		})
@@ -246,7 +232,7 @@ func TestNewClientCredentialsAuthSource_DefaultTimeout(t *testing.T) {
 
 	t.Run("bounds the first fetch with a ctx without deadline", func(t *testing.T) {
 		cfg := hangingTokenEndpoint(t, 0)
-		err := requireWithin(t, func() error {
+		err := within(t, func() error {
 			_, err := NewClientCredentialsAuthSource(context.Background(), cfg, TokenKindAccess)
 			return err
 		})
@@ -270,7 +256,7 @@ func TestNewClientCredentialsAuthSource_HeaderHonoursContext(t *testing.T) {
 	defer cancel()
 
 	start := time.Now()
-	err = within(t, header(ctx, as)).err
+	err = within(t, callHeader(ctx, as)).err
 	require.ErrorIs(t, err, context.DeadlineExceeded)
 	assert.Less(t, time.Since(start), 2*time.Second)
 }
