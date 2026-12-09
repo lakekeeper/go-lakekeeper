@@ -1137,7 +1137,7 @@ opened. The complete license is preserved in
         </g>
         <g data-graph-role="automatic-crossover" style="--step:6">
           <path data-graph-role="automatic-crossover-underlay" d="M 910 200 L 910 104" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="oauth" data-edge-to="idp" data-edge-label="token request, 30 s timeout" data-edge-key="6" data-edge-id="oauth-idp" data-composition-points="910,200;910,104" data-composition-crossover="halo" data-composition-independent="true" d="M 910 200 L 910 104" class="a-default" data-animate="edge" style="--step: 6;" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-edge-from="oauth" data-edge-to="idp" data-edge-label="token request, 30 s default timeout" data-edge-key="6" data-edge-id="oauth-idp" data-composition-points="910,200;910,104" data-composition-crossover="halo" data-composition-independent="true" d="M 910 200 L 910 104" class="a-default" data-animate="edge" style="--step: 6;" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <path data-edge-from="lkctl" data-edge-to="idp" data-edge-label="oauth2: first token" data-edge-key="7" data-edge-id="lkctl-idp" data-composition-points="140,200;140,72;800,72" d="M 140 200 L 140 80 Q 140 72 148 72 L 800 72" class="a-dashed" data-animate="edge" style="--step: 7;" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
         <path data-edge-from="umbrella" data-edge-to="idp" data-edge-label="OAuth2: first token" data-edge-key="8" data-edge-id="umbrella-idp" data-composition-points="40,372;20,372;20,20;910,20;910,40" d="M 40 372 L 28 372 Q 20 372 20 364 L 20 28 Q 20 20 28 20 L 902 20 Q 910 20 910 28 L 910 40" class="a-dashed" data-animate="edge" style="--step: 8;" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
@@ -1327,9 +1327,9 @@ opened. The complete license is preserved in
           <rect x="631.4" y="476" width="101.2" height="14" rx="3" class="c-mask"/>
           <text x="682" y="486" class="t-edge-security" font-size="10" font-weight="500" textLength="97.2" lengthAdjust="spacingAndGlyphs" text-anchor="middle">Init: file readable</text>
         </g>
-        <g data-edge-from="oauth" data-edge-to="idp" data-edge-label="token request, 30 s timeout" data-edge-key="6" data-edge-id="oauth-idp">
-          <rect x="840.2" y="180" width="139.6" height="14" rx="3" class="c-mask"/>
-          <text x="910" y="190" class="t-edge-default" font-size="10" font-weight="500" textLength="135.6" lengthAdjust="spacingAndGlyphs" text-anchor="middle">token request, 30 s timeout</text>
+        <g data-edge-from="oauth" data-edge-to="idp" data-edge-label="token request, 30 s default timeout" data-edge-key="6" data-edge-id="oauth-idp">
+          <rect x="821" y="180" width="178" height="14" rx="3" class="c-mask"/>
+          <text x="910" y="190" class="t-edge-default" font-size="10" font-weight="500" textLength="174" lengthAdjust="spacingAndGlyphs" text-anchor="middle">token request, 30 s default timeout</text>
         </g>
         <g data-edge-from="lkctl" data-edge-to="idp" data-edge-label="oauth2: first token" data-edge-key="7" data-edge-id="lkctl-idp">
           <rect x="419.4" y="52" width="101.2" height="14" rx="3" class="c-mask"/>
