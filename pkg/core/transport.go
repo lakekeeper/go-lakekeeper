@@ -23,19 +23,31 @@ func (e *AuthSourceError) Error() string { return "auth source: " + e.Err.Error(
 func (e *AuthSourceError) Unwrap() error { return e.Err }
 
 // Transient reports whether asking the auth source again may succeed: the
-// token endpoint answered 429 or 5xx, or could not be reached for a reason
-// retryablehttp.DefaultRetryPolicy retries, such as a refused connection or a
-// timeout. A missing or expired ID token, credentials the token endpoint
-// rejects, an untrusted certificate or an unsupported URL scheme fail the
-// same way on every attempt.
+// token endpoint answered 429 or a 5xx other than 501, or could not be
+// reached for a reason retryablehttp.DefaultRetryPolicy retries, such as a
+// refused connection or a timeout. A missing or expired ID token, credentials
+// the token endpoint rejects, an untrusted certificate, an unsupported URL
+// scheme or a cancelled token source context fail the same way on every
+// attempt.
+//
+// A token source keeps the context it was built with for every later fetch,
+// so once that context is cancelled, it never fetches again. The deadline of
+// that context cannot be told apart from an HTTP client timeout, so a token
+// source context that has passed its deadline still counts as transient: build
+// the token source with a context that outlives the client.
 func (e *AuthSourceError) Transient() bool {
+	if errors.Is(e.Err, context.Canceled) {
+		return false
+	}
 	var retrieveErr *oauth2.RetrieveError
 	if errors.As(e.Err, &retrieveErr) {
 		if retrieveErr.Response == nil {
 			return false
 		}
 		code := retrieveErr.Response.StatusCode
-		return code == http.StatusTooManyRequests || code >= http.StatusInternalServerError
+		// The same statuses retryablehttp.DefaultRetryPolicy retries.
+		return code == http.StatusTooManyRequests ||
+			(code >= http.StatusInternalServerError && code != http.StatusNotImplemented)
 	}
 	var urlErr *url.Error
 	if errors.As(e.Err, &urlErr) {

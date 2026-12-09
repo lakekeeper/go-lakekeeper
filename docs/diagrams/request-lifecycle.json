@@ -329,7 +329,7 @@
       "items": [
         "The retrying HTTP client repeats the whole round trip, so the auth round-tripper runs, and fetches the header, on every attempt",
         "Defaults: up to 4 retries, exponential backoff from 1 s to 30 s",
-        "A failed auth source is retried only when AuthSourceError.Transient reports it: the token endpoint answered 429 or 5xx, or could not be reached for a reason retryablehttp retries",
+        "A failed auth source is retried only when AuthSourceError.Transient reports it: the token endpoint answered 429 or a 5xx other than 501, or could not be reached for a reason retryablehttp retries",
         "Once retries are used up, the default error handler (PassthroughErrorHandler) hands back the last response or transport error",
         "WithoutRetries removes this layer; WithRetryMax, WithRetryWait, WithCheckRetry, WithBackoff and WithErrorHandler tune it"
       ]

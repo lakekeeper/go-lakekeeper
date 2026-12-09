@@ -157,9 +157,10 @@ Key points:
   with exponential backoff (library defaults: 1 s–30 s, at most 4
   retries). A failed auth source (`core.AuthSourceError`) is retried only
   when it is transient (`AuthSourceError.Transient`): its token endpoint
-  answered `429` or `5xx`, or could not be reached for a reason
-  `retryablehttp` retries; a missing ID token, rejected credentials, an
-  untrusted certificate or an unsupported URL scheme fail at once. Once the
+  answered `429` or a `5xx` other than `501`, or could not be reached for
+  a reason `retryablehttp` retries; a missing ID token, rejected
+  credentials, an untrusted certificate, an unsupported URL scheme or a
+  cancelled token source context fail at once. Once the
   retries are used up, the default error handler,
   `retryablehttp.PassthroughErrorHandler`, hands back the last response or
   transport error. Disable with `WithoutRetries()` or tune with

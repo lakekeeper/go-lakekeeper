@@ -200,10 +200,13 @@ func TestAuthSourceError_Transient(t *testing.T) {
 	}{
 		{name: "token endpoint answers 503", err: retrieveErr(http.StatusServiceUnavailable), want: true},
 		{name: "token endpoint answers 429", err: retrieveErr(http.StatusTooManyRequests), want: true},
+		{name: "token endpoint answers 501", err: retrieveErr(http.StatusNotImplemented), want: false},
 		{name: "token endpoint rejects the credentials", err: retrieveErr(http.StatusUnauthorized), want: false},
 		{name: "token endpoint error without a response", err: &oauth2.RetrieveError{}, want: false},
 		{name: "connection refused", err: urlErr(&net.OpError{Op: "dial", Net: "tcp", Err: syscall.ECONNREFUSED}), want: true},
 		{name: "timeout", err: urlErr(context.DeadlineExceeded), want: true},
+		{name: "token source context cancelled", err: urlErr(context.Canceled), want: false},
+		{name: "wrapped cancelled context", err: fmt.Errorf("oauth2: cannot fetch token: %w", urlErr(context.Canceled)), want: false},
 		{name: "certificate signed by an unknown authority", err: urlErr(&tls.CertificateVerificationError{Err: x509.UnknownAuthorityError{}}), want: false},
 		{name: "unsupported scheme", err: urlErr(errors.New(`unsupported protocol scheme "ftp"`)), want: false},
 		{name: "wrapped network error", err: fmt.Errorf("TokenSourceAuthSource: %w", urlErr(syscall.ECONNRESET)), want: true},
