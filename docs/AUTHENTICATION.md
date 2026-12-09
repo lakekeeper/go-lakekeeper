@@ -156,8 +156,18 @@ c, err := client.NewWithAuthSource(ctx, baseURL, as)
 ```
 
 To send the ID token of the token response instead of the access token,
-set `TokenKind: core.TokenKindID`; its audience must be one Lakekeeper
-accepts. For client credentials, pass `core.TokenKindID` to
+set `TokenKind: core.TokenKindID`. Lakekeeper checks the ID token's `aud`
+claim like an access token's, but an identity provider sets an ID token's
+`aud` to the requesting client's ID by default, so Lakekeeper rejects it.
+Do one of these:
+
+- Configure the identity provider to add Lakekeeper's audience to the ID
+  token, such as a Keycloak audience mapper with "Add to ID token" on. The
+  test realm in `tests/keycloak-realm.json` does this for `lakekeeper`.
+- Add the client's ID to the audiences Lakekeeper accepts:
+  `LAKEKEEPER__OPENID_AUDIENCE` takes a comma-separated list.
+
+For client credentials, pass `core.TokenKindID` to
 `core.NewClientCredentialsAuthSource` and add the `openid` scope: it also
 refreshes before the ID token expires, and fails at construction when the
 response has no ID token. See

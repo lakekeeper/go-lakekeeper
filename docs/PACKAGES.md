@@ -621,9 +621,12 @@ providers that issue the token Lakekeeper should accept as an ID token.
 `Header` and `GetToken` always return the same one. Lakekeeper checks the
 ID token's `aud` claim like an access token's: it must name an audience
 the server accepts (`LAKEKEEPER__OPENID_AUDIENCE`). An ID token's `aud` is
-usually the client ID alone, so configure the identity provider to add
-Lakekeeper's audience; the test realm in `tests/keycloak-realm.json` adds
-`lakekeeper`.
+the requesting client's ID by default, so Lakekeeper rejects it unless
+either the identity provider adds Lakekeeper's audience to the ID token
+(the test realm in `tests/keycloak-realm.json` adds `lakekeeper` with an
+audience mapper) or `LAKEKEEPER__OPENID_AUDIENCE`, a comma-separated list,
+also names the client's ID. See
+[AUTHENTICATION.md](AUTHENTICATION.md#oauth2-client-credentials).
 
 ```go
 as := &core.TokenSourceAuthSource{TokenSource: ts, TokenKind: core.TokenKindID}
