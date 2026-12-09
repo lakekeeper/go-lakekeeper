@@ -216,7 +216,8 @@ func (r *headerRecorder) last() string {
 func TestIntegrationCatalogV1_RefreshesExpiredToken(t *testing.T) {
 	t.Parallel()
 
-	_, wh := MustCreateWarehouse(t, sharedClient, defaultProjectID)
+	project := MustCreateProject(t, sharedClient)
+	_, wh := MustCreateWarehouse(t, sharedClient, project)
 
 	const lifetime = time.Second
 	src := newCountingTokenSource(false)
@@ -236,7 +237,7 @@ func TestIntegrationCatalogV1_RefreshesExpiredToken(t *testing.T) {
 	require.NoError(t, err)
 
 	rec := &headerRecorder{}
-	cat, err := c.CatalogV1(t.Context(), defaultProjectID, wh, rest.WithCustomTransport(rec))
+	cat, err := c.CatalogV1(t.Context(), project, wh, rest.WithCustomTransport(rec))
 	require.NoError(t, err)
 	_, err = cat.ListNamespaces(t.Context(), nil)
 	require.NoError(t, err)
