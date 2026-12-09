@@ -133,20 +133,33 @@ func (as *TokenSourceAuthSource) Init(_ context.Context) error {
 }
 
 // NewClientCredentialsAuthSource returns a TokenSourceAuthSource for the
-// OAuth 2.0 client-credentials flow and fetches its first token, so a wrong
-// token URL or wrong credentials fail here rather than on the first request.
-// The token source caches the token and fetches a new one before it expires.
+// OAuth 2.0 client-credentials flow that sends the token kind selects, and
+// fetches its first token, so a wrong token URL, wrong credentials or a
+// response without the selected token fail here rather than on the first
+// request. The token source caches the token and fetches a new one before
+// it expires; with TokenKindID, also before the ID token expires, as
+// ReuseIDTokenSource does. TokenKindID needs the openid scope in cfg.Scopes.
 //
 // ctx bounds the first fetch only. Later fetches use ctx's values, such as
 // an HTTP client set with the oauth2.HTTPClient key, but not its deadline or
 // cancellation, so the auth source keeps working after ctx ends.
-func NewClientCredentialsAuthSource(ctx context.Context, cfg *clientcredentials.Config) (*TokenSourceAuthSource, error) {
+func NewClientCredentialsAuthSource(ctx context.Context, cfg *clientcredentials.Config, kind TokenKind) (*TokenSourceAuthSource, error) {
 	first, err := cfg.Token(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("initial token fetch failed (check token URL and credentials): %w", err)
 	}
-	fetch := clientCredentialsFetch{ctx: context.WithoutCancel(ctx), cfg: cfg}
-	return &TokenSourceAuthSource{TokenSource: oauth2.ReuseTokenSource(first, fetch)}, nil
+	var fetch oauth2.TokenSource = clientCredentialsFetch{ctx: context.WithoutCancel(ctx), cfg: cfg}
+	if kind == TokenKindID {
+		if first, err = idTokenExpiryOf(first); err != nil {
+			return nil, fmt.Errorf("initial token: %w", err)
+		}
+		fetch = withIDTokenExpiry(fetch)
+	}
+	as := &TokenSourceAuthSource{TokenSource: oauth2.ReuseTokenSource(first, fetch), TokenKind: kind}
+	if _, err := as.selectToken(first); err != nil {
+		return nil, fmt.Errorf("initial token: %w", err)
+	}
+	return as, nil
 }
 
 // clientCredentialsFetch fetches a new client-credentials token on every call.
@@ -207,6 +220,12 @@ func (as *TokenSourceAuthSource) token() (string, error) {
 	if err != nil {
 		return "", err
 	}
+	return as.selectToken(t)
+}
+
+// selectToken returns the token TokenKind selects from the token response t,
+// or an error when t has none that may be sent.
+func (as *TokenSourceAuthSource) selectToken(t *oauth2.Token) (string, error) {
 	switch as.TokenKind {
 	case TokenKindAccess:
 		if !sendsAsBearer(t.TokenType) {

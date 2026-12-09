@@ -69,7 +69,7 @@ func NewOAuthClientCredentials(ctx context.Context, baseURL, tokenURL, clientID,
 		TokenURL:     tokenURL,
 		Scopes:       scopes,
 	}
-	as, err := core.NewClientCredentialsAuthSource(ctx, cfg)
+	as, err := core.NewClientCredentialsAuthSource(ctx, cfg, core.TokenKindAccess)
 	if err != nil {
 		return nil, err
 	}

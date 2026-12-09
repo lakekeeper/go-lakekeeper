@@ -147,7 +147,7 @@ func buildAuthSource(ctx context.Context, opts *clientOptions) (core.AuthSource,
 			ClientSecret: opts.clientSecret,
 			TokenURL:     opts.tokenURL,
 			Scopes:       opts.scope,
-		})
+		}, core.TokenKindAccess)
 	case authModeToken:
 		return &core.AccessTokenAuthSource{Token: opts.accessToken}, nil
 	case authModeK8s:

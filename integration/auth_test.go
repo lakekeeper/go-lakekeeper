@@ -139,6 +139,31 @@ func TestIntegrationTokenSourceAuthSource_IDToken(t *testing.T) {
 	assert.Equal(t, int32(1), src.calls.Load(), "the cache must reuse the token")
 }
 
+// NewClientCredentialsAuthSource with TokenKindID sends Keycloak's ID token,
+// which the server accepts for the same user.
+func TestIntegrationNewClientCredentialsAuthSource_IDToken(t *testing.T) {
+	t.Parallel()
+
+	cfg := newCountingTokenSource(true).cfg
+	as, err := core.NewClientCredentialsAuthSource(t.Context(), &cfg, core.TokenKindID)
+	require.NoError(t, err)
+
+	c, err := client.NewWithAuthSource(t.Context(), os.Getenv("LAKEKEEPER_BASE_URL"), as)
+	require.NoError(t, err)
+
+	got, err := c.Users.Whoami(t.Context())
+	require.NoError(t, err)
+	want, err := sharedClient.Users.Whoami(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, want.GetId(), got.GetId(), "the ID token identifies the same user as the access token")
+
+	sent, err := as.GetToken(t.Context())
+	require.NoError(t, err)
+	tok, err := as.TokenSource.Token()
+	require.NoError(t, err)
+	assert.Equal(t, tok.Extra("id_token"), sent, "the ID token is sent, not the access token")
+}
+
 type tokenSourceFunc func() (*oauth2.Token, error)
 
 func (f tokenSourceFunc) Token() (*oauth2.Token, error) { return f() }

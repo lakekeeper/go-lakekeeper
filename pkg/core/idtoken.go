@@ -22,7 +22,8 @@ import (
 // a token source whose Token method calls (*clientcredentials.Config).Token;
 // the source that (*clientcredentials.Config).TokenSource returns already
 // caches by the access token's expiry, so it would keep returning its token
-// after the ID token expires.
+// after the ID token expires. NewClientCredentialsAuthSource with TokenKindID
+// sets this up for client credentials.
 //
 // An id_token that is not a JWT is an error, even though the access token may
 // be fine. A token without an id_token, or an ID token without exp, is cached
@@ -47,6 +48,12 @@ func (s idTokenExpirySource) Token() (*oauth2.Token, error) {
 	if err != nil {
 		return nil, err
 	}
+	return idTokenExpiryOf(t)
+}
+
+// idTokenExpiryOf returns t with its Expiry set to the earlier of the access
+// token's expiry and the ID token's exp claim. t itself is not changed.
+func idTokenExpiryOf(t *oauth2.Token) (*oauth2.Token, error) {
 	idToken, exp, err := idTokenOf(t)
 	if err != nil {
 		return nil, err

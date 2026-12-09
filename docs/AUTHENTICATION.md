@@ -157,7 +157,10 @@ c, err := client.NewWithAuthSource(ctx, baseURL, as)
 
 To send the ID token of the token response instead of the access token,
 set `TokenKind: core.TokenKindID`; its audience must be one Lakekeeper
-accepts. See
+accepts. For client credentials, pass `core.TokenKindID` to
+`core.NewClientCredentialsAuthSource` and add the `openid` scope: it also
+refreshes before the ID token expires, and fails at construction when the
+response has no ID token. See
 [PACKAGES.md](PACKAGES.md#tokensourceauthsource--oauth-2-token-sources).
 
 **Set a timeout for the token endpoint.** While the token source fetches a
@@ -169,7 +172,7 @@ the context the token source is built with:
 
 ```go
 ctx = context.WithValue(ctx, oauth2.HTTPClient, &http.Client{Timeout: 30 * time.Second})
-as, err := core.NewClientCredentialsAuthSource(ctx, cfg)
+as, err := core.NewClientCredentialsAuthSource(ctx, cfg, core.TokenKindAccess)
 ```
 
 `NewClientCredentialsAuthSource` keeps that HTTP client for every later
