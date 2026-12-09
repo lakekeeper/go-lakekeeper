@@ -67,12 +67,12 @@ func WithUserAgent(userAgent string) Option {
 // NewWithAuthSource send no token requests, so a non-empty resource fails
 // their construction.
 func WithResource(resource string) Option {
-	return func(s *settings) error {
-		s.resource = resource
-		return nil
-	}
+        return func(s *settings) error {
+                if u, err := url.Parse(resource); resource != "" && (err != nil || !u.IsAbs() || u.Fragment != "") {
+                        return fmt.Errorf("resource %q must be an absolute URI without a fragment (RFC 8707)", resource)
+                }
+        }
 }
-
 // WithHTTPClient supplies the HTTP client whose settings the SDK builds on.
 //
 // The client's Transport becomes the base transport under the SDK's auth
