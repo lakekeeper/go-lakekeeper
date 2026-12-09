@@ -618,7 +618,12 @@ ID token is sent.
 **Which token is sent.** `TokenKind` selects the token from the token
 response: `core.TokenKindAccess` (the default) or `core.TokenKindID`, for identity
 providers that issue the token Lakekeeper should accept as an ID token.
-`Header` and `GetToken` always return the same one.
+`Header` and `GetToken` always return the same one. Lakekeeper checks the
+ID token's `aud` claim like an access token's: it must name an audience
+the server accepts (`LAKEKEEPER__OPENID_AUDIENCE`). An ID token's `aud` is
+usually the client ID alone, so configure the identity provider to add
+Lakekeeper's audience; the test realm in `tests/keycloak-realm.json` adds
+`lakekeeper`.
 
 ```go
 as := &core.TokenSourceAuthSource{TokenSource: ts, TokenKind: core.TokenKindID}

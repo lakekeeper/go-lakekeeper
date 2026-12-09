@@ -156,8 +156,24 @@ c, err := client.NewWithAuthSource(ctx, baseURL, as)
 ```
 
 To send the ID token of the token response instead of the access token,
-set `TokenKind: core.TokenKindID`; see
+set `TokenKind: core.TokenKindID`; its audience must be one Lakekeeper
+accepts. See
 [PACKAGES.md](PACKAGES.md#tokensourceauthsource--oauth-2-token-sources).
+
+**Set a timeout for the token endpoint.** While the token source fetches a
+token, every other request waits for it: the cache holds a lock, and the
+fetch does not use the request's context. By default `golang.org/x/oauth2`
+uses `http.DefaultClient`, which has no timeout, so a token endpoint that
+never answers blocks every request. Pass an HTTP client with a timeout in
+the context the token source is built with:
+
+```go
+ctx = context.WithValue(ctx, oauth2.HTTPClient, &http.Client{Timeout: 30 * time.Second})
+as, err := core.NewClientCredentialsAuthSource(ctx, cfg)
+```
+
+`NewClientCredentialsAuthSource` keeps that HTTP client for every later
+fetch. `lkctl` and `lakekeeper.NewOAuthClientCredentials` use the default.
 
 ## Static access token
 
