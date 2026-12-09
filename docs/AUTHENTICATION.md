@@ -176,14 +176,19 @@ response has no ID token. See
 **Timeouts for the token endpoint.** A request that needs a new token
 waits for the fetch only until its own context is done, then fails with
 that context's error and is not retried. Concurrent requests share one
-fetch, which keeps running after they stop waiting; its token serves later
-requests. The fetch itself is bounded only by its HTTP client.
+fetch, which keeps running after they stop waiting; with a caching token
+source such as `oauth2.ReuseTokenSource` (which the `core` constructors
+use), its token serves later requests. The fetch itself is bounded only by
+its HTTP client.
 
 `core.NewClientCredentialsAuthSource` bounds every fetch, the first
 included, with a 30 second timeout when its context carries no HTTP client.
 `lkctl` and `lakekeeper.NewOAuthClientCredentials` use it, so they get this
 default. A fetch that times out is transient, so the client retries the
-request. For another timeout or transport, pass an HTTP client in the
+request. With the default 4 retries (go-retryablehttp's default; see
+`client.WithRetryMax`), a request with no deadline can wait through 5
+fetches, about 2.5 minutes plus backoff, before it fails, so give requests
+a deadline. For another timeout or transport, pass an HTTP client in the
 context; it is used unchanged for every fetch:
 
 ```go

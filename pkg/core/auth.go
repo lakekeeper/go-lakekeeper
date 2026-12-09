@@ -59,9 +59,10 @@ type (
 	//
 	// When the token source must fetch, Header and GetToken wait only until
 	// their ctx is done. The fetch keeps running, shared by concurrent
-	// callers, and its result serves later callers. Bound the fetch itself
-	// with an HTTP client timeout; NewClientCredentialsAuthSource sets one by
-	// default.
+	// callers; with a caching token source such as oauth2.ReuseTokenSource
+	// (which this package's constructors use), its result serves later callers.
+	// Bound the fetch itself with an HTTP client timeout;
+	// NewClientCredentialsAuthSource sets one by default.
 	//
 	// Use a TokenSourceAuthSource by pointer; do not copy it after first use.
 	//
@@ -206,8 +207,8 @@ func (f clientCredentialsFetch) Token() (*oauth2.Token, error) {
 // selects, with the Bearer scheme. It asks the TokenSource on every call, so
 // a caching source decides when to fetch a new token. When the source must
 // fetch, Header waits only until ctx is done and then returns ctx's error;
-// the fetch keeps running, shared by concurrent callers, and its result
-// serves later callers.
+// the fetch keeps running, shared by concurrent callers, and with a caching
+// source its result serves later callers.
 func (as *TokenSourceAuthSource) Header(ctx context.Context) (string, string, error) {
 	tok, err := as.token(ctx)
 	if err != nil {
@@ -249,7 +250,9 @@ const idTokenExpiryMargin = 5 * time.Second
 // token returns the token selected by TokenKind from the source's current
 // token response. A ctx that is already done returns its error without
 // asking the source. Otherwise token waits for the source until ctx is done;
-// concurrent callers share one Token call.
+// concurrent callers share one Token call. A call that outlives its callers
+// serves later callers only through a caching source; otherwise its result
+// is dropped.
 func (as *TokenSourceAuthSource) token(ctx context.Context) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", fmt.Errorf("waiting for a token: %w", err)

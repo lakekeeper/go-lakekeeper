@@ -35,6 +35,10 @@ func (e *AuthSourceError) Unwrap() error { return e.Err }
 // that context cannot be told apart from an HTTP client timeout, so a token
 // source context that has passed its deadline still counts as transient: build
 // the token source with a context that outlives the client.
+//
+// A request that stopped waiting for a token because its own context was
+// done gets that context's error from the auth source, not wrapped in a
+// *url.Error. It is not transient, so the client does not retry it.
 func (e *AuthSourceError) Transient() bool {
 	if errors.Is(e.Err, context.Canceled) {
 		return false

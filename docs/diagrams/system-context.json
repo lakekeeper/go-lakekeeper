@@ -71,7 +71,7 @@
       "sources": [
         { "path": "pkg/client/client.go", "line": 44, "end_line": 74, "label": "Client: façades + embedded APIClient" },
         { "path": "pkg/client/client.go", "line": 233, "end_line": 255, "label": "auth round-tripper under retries" },
-        { "path": "pkg/core/transport.go", "line": 62, "end_line": 92, "label": "AuthRoundTripper sets the header" }
+        { "path": "pkg/core/transport.go", "line": 66, "end_line": 96, "label": "AuthRoundTripper sets the header" }
       ]
     },
     {
@@ -108,7 +108,7 @@
       "pos": [730, 380],
       "size": [150, 64],
       "sources": [
-        { "path": "pkg/core/auth.go", "line": 249, "end_line": 296, "label": "auth source asks its token source for a token" },
+        { "path": "pkg/core/auth.go", "line": 250, "end_line": 299, "label": "auth source asks its token source for a token" },
         { "path": "pkg/lakekeeper/lakekeeper.go", "line": 59, "end_line": 77, "label": "NewOAuthClientCredentials: first token fetch" },
         { "path": "docker-compose.yml", "line": 274, "end_line": 288, "label": "Keycloak in the compose stack" }
       ]

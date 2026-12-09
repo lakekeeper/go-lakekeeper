@@ -617,8 +617,10 @@ When the token source must fetch, `Header` and `GetToken` wait only until
 their `ctx` is done, then return its error, which is not transient, so the
 client does not retry the request. Concurrent callers share one fetch
 (`golang.org/x/sync/singleflight`); it keeps running after they stop
-waiting, and its result serves later callers. `AuthRoundTripper` passes
-the request's context, and so does the catalog's auth manager, so every
+waiting, and with a caching token source such as `oauth2.ReuseTokenSource`
+(which this package's constructors use), its result serves later
+callers. `AuthRoundTripper` passes the request's context, and so does the
+catalog's auth manager, so every
 Management API and catalog request stops waiting at its own context. Use
 a `TokenSourceAuthSource` by pointer; do not copy it after first use.
 

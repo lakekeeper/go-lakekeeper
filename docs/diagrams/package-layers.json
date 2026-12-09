@@ -108,7 +108,7 @@
       "size": [200, 64],
       "sources": [
         { "path": "pkg/core/auth.go", "line": 34, "end_line": 49, "label": "AuthSource interface" },
-        { "path": "pkg/core/transport.go", "line": 65, "end_line": 70, "label": "AuthRoundTripper" }
+        { "path": "pkg/core/transport.go", "line": 69, "end_line": 74, "label": "AuthRoundTripper" }
       ]
     },
     {
