@@ -3,14 +3,14 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "Authentication: auth sources, construction and requests",
-    "output": ".archify/architecture-authentication-20261209-102313/authentication.html",
+    "output": ".archify/architecture-authentication-20261209-141329/authentication.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:lakekeeper/go-lakekeeper.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "6980f63903f7deae13ca46b487b121230d4bdd48"
+      "revision": "28f2d171c857de046f9cc15f9c23c52d9925516b"
     },
     "legend": {
       "entries": {
@@ -85,7 +85,7 @@
       "sources": [
         { "path": "pkg/lakekeeper/lakekeeper.go", "line": 66, "end_line": 75, "label": "client-credentials config, first token" },
         { "path": "cmd/lkctl/commands/client.go", "line": 142, "end_line": 150, "label": "lkctl oauth2 mode, first token" },
-        { "path": "pkg/core/auth.go", "line": 135, "end_line": 150, "label": "NewClientCredentialsAuthSource, first token" }
+        { "path": "pkg/core/auth.go", "line": 135, "end_line": 163, "label": "NewClientCredentialsAuthSource, first token" }
       ]
     },
     {
@@ -99,7 +99,7 @@
       "sources": [
         { "path": "pkg/core/auth.go", "line": 64, "end_line": 84, "label": "wraps an oauth2.TokenSource" },
         { "path": "pkg/core/auth.go", "line": 123, "end_line": 133, "label": "Init checks the token source is set" },
-        { "path": "pkg/core/auth.go", "line": 166, "end_line": 176, "label": "Header: always Bearer" }
+        { "path": "pkg/core/auth.go", "line": 179, "end_line": 189, "label": "Header: always Bearer" }
       ]
     },
     {
@@ -112,8 +112,8 @@
       "size": [220, 64],
       "sources": [
         { "path": "pkg/core/auth.go", "line": 97, "end_line": 99, "label": "fixed Token" },
-        { "path": "pkg/core/auth.go", "line": 238, "end_line": 245, "label": "Init rejects empty token" },
-        { "path": "pkg/core/auth.go", "line": 247, "end_line": 249, "label": "Header" }
+        { "path": "pkg/core/auth.go", "line": 257, "end_line": 263, "label": "Init rejects empty token" },
+        { "path": "pkg/core/auth.go", "line": 265, "end_line": 267, "label": "Header" }
       ]
     },
     {
@@ -126,8 +126,8 @@
       "size": [220, 64],
       "sources": [
         { "path": "pkg/core/auth.go", "line": 15, "end_line": 19, "label": "default token path" },
-        { "path": "pkg/core/auth.go", "line": 255, "end_line": 266, "label": "Init reads the token file" },
-        { "path": "pkg/core/auth.go", "line": 288, "end_line": 294, "label": "Header re-reads the file" }
+        { "path": "pkg/core/auth.go", "line": 274, "end_line": 284, "label": "Init reads the token file" },
+        { "path": "pkg/core/auth.go", "line": 306, "end_line": 312, "label": "Header re-reads the file" }
       ]
     },
     {
