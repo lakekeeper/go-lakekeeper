@@ -3,14 +3,14 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "System context: go-lakekeeper",
-    "output": ".archify/architecture-system-context-20261209-153804/system-context.html",
+    "output": ".archify/architecture-system-context-20261209-164043/system-context.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:lakekeeper/go-lakekeeper.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "db5681ad3430004076c5f88b9f5b0dfdfeb5e6e3"
+      "revision": "07c4b5a26537b76458e9e629d5e9ecac75cec17c"
     },
     "legend": {
       "entries": {
@@ -110,7 +110,7 @@
       "sources": [
         { "path": "pkg/core/auth.go", "line": 250, "end_line": 299, "label": "auth source asks its token source for a token" },
         { "path": "pkg/client/client.go", "line": 107, "end_line": 138, "label": "NewWithClientCredentials: first token fetch" },
-        { "path": "docker-compose.yml", "line": 274, "end_line": 288, "label": "Keycloak in the compose stack" }
+        { "path": "docker-compose.yml", "line": 280, "end_line": 294, "label": "Keycloak in the compose stack" }
       ]
     },
     {
@@ -122,7 +122,7 @@
       "size": [150, 64],
       "sources": [
         { "path": "pkg/client/client.go", "line": 25, "end_line": 27, "label": "management path prefix" },
-        { "path": "docker-compose.yml", "line": 6, "end_line": 25, "label": "Lakekeeper server" }
+        { "path": "docker-compose.yml", "line": 6, "end_line": 27, "label": "Lakekeeper server" }
       ]
     },
     {
@@ -156,7 +156,7 @@
       "size": [150, 64],
       "sources": [
         { "path": "docker-compose.yml", "line": 12, "end_line": 14, "label": "PG database URLs" },
-        { "path": "docker-compose.yml", "line": 181, "end_line": 184, "label": "db service" }
+        { "path": "docker-compose.yml", "line": 187, "end_line": 190, "label": "db service" }
       ]
     },
     {
@@ -168,7 +168,7 @@
       "size": [150, 64],
       "sources": [
         { "path": "docker-compose.yml", "line": 15, "end_line": 16, "label": "AUTHZ_BACKEND=openfga" },
-        { "path": "docker-compose.yml", "line": 223, "end_line": 230, "label": "openfga service" }
+        { "path": "docker-compose.yml", "line": 229, "end_line": 236, "label": "openfga service" }
       ]
     },
     {
@@ -180,7 +180,7 @@
       "size": [150, 64],
       "sources": [
         { "path": "pkg/storage/profile/profile.go", "line": 1, "end_line": 35, "label": "S3, GCS and ADLS profiles" },
-        { "path": "docker-compose.yml", "line": 259, "end_line": 264, "label": "MinIO in the compose stack" }
+        { "path": "docker-compose.yml", "line": 265, "end_line": 270, "label": "MinIO in the compose stack" }
       ]
     }
   ],

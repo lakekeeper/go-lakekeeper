@@ -3,14 +3,14 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "Authentication: auth sources, construction and requests",
-    "output": ".archify/architecture-authentication-20261209-153759/authentication.html",
+    "output": ".archify/architecture-authentication-20261209-164029/authentication.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:lakekeeper/go-lakekeeper.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "db5681ad3430004076c5f88b9f5b0dfdfeb5e6e3"
+      "revision": "07c4b5a26537b76458e9e629d5e9ecac75cec17c"
     },
     "legend": {
       "entries": {
@@ -71,7 +71,7 @@
       "size": [200, 64],
       "sources": [
         { "path": "pkg/client/client.go", "line": 107, "end_line": 138, "label": "resource on token requests, first token" },
-        { "path": "pkg/client/client_options.go", "line": 59, "end_line": 74, "label": "WithResource" }
+        { "path": "pkg/client/client_options.go", "line": 62, "end_line": 85, "label": "WithResource" }
       ]
     },
     {
@@ -97,7 +97,7 @@
       "size": [220, 64],
       "sources": [
         { "path": "pkg/client/client.go", "line": 123, "end_line": 137, "label": "resource parameter, first token" },
-        { "path": "pkg/core/auth.go", "line": 150, "end_line": 188, "label": "NewClientCredentialsAuthSource, first token, 30 s timeout" }
+        { "path": "pkg/core/auth.go", "line": 150, "end_line": 188, "label": "NewClientCredentialsAuthSource, 30 s timeout" }
       ]
     },
     {
@@ -163,7 +163,7 @@
       "pos": [380, 640],
       "size": [200, 64],
       "sources": [
-        { "path": "pkg/client/client_options.go", "line": 168, "end_line": 178, "label": "no-op without terms" },
+        { "path": "pkg/client/client_options.go", "line": 179, "end_line": 189, "label": "no-op without terms" },
         { "path": "pkg/client/client.go", "line": 216, "end_line": 221, "label": "runs after wiring" },
         { "path": "pkg/client/client.go", "line": 290, "end_line": 297, "label": "runBootstrap" }
       ]
@@ -250,7 +250,7 @@
       "title": "Resource indicator (RFC 8707)",
       "items": [
         "WithResource adds a resource parameter to every token request of NewWithClientCredentials: the Lakekeeper server URL, or a token audience URN that the identity provider defines.",
-        "An empty resource sends none; New and NewWithAuthSource send no token requests and reject a non-empty one."
+        "An empty resource sends none; any other must be an absolute URI without a fragment. New and NewWithAuthSource send no token requests and reject a non-empty one."
       ]
     },
     {
