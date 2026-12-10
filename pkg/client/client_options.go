@@ -114,7 +114,8 @@ func validResource(resource string) bool {
 // (private CA, InsecureSkipVerify), a proxy, or timeouts.
 //
 // The supplied client is copied, never mutated. It also applies to the
-// requests sent by WithInitialBootstrap, and CatalogV1 uses its transport
+// requests sent by WithInitialBootstrap and to the token requests of
+// NewWithClientCredentials (see there), and CatalogV1 uses its transport
 // (see CatalogV1). A nil client fails construction.
 func WithHTTPClient(httpClient *http.Client) Option {
 	return func(s *settings) error {

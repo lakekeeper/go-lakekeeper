@@ -9,16 +9,23 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/apache/iceberg-go/catalog/rest"
 	"github.com/hashicorp/go-cleanhttp"
 	"github.com/hashicorp/go-retryablehttp"
+	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/clientcredentials"
 
 	managementv1 "github.com/lakekeeper/go-lakekeeper/pkg/apis/management/v1"
 	"github.com/lakekeeper/go-lakekeeper/pkg/core"
 	"github.com/lakekeeper/go-lakekeeper/pkg/version"
 )
+
+// tokenFetchTimeout bounds each token fetch of NewWithClientCredentials
+// when the WithHTTPClient client has no Timeout. It matches the default of
+// core.NewClientCredentialsAuthSource. A variable so tests can shorten it.
+var tokenFetchTimeout = 30 * time.Second
 
 var defaultUserAgent = "go-lakekeeper/" + version.GetVersion().Version
 
@@ -112,6 +119,10 @@ func NewWithAuthSource(ctx context.Context, baseURL string, as core.AuthSource, 
 // WithResource adds the resource parameter (RFC 8707) to every token
 // request. cfg is copied deeply: it is never changed, and later changes to
 // it have no effect. baseURL is treated as in NewWithAuthSource.
+//
+// Token requests use the HTTP client set in ctx with the oauth2.HTTPClient
+// key, if any; else a copy of the WithHTTPClient client, with a 30 second
+// Timeout if it has none; else a default client with a 30 second timeout.
 func NewWithClientCredentials(ctx context.Context, baseURL string, cfg *clientcredentials.Config, options ...Option) (*Client, error) {
 	if cfg == nil {
 		return nil, errors.New("client credentials config must not be nil")
@@ -130,11 +141,29 @@ func NewWithClientCredentials(ctx context.Context, baseURL string, cfg *clientcr
 	if settings.resource != "" {
 		copied.EndpointParams.Set("resource", settings.resource)
 	}
-	as, err := core.NewClientCredentialsAuthSource(ctx, &copied, core.TokenKindAccess)
+	as, err := core.NewClientCredentialsAuthSource(withTokenHTTPClient(ctx, settings), &copied, core.TokenKindAccess)
 	if err != nil {
 		return nil, err
 	}
 	return newClient(ctx, root, as, settings)
+}
+
+// withTokenHTTPClient returns ctx with the WithHTTPClient client under the
+// oauth2.HTTPClient key, so token requests use it too. A client already in
+// ctx wins. The copy keeps a timeout, so a hanging identity provider cannot
+// block every request behind the token cache's lock.
+func withTokenHTTPClient(ctx context.Context, s settings) context.Context {
+	if s.httpClient == nil {
+		return ctx
+	}
+	if _, ok := ctx.Value(oauth2.HTTPClient).(*http.Client); ok {
+		return ctx
+	}
+	tokenClient := *s.httpClient
+	if tokenClient.Timeout == 0 {
+		tokenClient.Timeout = tokenFetchTimeout
+	}
+	return context.WithValue(ctx, oauth2.HTTPClient, &tokenClient)
 }
 
 // parseInputs parses baseURL and applies the options: the checks every

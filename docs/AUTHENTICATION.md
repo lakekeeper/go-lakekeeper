@@ -256,6 +256,13 @@ ctx = context.WithValue(ctx, oauth2.HTTPClient, &http.Client{Timeout: 10 * time.
 as, err := core.NewClientCredentialsAuthSource(ctx, cfg, core.TokenKindAccess)
 ```
 
+`client.NewWithClientCredentials` (and so
+`lakekeeper.NewOAuthClientCredentials`) also sends token requests through
+the client given to `client.WithHTTPClient`, so its proxy or private CA
+reaches the identity provider too. It uses a copy with a 30 second
+`Timeout` if that client has none. An HTTP client in the context wins over
+it.
+
 A token source you build yourself, such as `cfg.TokenSource(ctx)`, has no
 default: `golang.org/x/oauth2` uses `http.DefaultClient`, which has no
 timeout. Requests still stop waiting at their own context, but a token

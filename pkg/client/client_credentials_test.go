@@ -1,13 +1,17 @@
 package client_test
 
 import (
+	"context"
+	"net"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/clientcredentials"
 
 	"github.com/lakekeeper/go-lakekeeper/pkg/client"
@@ -251,4 +255,97 @@ func TestNewWithClientCredentials_ChecksBaseURLBeforeFetchingToken(t *testing.T)
 
 	require.ErrorContains(t, err, "host")
 	assert.Zero(t, tokens.Len())
+}
+
+// WithHTTPClient applies to token requests too, so a proxy or private CA
+// set there also reaches the identity provider.
+func TestNewWithClientCredentials_WithHTTPClientSendsTokenRequests(t *testing.T) {
+	t.Parallel()
+	tokenURL, tokens := testutil.TokenEndpoint(t, time.Hour)
+	rt := &recordingTransport{}
+
+	_, err := client.NewWithClientCredentials(t.Context(), "http://lakekeeper.invalid",
+		credentials(tokenURL), client.WithHTTPClient(&http.Client{Transport: rt}))
+
+	require.NoError(t, err)
+	require.Equal(t, 1, tokens.Len())
+	reqs := rt.requests()
+	require.Len(t, reqs, 1, "the token request must go through the supplied transport")
+	assert.Equal(t, http.MethodPost, reqs[0].Method)
+	assert.Equal(t, tokenURL, reqs[0].URL.String())
+}
+
+// An HTTP client set in ctx with the oauth2.HTTPClient key wins over
+// WithHTTPClient for token requests; API requests still use WithHTTPClient.
+func TestNewWithClientCredentials_ContextHTTPClientWinsForTokenRequests(t *testing.T) {
+	t.Parallel()
+	tokenURL, _ := testutil.TokenEndpoint(t, time.Hour)
+	mux, baseURL := testutil.NewServer(t)
+	testutil.Respond(t, mux, "GET /management/v1/warehouse", http.StatusOK, map[string]any{"warehouses": []any{}})
+	inCtx, supplied := &recordingTransport{}, &recordingTransport{}
+	ctx := context.WithValue(t.Context(), oauth2.HTTPClient, &http.Client{Transport: inCtx})
+
+	c, err := client.NewWithClientCredentials(ctx, baseURL, credentials(tokenURL),
+		client.WithHTTPClient(&http.Client{Transport: supplied}), client.WithoutRetries())
+	require.NoError(t, err)
+	_, err = c.Warehouses.List(t.Context(), nil)
+	require.NoError(t, err)
+
+	require.Len(t, inCtx.requests(), 1, "the token request uses the client in ctx")
+	assert.Equal(t, tokenURL, inCtx.requests()[0].URL.String())
+	require.Len(t, supplied.requests(), 1, "the API request uses WithHTTPClient")
+	assert.Equal(t, "/management/v1/warehouse", supplied.requests()[0].URL.Path)
+}
+
+// hangingTokenEndpoint returns the URL of a token endpoint that never
+// answers while the test runs.
+func hangingTokenEndpoint(t *testing.T) string {
+	t.Helper()
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		select {
+		case <-release:
+		case <-time.After(10 * time.Second):
+		}
+	}))
+	t.Cleanup(srv.Close)
+	// Registered after srv.Close, so it runs first: Close waits for handlers.
+	t.Cleanup(func() { close(release) })
+	return srv.URL
+}
+
+// requireTimeout asserts that err is a timeout. The message varies
+// ("Client.Timeout exceeded" or "context deadline exceeded").
+func requireTimeout(t *testing.T, err error) {
+	t.Helper()
+	var netErr net.Error
+	require.ErrorAs(t, err, &netErr)
+	assert.True(t, netErr.Timeout(), "want a timeout error, got %v", err)
+}
+
+// The Timeout of the WithHTTPClient client bounds token requests.
+func TestNewWithClientCredentials_WithHTTPClientTimeoutBoundsTokenRequests(t *testing.T) {
+	t.Parallel()
+	start := time.Now()
+
+	_, err := client.NewWithClientCredentials(t.Context(), "http://lakekeeper.invalid",
+		credentials(hangingTokenEndpoint(t)), client.WithHTTPClient(&http.Client{Timeout: 50 * time.Millisecond}))
+
+	requireTimeout(t, err)
+	assert.Less(t, time.Since(start), 5*time.Second)
+}
+
+// A WithHTTPClient client without a Timeout keeps the default token fetch
+// timeout, so a hanging identity provider cannot block requests behind the
+// token cache. Not parallel: it shortens the package-level timeout.
+func TestNewWithClientCredentials_WithHTTPClientWithoutTimeoutKeepsDefault(t *testing.T) {
+	restore := client.SetTokenFetchTimeout(50 * time.Millisecond)
+	t.Cleanup(restore)
+	start := time.Now()
+
+	_, err := client.NewWithClientCredentials(t.Context(), "http://lakekeeper.invalid",
+		credentials(hangingTokenEndpoint(t)), client.WithHTTPClient(&http.Client{Transport: &recordingTransport{}}))
+
+	requireTimeout(t, err)
+	assert.Less(t, time.Since(start), 5*time.Second)
 }

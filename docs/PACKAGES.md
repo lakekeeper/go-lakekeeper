@@ -508,7 +508,7 @@ Management API client). Transport options in `opts` take precedence:
 |---|---|
 | `WithUserAgent(ua)` | Override the `User-Agent` header (default: `go-lakekeeper/<version>`) |
 | `WithResource(r)` | `NewWithClientCredentials` sends `r` as the `resource` parameter (RFC 8707 resource indicator) on every token request: the server URL or a token audience URN the identity provider defines. Replaces a `resource` in the config's `EndpointParams`. Empty sends none (a no-op); any other `r` must be an absolute URI without a fragment, with a host for `http` and `https`, or construction fails. Identity providers without resource indicators ignore it. `New` and `NewWithAuthSource` build no token requests and fail construction on a non-empty `r` |
-| `WithHTTPClient(hc)` | Build on `hc`: its `Transport` (nil → `http.DefaultTransport`) sits under the auth and retry layers; `Timeout`, `CheckRedirect` and `Jar` carry over. `hc` is copied, never mutated. Also used by `WithInitialBootstrap`; `CatalogV1` uses its transport (see [Catalog helper](#catalog-helper)). For a private CA, `InsecureSkipVerify`, a proxy, or timeouts. `nil` fails construction |
+| `WithHTTPClient(hc)` | Build on `hc`: its `Transport` (nil → `http.DefaultTransport`) sits under the auth and retry layers; `Timeout`, `CheckRedirect` and `Jar` carry over. `hc` is copied, never mutated. Also used by `WithInitialBootstrap` and by the token requests of `NewWithClientCredentials` (a copy with a 30 second `Timeout` if `hc` has none; an `oauth2.HTTPClient` in `ctx` wins); `CatalogV1` uses its transport (see [Catalog helper](#catalog-helper)). For a private CA, `InsecureSkipVerify`, a proxy, or timeouts. `nil` fails construction |
 | `WithoutRetries()` | Disable the retry layer entirely |
 | `WithRetryMax(n)` | Override the maximum retry count |
 | `WithRetryWait(min, max)` | Override the backoff window |
@@ -620,8 +620,9 @@ values (such as an HTTP client set with `oauth2.HTTPClient`) but not its
 deadline or cancellation, so the client keeps working after `ctx` ends.
 When `ctx` carries no `oauth2.HTTPClient`, every fetch, the first
 included, uses an HTTP client with a 30 second timeout; an
-`*http.Client` set with `oauth2.HTTPClient` is used unchanged instead. A
-token source you build yourself has no such default (see
+`*http.Client` set with `oauth2.HTTPClient` is used unchanged instead.
+`client.NewWithClientCredentials` sets the `WithHTTPClient` client there
+when `ctx` has none. A token source you build yourself has no such default (see
 [AUTHENTICATION.md](AUTHENTICATION.md#oauth2-client-credentials)).
 `Header` asks the token
 source for a token on every request. With the
