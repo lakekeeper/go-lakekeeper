@@ -9,7 +9,6 @@ import (
 	"net/url"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/apache/iceberg-go/catalog/rest"
 	"github.com/hashicorp/go-cleanhttp"
@@ -23,9 +22,9 @@ import (
 )
 
 // tokenFetchTimeout bounds each token fetch of NewWithClientCredentials
-// when the WithHTTPClient client has no Timeout. It matches the default of
+// when the WithHTTPClient client has no Timeout: the default of
 // core.NewClientCredentialsAuthSource. A variable so tests can shorten it.
-var tokenFetchTimeout = 30 * time.Second
+var tokenFetchTimeout = core.DefaultTokenFetchTimeout
 
 var defaultUserAgent = "go-lakekeeper/" + version.GetVersion().Version
 

@@ -187,10 +187,11 @@ func NewClientCredentialsAuthSource(ctx context.Context, cfg *clientcredentials.
 	return as, nil
 }
 
-// defaultTokenFetchTimeout bounds each token fetch of
-// NewClientCredentialsAuthSource when its ctx carries no oauth2.HTTPClient.
-// A variable so tests can shorten it.
-var defaultTokenFetchTimeout = 30 * time.Second
+// DefaultTokenFetchTimeout bounds each token fetch of NewClientCredentialsAuthSource
+// when its ctx carries no oauth2.HTTPClient. Tests shorten defaultTokenFetchTimeout.
+const DefaultTokenFetchTimeout = 30 * time.Second
+
+var defaultTokenFetchTimeout = DefaultTokenFetchTimeout
 
 // clientCredentialsFetch fetches a new client-credentials token on every call.
 // It holds a context because oauth2.TokenSource.Token takes none.
