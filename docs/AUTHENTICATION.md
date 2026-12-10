@@ -173,7 +173,8 @@ c, err := lakekeeper.NewOAuthClientCredentials(ctx, baseURL, tokenURL, clientID,
 To start from your own `clientcredentials.Config` (extra `EndpointParams`,
 an `AuthStyle`), pass it to `client.NewWithClientCredentials`. It copies
 the config, never changes it, and fetches the first token. A non-empty
-`WithResource` replaces any `resource` already in `EndpointParams`.
+`WithResource` replaces any `resource` already in `EndpointParams`. An
+empty one, or none, leaves it there, so it is still sent.
 
 ```go
 cfg := &clientcredentials.Config{ /* ... */ }

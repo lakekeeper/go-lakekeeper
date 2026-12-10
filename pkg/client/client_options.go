@@ -64,16 +64,16 @@ func WithUserAgent(userAgent string) Option {
 // request: the Lakekeeper server URL, or a token audience URN that the
 // identity provider defines. It asks the identity provider for a token bound
 // to that resource. Identity providers without resource indicators ignore
-// it. An empty resource sends none, so the option is a no-op.
+// it. An empty resource adds none, so the option is a no-op.
 //
 // A non-empty resource must be an absolute URI without a fragment (RFC 8707,
 // section 2), and an http or https one must have a host (RFC 9110, section
 // 4.2); any other fails construction, so that a typo fails even against an
 // identity provider that ignores the parameter.
 //
-// It replaces a resource already in the config's EndpointParams. New and
-// NewWithAuthSource send no token requests, so a non-empty resource fails
-// their construction.
+// A non-empty resource replaces one already in the config's EndpointParams;
+// an empty one leaves it. New and NewWithAuthSource send no token requests,
+// so a non-empty resource fails their construction.
 func WithResource(resource string) Option {
 	return func(s *settings) error {
 		if resource != "" && !validResource(resource) {
