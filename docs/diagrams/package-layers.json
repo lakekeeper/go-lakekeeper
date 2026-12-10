@@ -3,14 +3,14 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "Package layers: go-lakekeeper",
-    "output": ".archify/architecture-package-layers-20261209-164034/package-layers.html",
+    "output": ".archify/architecture-package-layers-20261210-084450/package-layers.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:lakekeeper/go-lakekeeper.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "07c4b5a26537b76458e9e629d5e9ecac75cec17c"
+      "revision": "6178430f55a328c46377e8c9ee622bae7553c827"
     },
     "legend": {
       "entries": {
@@ -79,9 +79,9 @@
       "pos": [480, 460],
       "size": [220, 64],
       "sources": [
-        { "path": "pkg/client/client.go", "line": 29, "end_line": 66, "label": "Client and its façades" },
-        { "path": "pkg/client/client.go", "line": 188, "end_line": 211, "label": "façades wrap generated services" },
-        { "path": "pkg/client/client.go", "line": 299, "end_line": 311, "label": "AuthRoundTripper from pkg/core" }
+        { "path": "pkg/client/client.go", "line": 36, "end_line": 73, "label": "Client and its façades" },
+        { "path": "pkg/client/client.go", "line": 217, "end_line": 240, "label": "façades wrap generated services" },
+        { "path": "pkg/client/client.go", "line": 328, "end_line": 340, "label": "AuthRoundTripper from pkg/core" }
       ]
     },
     {
@@ -134,7 +134,7 @@
       "pos": [940, 640],
       "size": [220, 64],
       "sources": [
-        { "path": "pkg/client/client.go", "line": 41, "end_line": 47, "label": "embedded *APIClient" }
+        { "path": "pkg/client/client.go", "line": 48, "end_line": 54, "label": "embedded *APIClient" }
       ]
     },
     {
@@ -145,7 +145,7 @@
       "pos": [480, 820],
       "size": [220, 64],
       "sources": [
-        { "path": "pkg/client/client.go", "line": 25, "end_line": 27, "label": "management path prefix" }
+        { "path": "pkg/client/client.go", "line": 32, "end_line": 34, "label": "management path prefix" }
       ]
     }
   ],

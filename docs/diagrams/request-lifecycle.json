@@ -3,14 +3,14 @@
   "diagram_type": "sequence",
   "meta": {
     "title": "Request lifecycle: one façade call",
-    "output": ".archify/sequence-request-lifecycle-20261209-164038/request-lifecycle.html",
+    "output": ".archify/sequence-request-lifecycle-20261210-084454/request-lifecycle.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:lakekeeper/go-lakekeeper.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "07c4b5a26537b76458e9e629d5e9ecac75cec17c"
+      "revision": "6178430f55a328c46377e8c9ee622bae7553c827"
     },
     "legend": {
       "entries": {
@@ -76,8 +76,8 @@
         },
         {
           "path": "pkg/client/client.go",
-          "line": 188,
-          "end_line": 196,
+          "line": 217,
+          "end_line": 225,
           "label": "façade wraps service"
         }
       ]
@@ -96,8 +96,8 @@
         },
         {
           "path": "pkg/client/client.go",
-          "line": 180,
-          "end_line": 188,
+          "line": 209,
+          "end_line": 217,
           "label": "base URL and HTTP client"
         }
       ]
@@ -110,14 +110,14 @@
       "sources": [
         {
           "path": "pkg/client/client.go",
-          "line": 299,
-          "end_line": 344,
+          "line": 328,
+          "end_line": 373,
           "label": "newHTTPClient"
         },
         {
           "path": "pkg/client/client.go",
-          "line": 364,
-          "end_line": 376,
+          "line": 393,
+          "end_line": 405,
           "label": "auth source errors retried only when transient"
         },
         {
@@ -142,8 +142,8 @@
         },
         {
           "path": "pkg/client/client.go",
-          "line": 176,
-          "end_line": 178,
+          "line": 205,
+          "end_line": 207,
           "label": "AuthSource.Init once"
         }
       ]

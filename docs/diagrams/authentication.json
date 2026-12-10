@@ -3,14 +3,14 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "Authentication: auth sources, construction and requests",
-    "output": ".archify/architecture-authentication-20261209-164029/authentication.html",
+    "output": ".archify/architecture-authentication-20261210-084445/authentication.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:lakekeeper/go-lakekeeper.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "07c4b5a26537b76458e9e629d5e9ecac75cec17c"
+      "revision": "6178430f55a328c46377e8c9ee622bae7553c827"
     },
     "legend": {
       "entries": {
@@ -70,8 +70,9 @@
       "pos": [380, 200],
       "size": [200, 64],
       "sources": [
-        { "path": "pkg/client/client.go", "line": 107, "end_line": 138, "label": "resource on token requests, first token" },
-        { "path": "pkg/client/client_options.go", "line": 62, "end_line": 85, "label": "WithResource" }
+        { "path": "pkg/client/client.go", "line": 114, "end_line": 149, "label": "resource on token requests, first token" },
+        { "path": "pkg/client/client.go", "line": 151, "end_line": 167, "label": "WithHTTPClient client for token requests" },
+        { "path": "pkg/client/client_options.go", "line": 62, "end_line": 105, "label": "WithResource" }
       ]
     },
     {
@@ -83,9 +84,9 @@
       "pos": [380, 340],
       "size": [200, 64],
       "sources": [
-        { "path": "pkg/client/client.go", "line": 78, "end_line": 105, "label": "New, NewWithAuthSource: options, no resource" },
-        { "path": "pkg/client/client.go", "line": 173, "end_line": 178, "label": "Init once, also for NewWithClientCredentials" },
-        { "path": "pkg/client/client.go", "line": 302, "end_line": 311, "label": "wires AuthRoundTripper" }
+        { "path": "pkg/client/client.go", "line": 85, "end_line": 112, "label": "New, NewWithAuthSource: options, no resource" },
+        { "path": "pkg/client/client.go", "line": 202, "end_line": 207, "label": "Init once, also for NewWithClientCredentials" },
+        { "path": "pkg/client/client.go", "line": 331, "end_line": 340, "label": "wires AuthRoundTripper" }
       ]
     },
     {
@@ -96,7 +97,8 @@
       "pos": [800, 40],
       "size": [220, 64],
       "sources": [
-        { "path": "pkg/client/client.go", "line": 123, "end_line": 137, "label": "resource parameter, first token" },
+        { "path": "pkg/client/client.go", "line": 134, "end_line": 148, "label": "resource parameter, first token" },
+        { "path": "pkg/client/client.go", "line": 151, "end_line": 167, "label": "token requests through the WithHTTPClient client" },
         { "path": "pkg/core/auth.go", "line": 150, "end_line": 188, "label": "NewClientCredentialsAuthSource, 30 s timeout" }
       ]
     },
@@ -163,9 +165,9 @@
       "pos": [380, 640],
       "size": [200, 64],
       "sources": [
-        { "path": "pkg/client/client_options.go", "line": 179, "end_line": 189, "label": "no-op without terms" },
-        { "path": "pkg/client/client.go", "line": 216, "end_line": 221, "label": "runs after wiring" },
-        { "path": "pkg/client/client.go", "line": 290, "end_line": 297, "label": "runBootstrap" }
+        { "path": "pkg/client/client_options.go", "line": 200, "end_line": 210, "label": "no-op without terms" },
+        { "path": "pkg/client/client.go", "line": 245, "end_line": 250, "label": "runs after wiring" },
+        { "path": "pkg/client/client.go", "line": 319, "end_line": 326, "label": "runBootstrap" }
       ]
     },
     {
@@ -242,7 +244,8 @@
         "AuthRoundTripper calls Header on every attempt, retries included, and keeps a header the caller already set.",
         "All three send the Bearer scheme. OAuth2 fetches a token on the first request if none is cached and reuses it until it expires, the static token never changes, and the Kubernetes token file is re-read each time.",
         "When OAuth2 must fetch, a request waits for the token only until its context is done, then fails without a retry. Concurrent requests share one fetch, which keeps running; with a caching token source, which the core constructors build, its token serves later requests.",
-        "NewClientCredentialsAuthSource, used by NewWithClientCredentials, bounds each fetch with a 30 s timeout unless its ctx sets an HTTP client with oauth2.HTTPClient; a timeout is transient, so the request is retried."
+        "NewClientCredentialsAuthSource, used by NewWithClientCredentials, bounds each fetch with a 30 s timeout unless its ctx sets an HTTP client with oauth2.HTTPClient; a timeout is transient, so the request is retried.",
+        "NewWithClientCredentials sends token requests through the WithHTTPClient client, with a 30 s Timeout if it has none; an HTTP client already in ctx wins."
       ]
     },
     {
@@ -250,7 +253,7 @@
       "title": "Resource indicator (RFC 8707)",
       "items": [
         "WithResource adds a resource parameter to every token request of NewWithClientCredentials: the Lakekeeper server URL, or a token audience URN that the identity provider defines.",
-        "An empty resource sends none; any other must be an absolute URI without a fragment. New and NewWithAuthSource send no token requests and reject a non-empty one."
+        "An empty resource sends none; any other must be an absolute URI without a fragment, with a host for http and https. New and NewWithAuthSource send no token requests and reject a non-empty one."
       ]
     },
     {
