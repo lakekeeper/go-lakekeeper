@@ -15,8 +15,6 @@
 package clie2e
 
 import (
-	"encoding/base64"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/http/httputil"
@@ -30,6 +28,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/lakekeeper/go-lakekeeper/pkg/testutil/jwttest"
 )
 
 func TestWhoamiOAuth2(t *testing.T) {
@@ -119,7 +119,7 @@ func TestWhoamiOAuth2WithResource(t *testing.T) {
 	sent := tokens()
 	require.NotEmpty(t, sent, "lkctl sends a bearer token")
 	for _, token := range sent {
-		assert.Equal(t, []string{baseURL}, tokenAudience(t, token))
+		assert.Equal(t, []string{baseURL}, jwttest.Audience(t, token))
 	}
 }
 
@@ -151,26 +151,4 @@ func bearerRecordingProxy(t *testing.T, target string) (string, func() []string)
 		defer mu.Unlock()
 		return slices.Clone(tokens)
 	}
-}
-
-// tokenAudience returns the aud claim of a JWT, without verifying it. RFC
-// 7519 allows a single audience as a string; Keycloak sends one that way.
-func tokenAudience(t *testing.T, token string) []string {
-	t.Helper()
-	parts := strings.Split(token, ".")
-	require.Len(t, parts, 3, "a JWT has three parts")
-	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
-	require.NoError(t, err)
-	var claims struct {
-		Aud json.RawMessage `json:"aud"`
-	}
-	require.NoError(t, json.Unmarshal(payload, &claims))
-
-	var aud []string
-	if json.Unmarshal(claims.Aud, &aud) == nil {
-		return aud
-	}
-	var one string
-	require.NoError(t, json.Unmarshal(claims.Aud, &one), "aud is a string or an array of strings")
-	return []string{one}
 }

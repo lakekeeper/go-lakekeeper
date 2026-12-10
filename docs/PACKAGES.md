@@ -1009,8 +1009,10 @@ Façade tests live in `package client_test` (an internal test importing
 `testutil` would be an import cycle).
 
 `pkg/testutil/jwttest` builds unsigned JWTs (`jwttest.Unsigned(t, claims)`)
-for tests that read ID token claims. It imports no package of this module,
-so the internal tests of `pkg/core` can use it too.
+for tests that read ID token claims, and reads a token's `aud` claim
+without verifying it (`jwttest.Audience(t, token)`), for the integration
+and e2e tests that check a token bound to a resource. It imports no package
+of this module, so the internal tests of `pkg/core` can use it too.
 
 ---
 

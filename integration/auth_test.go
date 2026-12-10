@@ -14,8 +14,6 @@ package integration
 
 import (
 	"context"
-	"encoding/base64"
-	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -34,6 +32,7 @@ import (
 	"github.com/lakekeeper/go-lakekeeper/pkg/client"
 	"github.com/lakekeeper/go-lakekeeper/pkg/core"
 	"github.com/lakekeeper/go-lakekeeper/pkg/lakekeeper"
+	"github.com/lakekeeper/go-lakekeeper/pkg/testutil/jwttest"
 )
 
 func TestIntegrationAccessTokenAuthSource(t *testing.T) {
@@ -277,33 +276,11 @@ func TestIntegrationOAuthClientCredentials_Resource(t *testing.T) {
 
 	token, err := c.AuthSource().GetToken(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, []string{baseURL}, tokenAudience(t, token))
+	assert.Equal(t, []string{baseURL}, jwttest.Audience(t, token))
 
 	got, err := c.Users.Whoami(t.Context())
 	require.NoError(t, err)
 	want, err := sharedClient.Users.Whoami(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, want.GetId(), got.GetId())
-}
-
-// tokenAudience returns the aud claim of a JWT, without verifying it. RFC
-// 7519 allows a single audience as a string; Keycloak sends one that way.
-func tokenAudience(t *testing.T, token string) []string {
-	t.Helper()
-	parts := strings.Split(token, ".")
-	require.Len(t, parts, 3, "a JWT has three parts")
-	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
-	require.NoError(t, err)
-	var claims struct {
-		Aud json.RawMessage `json:"aud"`
-	}
-	require.NoError(t, json.Unmarshal(payload, &claims))
-
-	var aud []string
-	if json.Unmarshal(claims.Aud, &aud) == nil {
-		return aud
-	}
-	var one string
-	require.NoError(t, json.Unmarshal(claims.Aud, &one), "aud is a string or an array of strings")
-	return []string{one}
 }
