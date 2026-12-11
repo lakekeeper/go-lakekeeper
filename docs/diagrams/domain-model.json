@@ -3,14 +3,14 @@
   "diagram_type": "class",
   "meta": {
     "title": "Domain model: server, projects and assignments",
-    "output": ".archify/class-domain-model-20261203-142344/domain-model.html",
+    "output": ".archify/class-domain-model-20261211-090517/domain-model.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:lakekeeper/go-lakekeeper.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "3a97c2f541a67db40cd374366433deac80b628b1"
+      "revision": "a78fa3785c1de4ef2ac59bdbd81d25f53a40e5fb"
     }
   },
   "layout": {

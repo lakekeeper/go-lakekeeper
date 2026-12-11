@@ -3,14 +3,14 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "Package layers: go-lakekeeper",
-    "output": ".archify/architecture-package-layers-20261203-143207/package-layers.html",
+    "output": ".archify/architecture-package-layers-20261211-090525/package-layers.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:lakekeeper/go-lakekeeper.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "8a53ee606a54724120cc922ec7295136beb5c5bb"
+      "revision": "a78fa3785c1de4ef2ac59bdbd81d25f53a40e5fb"
     },
     "legend": {
       "entries": {
