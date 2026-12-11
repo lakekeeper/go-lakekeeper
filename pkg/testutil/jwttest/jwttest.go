@@ -1,7 +1,7 @@
 // Package jwttest builds unsigned JWTs and reads JWT claims for tests. It
-// imports no package of
-// this module, so the internal tests of pkg/core can use it; pkg/testutil
-// imports pkg/client, which would be an import cycle there.
+// imports no package of this module, so the internal tests of pkg/core can
+// use it; pkg/testutil imports pkg/client, which would be an import cycle
+// there.
 package jwttest
 
 import (

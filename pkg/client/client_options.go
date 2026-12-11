@@ -136,7 +136,9 @@ func validateResource(resource string) error {
 // The supplied client is copied, never mutated. It also applies to the
 // requests sent by WithInitialBootstrap and to the token requests of
 // NewWithClientCredentials (see there), and CatalogV1 uses its transport
-// (see CatalogV1). A nil client fails construction.
+// (see CatalogV1). Token requests get all of it, its Jar and CheckRedirect
+// included, so cookies and redirect rules reach the identity provider too.
+// A nil client fails construction.
 func WithHTTPClient(httpClient *http.Client) Option {
 	return func(s *settings) error {
 		if httpClient == nil {
