@@ -253,7 +253,7 @@
       "title": "Resource indicator (RFC 8707)",
       "items": [
         "WithResource adds a resource parameter to every token request of NewWithClientCredentials: the Lakekeeper server URL, or a token audience URN that the identity provider defines.",
-        "An empty resource sends none; any other must be an absolute URI without a fragment, with a host for http and https. New and NewWithAuthSource send no token requests and reject a non-empty one."
+        "An empty resource sends none; any other must be an absolute URI without a fragment or user information, with a host for http and https. New and NewWithAuthSource send no token requests and reject a non-empty one."
       ]
     },
     {

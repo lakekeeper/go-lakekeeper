@@ -67,41 +67,61 @@ func WithUserAgent(userAgent string) Option {
 // it. An empty resource adds none, so the option is a no-op.
 //
 // A non-empty resource must be an absolute URI without a fragment (RFC 8707,
-// section 2), and an http or https one must have a host (RFC 9110, section
-// 4.2); any other fails construction, so that a typo fails even against an
-// identity provider that ignores the parameter.
+// section 2), with something after the scheme and without user information,
+// and an http or https one must have a host (RFC 9110, section 4.2); any other
+// fails construction, so that a typo fails even against an identity provider
+// that ignores the parameter. User information is rejected because the
+// resource goes to the identity provider on every token request.
 //
-// A non-empty resource replaces one already in the config's EndpointParams;
-// an empty one leaves it. New and NewWithAuthSource send no token requests,
+// A non-empty resource replaces any resource already in the config's
+// EndpointParams; an empty one leaves them. New and NewWithAuthSource send no token requests,
 // so a non-empty resource fails their construction.
 func WithResource(resource string) Option {
 	return func(s *settings) error {
-		if resource != "" && !validResource(resource) {
-			return fmt.Errorf("resource %q must be an absolute URI without a fragment, "+
-				"with a host for http and https (RFC 8707)", resource)
+		if resource != "" {
+			if err := validateResource(resource); err != nil {
+				return err
+			}
 		}
 		s.resource = resource
 		return nil
 	}
 }
 
-// validResource reports whether resource is an absolute URI without a
-// fragment and, for http and https, with a host.
-func validResource(resource string) bool {
+// validateResource returns an error unless resource is an absolute URI
+// without a fragment or user information, with something after the scheme
+// and, for http and https, with a host. The error never shows a password.
+func validateResource(resource string) error {
+	invalid := func(shown string) error {
+		return fmt.Errorf("resource %q must be an absolute URI without a fragment or user information, "+
+			"with a host for http and https (RFC 8707)", shown)
+	}
 	u, err := url.Parse(resource)
-	if err != nil || !u.IsAbs() {
-		return false
+	if err != nil {
+		// url.Parse's error quotes the input, which may hold a password, so
+		// it is not wrapped.
+		return invalid("<unparsable>")
+	}
+	if u.User != nil {
+		return invalid(u.Redacted())
+	}
+	if !u.IsAbs() {
+		return invalid(resource)
 	}
 	// A "#" can only start a fragment; url.Parse drops an empty one.
 	if strings.Contains(resource, "#") {
-		return false
+		return invalid(resource)
+	}
+	// IsAbs only needs a scheme, so "urn:" and "x:" would pass.
+	if u.Opaque == "" && u.Host == "" && u.Path == "" && u.RawQuery == "" {
+		return invalid(resource)
 	}
 	// url.Parse lowercases the scheme. Hostname drops the port, so
 	// "https://:8443" has no host either.
 	if (u.Scheme == "http" || u.Scheme == "https") && u.Hostname() == "" {
-		return false
+		return invalid(resource)
 	}
-	return true
+	return nil
 }
 
 // WithHTTPClient supplies the HTTP client whose settings the SDK builds on.

@@ -78,9 +78,8 @@ export LAKEKEEPER_RESOURCE=http://localhost:8181
 `LAKEKEEPER_RESOURCE` (or `--resource`) sends a `resource` parameter
 (RFC 8707) on every token request. Its value is the Lakekeeper server URL,
 or a token audience URN that the identity provider defines. Empty sends
-nothing; any other value must be an absolute URI without a fragment, with
-a host for `http` and `https`. It
-applies only to `--auth-mode=oauth2`; the other modes ignore it. Identity
+nothing; any other value must be an absolute URI without a fragment or user
+information, with a host for `http` and `https`. It applies only to `--auth-mode=oauth2`; the other modes ignore it. Identity
 providers without resource indicators ignore the parameter. A token bound
 to the resource carries it in `aud`, so the server must accept it as an
 audience (see [AUTHENTICATION.md](AUTHENTICATION.md)).

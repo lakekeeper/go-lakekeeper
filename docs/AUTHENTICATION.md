@@ -132,9 +132,8 @@ a `resource` parameter on the token request. `--resource` (or
 `LAKEKEEPER_RESOURCE`) sends it on every token request. Its value is the
 Lakekeeper server URL, or a token audience URN that the identity provider
 defines. An empty value sends nothing. Any other value must be an absolute
-URI without a fragment, with a host for `http` and `https`, or `lkctl`
-fails before the token request. It
-applies only to `--auth-mode=oauth2`; the other modes ignore it. Identity
+URI without a fragment or user information, with a host for `http` and
+`https`, or `lkctl` fails before the token request. It applies only to `--auth-mode=oauth2`; the other modes ignore it. Identity
 providers without resource indicators ignore the parameter.
 
 An identity provider that binds the token puts the resource in its `aud`
@@ -161,8 +160,8 @@ c, err := lakekeeper.NewOAuthClientCredentials(ctx,
 In the SDK, `WithResource` sends the `resource` parameter (RFC 8707) on
 every token request. Its value is the Lakekeeper server URL, or a token
 audience URN that the identity provider defines. An empty value sends
-nothing. Any other value must be an absolute URI without a fragment, with
-a host for `http` and `https`, or construction fails. Identity providers
+nothing. Any other value must be an absolute URI without a fragment or user
+information, with a host for `http` and `https`, or construction fails. Identity providers
 without resource indicators ignore it.
 
 ```go

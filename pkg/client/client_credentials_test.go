@@ -151,8 +151,9 @@ func TestNewWithClientCredentials_ResourceInConfig(t *testing.T) {
 }
 
 // A resource must be an absolute URI without a fragment (RFC 8707, section
-// 2), and an http or https one needs a host (RFC 9110, section 4.2). An
-// invalid one fails construction before the first token request.
+// 2), with something after the scheme, and without user information; an
+// http or https one needs a host (RFC 9110, section 4.2). An invalid one
+// fails construction before the first token request.
 func TestNewWithClientCredentials_RejectsInvalidResource(t *testing.T) {
 	t.Parallel()
 	for name, resource := range map[string]string{
@@ -167,6 +168,10 @@ func TestNewWithClientCredentials_RejectsInvalidResource(t *testing.T) {
 		"opaque https":      "https:lakekeeper.example.com",
 		"port without host": "https://:8443",
 		"upper-case scheme": "HTTP://",
+		"empty URN":         "urn:",
+		"empty other":       "x:",
+		"user information":  "https://user:secret@lakekeeper.example.com",
+		"user only":         "https://user@lakekeeper.example.com",
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -176,18 +181,21 @@ func TestNewWithClientCredentials_RejectsInvalidResource(t *testing.T) {
 				credentials(tokenURL), client.WithResource(resource))
 
 			require.ErrorContains(t, err, "must be an absolute URI without a fragment")
+			assert.NotContains(t, err.Error(), "secret", "the error must not echo a password")
 			assert.Zero(t, tokens.Len())
 		})
 	}
 }
 
 // A URL with a path and query, a URN, and a URI with another scheme are
-// absolute URIs. Only http and https need a host.
+// absolute URIs. Only http and https need a host. A URN may hold further
+// colons and empty segments.
 func TestNewWithClientCredentials_AcceptsAbsoluteURIResource(t *testing.T) {
 	t.Parallel()
 	for name, resource := range map[string]string{
 		"URL with path and query": "https://lakekeeper.example.com/catalog?tenant=a",
 		"URN":                     "urn:example:lakekeeper",
+		"URN with empty segment":  "urn:namespace::table",
 		"other scheme":            "resource://organizations/11111111-1111-4111-8111-111111111111/data-catalog/33333333-3333-4333-8333-333333333333",
 	} {
 		t.Run(name, func(t *testing.T) {
