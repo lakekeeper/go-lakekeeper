@@ -3,14 +3,14 @@
   "diagram_type": "workflow",
   "meta": {
     "title": "Project scoping: what a façade call sends",
-    "output": ".archify/workflow-project-scoping-20261203-142352/project-scoping.html",
+    "output": ".archify/workflow-project-scoping-20261211-090529/project-scoping.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:lakekeeper/go-lakekeeper.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "3a97c2f541a67db40cd374366433deac80b628b1"
+      "revision": "a78fa3785c1de4ef2ac59bdbd81d25f53a40e5fb"
     },
     "legend": {
       "entries": {
