@@ -51,6 +51,7 @@ variables or a `.env` file in the working directory replace any flag.
 | `--client-id` | `LAKEKEEPER_CLIENT_ID` | _(none)_ | OAuth2 `client_id` (`auth-mode=oauth2`) |
 | `--client-secret` | `LAKEKEEPER_CLIENT_SECRET` | _(none)_ | OAuth2 `client_secret` (`auth-mode=oauth2`) |
 | `--scopes` | `LAKEKEEPER_SCOPE` | `lakekeeper` | Space-separated OAuth2 scopes (`auth-mode=oauth2`) |
+| `--resource` | `LAKEKEEPER_RESOURCE` | _(none)_ | Resource indicator (RFC 8707) sent on every token request: the server URL or a token audience URN (`auth-mode=oauth2`) |
 | `--access-token` | `LAKEKEEPER_ACCESS_TOKEN` | _(none)_ | Static bearer token (`auth-mode=token`) |
 | `--k8s-token-path` | `LAKEKEEPER_K8S_TOKEN_PATH` | `/var/run/secrets/kubernetes.io/serviceaccount/token` | Service-account token file (`auth-mode=k8s`) |
 | `--bootstrap` | `LAKEKEEPER_BOOTSTRAP` | `false` | Auto-bootstrap server on startup |
@@ -70,7 +71,19 @@ export LAKEKEEPER_TOKEN_URL=http://localhost:30080/realms/iceberg/protocol/openi
 export LAKEKEEPER_CLIENT_ID=<your-client-id>
 export LAKEKEEPER_CLIENT_SECRET=<your-client-secret>
 export LAKEKEEPER_SCOPE=lakekeeper
+# Optional: only if your identity provider binds tokens to a resource
+export LAKEKEEPER_RESOURCE=http://localhost:8181
 ```
+
+`LAKEKEEPER_RESOURCE` (or `--resource`) sends a `resource` parameter
+(RFC 8707) on every token request. Its value is the Lakekeeper server URL,
+or a token audience URN that the identity provider defines. Empty sends
+nothing; any other value must be an absolute URI without a fragment or user
+information, with a host for `http` and `https`. It applies only to
+`--auth-mode=oauth2`; the other modes ignore it with a warning. Identity
+providers without resource indicators ignore the parameter. A token bound
+to the resource carries it in `aud`, so the server must accept it as an
+audience (see [AUTHENTICATION.md](AUTHENTICATION.md)).
 
 **Static access token** — when you already hold a bearer token (CI, short-lived
 credentials, scripted impersonation):

@@ -3,14 +3,14 @@
   "diagram_type": "workflow",
   "meta": {
     "title": "Development workflow: from edit to release",
-    "output": ".archify/workflow-development-workflow-20261211-090513/development-workflow.html",
+    "output": ".archify/workflow-development-workflow-20261209-164047/development-workflow.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:lakekeeper/go-lakekeeper.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "a78fa3785c1de4ef2ac59bdbd81d25f53a40e5fb"
+      "revision": "07c4b5a26537b76458e9e629d5e9ecac75cec17c"
     },
     "legend": {
       "entries": {
@@ -229,8 +229,8 @@
         },
         {
           "path": "docker-compose.yml",
-          "line": 64,
-          "end_line": 78,
+          "line": 66,
+          "end_line": 80,
           "label": "Lakekeeper+ profiles"
         }
       ]

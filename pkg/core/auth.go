@@ -139,7 +139,7 @@ var (
 // an interactive source (a browser login, say) that would start the login
 // just by creating a client. The first request fetches the first token.
 // Constructors that want configuration errors at construction, such as
-// lakekeeper.NewOAuthClientCredentials, fetch the first token themselves.
+// client.NewWithClientCredentials, fetch the first token themselves.
 func (as *TokenSourceAuthSource) Init(_ context.Context) error {
 	if as.TokenSource == nil {
 		return errors.New("TokenSourceAuthSource: TokenSource is nil")
@@ -159,16 +159,15 @@ func (as *TokenSourceAuthSource) Init(_ context.Context) error {
 // an HTTP client set with the oauth2.HTTPClient key, but not its deadline or
 // cancellation, so the auth source keeps working after ctx ends.
 //
-// When ctx carries no oauth2.HTTPClient, every fetch, the first included,
-// uses an HTTP client with http.DefaultTransport and a 30 second timeout,
-// so a token endpoint that never answers fails the fetch rather than
-// blocking every request behind the token cache's lock. To use another
-// timeout or transport, set an *http.Client with the oauth2.HTTPClient key
-// in ctx; it is used unchanged.
+// Every fetch, the first included, has a timeout, so a token endpoint that
+// never answers fails the fetch rather than blocking every request behind
+// the token cache's lock. To use another transport or timeout, set an
+// *http.Client with the oauth2.HTTPClient key in ctx. A client with a
+// Timeout is used unchanged; one without gets a 30 second Timeout on a copy.
+// Without a client in ctx, fetches use http.DefaultTransport and the 30
+// second timeout.
 func NewClientCredentialsAuthSource(ctx context.Context, cfg *clientcredentials.Config, kind TokenKind) (*TokenSourceAuthSource, error) {
-	if _, ok := ctx.Value(oauth2.HTTPClient).(*http.Client); !ok {
-		ctx = context.WithValue(ctx, oauth2.HTTPClient, &http.Client{Timeout: defaultTokenFetchTimeout})
-	}
+	ctx = withTokenFetchTimeout(ctx)
 	first, err := cfg.Token(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("initial token fetch failed (check token URL and credentials): %w", err)
@@ -188,9 +187,27 @@ func NewClientCredentialsAuthSource(ctx context.Context, cfg *clientcredentials.
 }
 
 // defaultTokenFetchTimeout bounds each token fetch of
-// NewClientCredentialsAuthSource when its ctx carries no oauth2.HTTPClient.
-// A variable so tests can shorten it.
+// NewClientCredentialsAuthSource whose HTTP client has no Timeout. A variable
+// so tests can shorten it.
 var defaultTokenFetchTimeout = 30 * time.Second
+
+// withTokenFetchTimeout returns ctx with an oauth2.HTTPClient that has a
+// Timeout: ctx's own if it has one, a copy of it with
+// defaultTokenFetchTimeout if not, or a new client with that timeout.
+func withTokenFetchTimeout(ctx context.Context) context.Context {
+	c, ok := ctx.Value(oauth2.HTTPClient).(*http.Client)
+	switch {
+	case !ok || c == nil:
+		c = &http.Client{}
+	case c.Timeout != 0:
+		return ctx
+	default:
+		copied := *c
+		c = &copied
+	}
+	c.Timeout = defaultTokenFetchTimeout
+	return context.WithValue(ctx, oauth2.HTTPClient, c)
+}
 
 // clientCredentialsFetch fetches a new client-credentials token on every call.
 // It holds a context because oauth2.TokenSource.Token takes none.

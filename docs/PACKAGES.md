@@ -139,11 +139,12 @@ What it does **not** re-export:
   an alias would only add a second name for the same value.
 
 The umbrella is a thin file (~400 LoC) that runs `go vet` clean. Apart
-from the two convenience constructors, which build an `AuthSource` and
-call `NewWithAuthSource` (`NewOAuthClientCredentials` first fetches the
-first token, so bad credentials fail at construction), it provides no
-behaviour of its own: every
-symbol resolves through `type X = …` aliases, `const X = …` or
+from the two convenience constructors (`NewK8sServiceAccount` builds an
+`AuthSource` and calls `NewWithAuthSource`; `NewOAuthClientCredentials`
+builds a `clientcredentials.Config` and calls `NewWithClientCredentials`,
+which fetches the first token, so bad credentials fail at construction),
+it provides no behaviour of its own: every symbol resolves through
+`type X = …` aliases, `const X = …` or
 `var X = …` function-value references.
 
 ---
@@ -169,10 +170,20 @@ client, err := client.New(ctx, baseURL, token, options...)
 
 // Pluggable auth via AuthSource.
 client, err := client.NewWithAuthSource(ctx, baseURL, authSource, options...)
+
+// OAuth 2.0 client credentials; fetches the first token.
+client, err := client.NewWithClientCredentials(ctx, baseURL, cfg, options...)
 ```
 
 `AuthSource.Init` is invoked **once during construction** — no lazy
 initialisation on the first request.
+
+`NewWithClientCredentials` takes a `*clientcredentials.Config`, copies it
+deeply (it never changes the caller's, and later changes to the caller's
+have no effect), and fetches the first token through
+`core.NewClientCredentialsAuthSource`, so a wrong token URL or wrong
+credentials fail at construction. It checks the base URL and options
+first. With `WithResource`, the copy's `EndpointParams` carry `resource`.
 
 `baseURL` is the server root (`https://host`). A trailing `/management/v1`
 (with or without a trailing slash) is trimmed, because the generated client
@@ -496,7 +507,8 @@ Management API client). Transport options in `opts` take precedence:
 | Option | Effect |
 |---|---|
 | `WithUserAgent(ua)` | Override the `User-Agent` header (default: `go-lakekeeper/<version>`) |
-| `WithHTTPClient(hc)` | Build on `hc`: its `Transport` (nil → `http.DefaultTransport`) sits under the auth and retry layers; `Timeout`, `CheckRedirect` and `Jar` carry over. `hc` is copied, never mutated. Also used by `WithInitialBootstrap`; `CatalogV1` uses its transport (see [Catalog helper](#catalog-helper)). For a private CA, `InsecureSkipVerify`, a proxy, or timeouts. `nil` fails construction |
+| `WithResource(r)` | `NewWithClientCredentials` sends `r` as the `resource` parameter (RFC 8707 resource indicator) on every token request: the server URL or a token audience URN the identity provider defines. Replaces any `resource` in the config's `EndpointParams`. Empty adds none and leaves a `resource` already in `EndpointParams` (a no-op); any other `r` must be an absolute URI without a fragment or user information, with a host for `http` and `https`, or construction fails. Identity providers without resource indicators ignore it. `New` and `NewWithAuthSource` build no token requests and fail construction on a non-empty `r` |
+| `WithHTTPClient(hc)` | Build on `hc`: its `Transport` (nil → `http.DefaultTransport`) sits under the auth and retry layers; `Timeout`, `CheckRedirect` and `Jar` carry over. `hc` is copied, never mutated. Also used by `WithInitialBootstrap` and by the token requests of `NewWithClientCredentials`, `Jar` and `CheckRedirect` included (a copy with a 30 second `Timeout` if `hc` has none; an `oauth2.HTTPClient` in `ctx` wins); `CatalogV1` uses its transport (see [Catalog helper](#catalog-helper)). For a private CA, `InsecureSkipVerify`, a proxy, or timeouts. `nil` fails construction |
 | `WithoutRetries()` | Disable the retry layer entirely |
 | `WithRetryMax(n)` | Override the maximum retry count |
 | `WithRetryWait(min, max)` | Override the backoff window |
@@ -532,13 +544,13 @@ type AuthSource interface {
 
 | Method | Called | Purpose |
 |---|---|---|
-| `Init` | Once, during `client.NewWithAuthSource` | One-time check — e.g. that a file is readable; must not start a login |
+| `Init` | Once, during construction (`client.NewWithAuthSource` or `client.NewWithClientCredentials`) | One-time check — e.g. that a file is readable; must not start a login |
 | `Header` | Every request, by `AuthRoundTripper` | Returns the `Authorization` header key+value to inject |
 | `GetToken` | On demand | Returns the raw token that `Header` sends |
 
 Three implementations ship in the package.
 
-`Init` checks each implementation during `client.NewWithAuthSource`: an
+`Init` checks each implementation during construction: an
 empty access token or an unreadable service-account file surfaces there rather
 than as a deferred 401 on the first API call. `TokenSourceAuthSource.Init`
 does not fetch a token (see below).
@@ -565,8 +577,13 @@ c, err := lakekeeper.NewOAuthClientCredentials(ctx,
     []string{"lakekeeper"})
 ```
 
+Add `lakekeeper.WithResource("<server URL or token audience URN>")` to ask
+an identity provider that binds tokens to a resource (RFC 8707) for a token
+for this server. To start from your own `clientcredentials.Config`, use
+`client.NewWithClientCredentials` (see [Constructors](#constructors)).
+
 The lower-level shape, when you need to pass a pre-built `oauth2.TokenSource`
-(auth-code, device flow, refresh-only) or attach extra `client.Option`s:
+(auth-code, device flow, refresh-only):
 
 ```go
 import (
@@ -596,14 +613,17 @@ so an interactive source (a browser login, say) does not start a login
 just because a client is created. `core.NewClientCredentialsAuthSource`
 builds a client-credentials `TokenSourceAuthSource` and fetches its first
 token, so a wrong token URL or wrong credentials still fail at
-construction; `lakekeeper.NewOAuthClientCredentials` and `lkctl` use it.
+construction; `client.NewWithClientCredentials` (and so
+`lakekeeper.NewOAuthClientCredentials`) and `lkctl` use it.
 Its `ctx` bounds that first fetch only: later fetches keep the context's
 values (such as an HTTP client set with `oauth2.HTTPClient`) but not its
 deadline or cancellation, so the client keeps working after `ctx` ends.
-When `ctx` carries no `oauth2.HTTPClient`, every fetch, the first
-included, uses an HTTP client with a 30 second timeout; an
-`*http.Client` set with `oauth2.HTTPClient` is used unchanged instead. A
-token source you build yourself has no such default (see
+Every fetch, the first included, has a timeout: an `*http.Client` set
+with `oauth2.HTTPClient` is used unchanged if it has a `Timeout` and gets a
+30 second one on a copy if not; without one, fetches use a client with a
+30 second timeout.
+`client.NewWithClientCredentials` sets the `WithHTTPClient` client there
+when `ctx` has none. A token source you build yourself has no such default (see
 [AUTHENTICATION.md](AUTHENTICATION.md#oauth2-client-credentials)).
 `Header` asks the token
 source for a token on every request. With the
@@ -983,13 +1003,17 @@ for use outside tests.
 | `Respond(t, mux, pattern, status, body)` | Registers a canned response and returns a `*RequestLog` |
 | `RequestLog.Last(t)` / `Len()` | The recorded requests as `CapturedRequest` (method, path, query, header, body) |
 | `FailingTokenEndpoint(t, status)` | Starts an OAuth 2.0 token endpoint that fails every request with `status` (4xx or 5xx), with the OAuth error that status carries; returns its URL |
+| `TokenEndpoint(t, lifetime)` | Starts an OAuth 2.0 token endpoint that grants every request with a new Bearer token (`token-1`, `token-2`, …) valid for `lifetime`; returns its URL and a `*TokenRequests`. A lifetime under 10 seconds makes every use fetch a new token |
+| `TokenRequests.Last(t)` / `All()` / `Len()` | The form values (`url.Values`) of the token requests received |
 
 Façade tests live in `package client_test` (an internal test importing
 `testutil` would be an import cycle).
 
 `pkg/testutil/jwttest` builds unsigned JWTs (`jwttest.Unsigned(t, claims)`)
-for tests that read ID token claims. It imports no package of this module,
-so the internal tests of `pkg/core` can use it too.
+for tests that read ID token claims, and reads a token's `aud` claim
+without verifying it (`jwttest.Audience(t, token)`), for the integration
+and e2e tests that check a token bound to a resource. It imports no package
+of this module, so the internal tests of `pkg/core` can use it too.
 
 ---
 

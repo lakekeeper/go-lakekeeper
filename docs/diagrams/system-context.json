@@ -3,14 +3,14 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "System context: go-lakekeeper",
-    "output": ".archify/architecture-system-context-20261209-153804/system-context.html",
+    "output": ".archify/architecture-system-context-20261211-091041/system-context.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:lakekeeper/go-lakekeeper.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "db5681ad3430004076c5f88b9f5b0dfdfeb5e6e3"
+      "revision": "472a107099d1c7403aed8a682d743c60bdc42b0b"
     },
     "legend": {
       "entries": {
@@ -33,7 +33,7 @@
       "pos": [625, 40],
       "size": [150, 64],
       "sources": [
-        { "path": "cmd/lkctl/commands/client.go", "line": 107, "end_line": 138, "label": "newClient builds a *client.Client" },
+        { "path": "cmd/lkctl/commands/client.go", "line": 110, "end_line": 162, "label": "newClient builds a *client.Client" },
         { "path": ".golangci.yml", "line": 46, "end_line": 64, "label": "forbidigo: cmd/ calls façades only" }
       ]
     },
@@ -56,8 +56,8 @@
       "pos": [280, 200],
       "size": [150, 64],
       "sources": [
-        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 16, "end_line": 44, "label": "what it re-exports" },
-        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 59, "end_line": 96, "label": "constructors and Client alias" }
+        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 16, "end_line": 45, "label": "what it re-exports" },
+        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 61, "end_line": 97, "label": "constructors and Client alias" }
       ]
     },
     {
@@ -69,8 +69,8 @@
       "pos": [530, 200],
       "size": [340, 64],
       "sources": [
-        { "path": "pkg/client/client.go", "line": 44, "end_line": 74, "label": "Client: façades + embedded APIClient" },
-        { "path": "pkg/client/client.go", "line": 233, "end_line": 255, "label": "auth round-tripper under retries" },
+        { "path": "pkg/client/client.go", "line": 47, "end_line": 77, "label": "Client: façades + embedded APIClient" },
+        { "path": "pkg/client/client.go", "line": 320, "end_line": 342, "label": "auth round-tripper under retries" },
         { "path": "pkg/core/transport.go", "line": 66, "end_line": 96, "label": "AuthRoundTripper sets the header" }
       ]
     },
@@ -83,8 +83,8 @@
       "pos": [970, 200],
       "size": [150, 64],
       "sources": [
-        { "path": "pkg/client/client.go", "line": 173, "end_line": 205, "label": "CatalogV1 delegates to iceberg-go" },
-        { "path": "pkg/client/client.go", "line": 280, "end_line": 296, "label": "catalog asks the auth source for its header" },
+        { "path": "pkg/client/client.go", "line": 260, "end_line": 292, "label": "CatalogV1 delegates to iceberg-go" },
+        { "path": "pkg/client/client.go", "line": 367, "end_line": 383, "label": "catalog asks the auth source for its header" },
         { "path": "go.mod", "line": 8, "end_line": 8, "label": "iceberg-go dependency" }
       ]
     },
@@ -96,7 +96,7 @@
       "pos": [550, 380],
       "size": [150, 64],
       "sources": [
-        { "path": "pkg/client/client.go", "line": 114, "end_line": 145, "label": "façades wrap the generated services" },
+        { "path": "pkg/client/client.go", "line": 201, "end_line": 232, "label": "façades wrap the generated services" },
         { "path": "pkg/apis/management/v1/client.go", "line": 450, "end_line": 474, "label": "callAPI sends through the client's HTTP client" }
       ]
     },
@@ -108,9 +108,9 @@
       "pos": [730, 380],
       "size": [150, 64],
       "sources": [
-        { "path": "pkg/core/auth.go", "line": 250, "end_line": 299, "label": "auth source asks its token source for a token" },
-        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 59, "end_line": 77, "label": "NewOAuthClientCredentials: first token fetch" },
-        { "path": "docker-compose.yml", "line": 274, "end_line": 288, "label": "Keycloak in the compose stack" }
+        { "path": "pkg/core/auth.go", "line": 267, "end_line": 316, "label": "auth source asks its token source for a token" },
+        { "path": "pkg/client/client.go", "line": 108, "end_line": 144, "label": "NewWithClientCredentials: first token fetch" },
+        { "path": "docker-compose.yml", "line": 280, "end_line": 294, "label": "Keycloak in the compose stack" }
       ]
     },
     {
@@ -121,8 +121,8 @@
       "pos": [550, 560],
       "size": [150, 64],
       "sources": [
-        { "path": "pkg/client/client.go", "line": 23, "end_line": 25, "label": "management path prefix" },
-        { "path": "docker-compose.yml", "line": 6, "end_line": 25, "label": "Lakekeeper server" }
+        { "path": "pkg/client/client.go", "line": 26, "end_line": 28, "label": "management path prefix" },
+        { "path": "docker-compose.yml", "line": 6, "end_line": 27, "label": "Lakekeeper server" }
       ]
     },
     {
@@ -133,7 +133,7 @@
       "pos": [970, 560],
       "size": [150, 64],
       "sources": [
-        { "path": "pkg/client/client.go", "line": 199, "end_line": 204, "label": "catalog URL and warehouse" }
+        { "path": "pkg/client/client.go", "line": 286, "end_line": 291, "label": "catalog URL and warehouse" }
       ]
     },
     {
@@ -156,7 +156,7 @@
       "size": [150, 64],
       "sources": [
         { "path": "docker-compose.yml", "line": 12, "end_line": 14, "label": "PG database URLs" },
-        { "path": "docker-compose.yml", "line": 181, "end_line": 184, "label": "db service" }
+        { "path": "docker-compose.yml", "line": 187, "end_line": 190, "label": "db service" }
       ]
     },
     {
@@ -168,7 +168,7 @@
       "size": [150, 64],
       "sources": [
         { "path": "docker-compose.yml", "line": 15, "end_line": 16, "label": "AUTHZ_BACKEND=openfga" },
-        { "path": "docker-compose.yml", "line": 223, "end_line": 230, "label": "openfga service" }
+        { "path": "docker-compose.yml", "line": 229, "end_line": 236, "label": "openfga service" }
       ]
     },
     {
@@ -180,7 +180,7 @@
       "size": [150, 64],
       "sources": [
         { "path": "pkg/storage/profile/profile.go", "line": 1, "end_line": 35, "label": "S3, GCS and ADLS profiles" },
-        { "path": "docker-compose.yml", "line": 259, "end_line": 264, "label": "MinIO in the compose stack" }
+        { "path": "docker-compose.yml", "line": 265, "end_line": 270, "label": "MinIO in the compose stack" }
       ]
     }
   ],

@@ -3,14 +3,14 @@
   "diagram_type": "sequence",
   "meta": {
     "title": "Request lifecycle: one façade call",
-    "output": ".archify/sequence-request-lifecycle-20261209-153812/request-lifecycle.html",
+    "output": ".archify/sequence-request-lifecycle-20261211-091037/request-lifecycle.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:lakekeeper/go-lakekeeper.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "db5681ad3430004076c5f88b9f5b0dfdfeb5e6e3"
+      "revision": "472a107099d1c7403aed8a682d743c60bdc42b0b"
     },
     "legend": {
       "entries": {
@@ -76,8 +76,8 @@
         },
         {
           "path": "pkg/client/client.go",
-          "line": 122,
-          "end_line": 130,
+          "line": 209,
+          "end_line": 217,
           "label": "façade wraps service"
         }
       ]
@@ -96,8 +96,8 @@
         },
         {
           "path": "pkg/client/client.go",
-          "line": 114,
-          "end_line": 122,
+          "line": 201,
+          "end_line": 209,
           "label": "base URL and HTTP client"
         }
       ]
@@ -110,20 +110,20 @@
       "sources": [
         {
           "path": "pkg/client/client.go",
-          "line": 233,
-          "end_line": 278,
+          "line": 320,
+          "end_line": 365,
           "label": "newHTTPClient"
         },
         {
           "path": "pkg/client/client.go",
-          "line": 298,
-          "end_line": 310,
+          "line": 385,
+          "end_line": 397,
           "label": "auth source errors retried only when transient"
         },
         {
           "path": "pkg/client/client_options.go",
-          "line": 27,
-          "end_line": 35,
+          "line": 34,
+          "end_line": 42,
           "label": "retry settings"
         }
       ]
@@ -142,8 +142,8 @@
         },
         {
           "path": "pkg/client/client.go",
-          "line": 100,
-          "end_line": 102,
+          "line": 197,
+          "end_line": 199,
           "label": "AuthSource.Init once"
         }
       ]
@@ -338,7 +338,7 @@
       "dot": "rose",
       "title": "Authorization header",
       "items": [
-        "AuthSource.Init runs once in NewWithAuthSource",
+        "AuthSource.Init runs once, at construction",
         "AuthSource.Header runs on every request; a header the caller already set is kept",
         "A failing auth source fails the attempt before anything is sent"
       ]

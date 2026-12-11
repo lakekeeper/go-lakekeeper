@@ -147,7 +147,8 @@ Key points:
   ([`pkg/client/client.go`](../pkg/client/client.go)) and never changes
   per-request.
 - **Auth is per-request.** `AuthSource.Init` runs once during
-  `NewWithAuthSource`; `AuthSource.Header` is then called by
+  construction (`NewWithAuthSource` or `NewWithClientCredentials`);
+  `AuthSource.Header` is then called by
   `AuthRoundTripper` on every attempt, including retries. A header the
   caller already set is kept. `TokenSourceAuthSource` defers
   cache and renewal logic to `golang.org/x/oauth2`, so token refresh is
@@ -178,8 +179,8 @@ Key points:
 ## Bootstrap Flow
 
 When `WithInitialBootstrap(true, isOperator, userType)` is passed to
-`NewWithAuthSource`, the client calls `Server.BootstrapIfNeeded` during
-construction: it reads `Server.Info`, and if the server reports
+`NewWithAuthSource` or `NewWithClientCredentials`, the client calls
+`Server.BootstrapIfNeeded` during construction: it reads `Server.Info`, and if the server reports
 `bootstrapped: false`, it calls `Server.Bootstrap`. An already bootstrapped
 server is left alone. This happens at most once per client instance (see
 [`pkg/client/client.go`](../pkg/client/client.go) → `runBootstrap`), and a

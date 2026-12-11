@@ -240,6 +240,19 @@ func TestNewClientCredentialsAuthSource_DefaultTimeout(t *testing.T) {
 		assert.Contains(t, err.Error(), "initial token fetch failed")
 		assert.True(t, (&AuthSourceError{Err: err}).Transient(), "a timeout is transient: %v", err)
 	})
+
+	t.Run("bounds a ctx client without Timeout, on a copy", func(t *testing.T) {
+		cfg := hangingTokenEndpoint(t, 0)
+		ctxClient := &http.Client{Transport: http.DefaultTransport}
+		ctx := context.WithValue(context.Background(), oauth2.HTTPClient, ctxClient)
+		err := within(t, func() error {
+			_, err := NewClientCredentialsAuthSource(ctx, cfg, TokenKindAccess)
+			return err
+		})
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "initial token fetch failed")
+		assert.Zero(t, ctxClient.Timeout, "the caller's client is not mutated")
+	})
 }
 
 // A token endpoint that never answers holds the token cache's lock for up to

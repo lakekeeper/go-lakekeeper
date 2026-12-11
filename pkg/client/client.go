@@ -7,11 +7,14 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/apache/iceberg-go/catalog/rest"
 	"github.com/hashicorp/go-cleanhttp"
 	"github.com/hashicorp/go-retryablehttp"
+	"golang.org/x/oauth2"
+	"golang.org/x/oauth2/clientcredentials"
 
 	managementv1 "github.com/lakekeeper/go-lakekeeper/pkg/apis/management/v1"
 	"github.com/lakekeeper/go-lakekeeper/pkg/core"
@@ -83,11 +86,100 @@ func New(ctx context.Context, baseURL, token string, options ...Option) (*Client
 //
 // baseURL is the server root (https://host). A trailing /management/v1, with
 // or without a trailing slash, is trimmed, so BaseURL returns the root.
+//
+// It builds no token requests, so a non-empty WithResource fails
+// construction; use NewWithClientCredentials, or set the resource in the
+// AuthSource's own token requests.
 func NewWithAuthSource(ctx context.Context, baseURL string, as core.AuthSource, options ...Option) (*Client, error) {
 	if as == nil {
 		return nil, errors.New("auth source must not be nil")
 	}
+	root, settings, err := parseInputs(baseURL, options)
+	if err != nil {
+		return nil, err
+	}
+	if settings.resource != "" {
+		return nil, errors.New("WithResource needs NewWithClientCredentials: " +
+			"the auth source of this constructor sends no token requests")
+	}
+	return newClient(ctx, root, as, settings)
+}
 
+// NewWithClientCredentials constructs a Client authenticated via the OAuth
+// 2.0 client-credentials flow that cfg describes, and fetches the first
+// token, so a wrong token URL or wrong credentials fail at construction.
+// The token is cached and refreshed before it expires.
+//
+// WithResource adds the resource parameter (RFC 8707) to every token
+// request. cfg is copied deeply: it is never changed, and later changes to
+// it have no effect. baseURL is treated as in NewWithAuthSource.
+//
+// Token requests use the HTTP client set in ctx with the oauth2.HTTPClient
+// key, if any; else the WithHTTPClient client; else a default client. One
+// without a Timeout gets a 30 second Timeout on a copy (see
+// core.NewClientCredentialsAuthSource).
+func NewWithClientCredentials(ctx context.Context, baseURL string, cfg *clientcredentials.Config, options ...Option) (*Client, error) {
+	if cfg == nil {
+		return nil, errors.New("client credentials config must not be nil")
+	}
+	root, settings, err := parseInputs(baseURL, options)
+	if err != nil {
+		return nil, err
+	}
+	// Every token request reads the config, so share no slice or map with it.
+	copied := *cfg
+	copied.Scopes = slices.Clone(cfg.Scopes)
+	copied.EndpointParams = make(url.Values, len(cfg.EndpointParams)+1)
+	for k, v := range cfg.EndpointParams {
+		copied.EndpointParams[k] = slices.Clone(v)
+	}
+	if settings.resource != "" {
+		copied.EndpointParams.Set("resource", settings.resource)
+	}
+	as, err := core.NewClientCredentialsAuthSource(withTokenHTTPClient(ctx, settings), &copied, core.TokenKindAccess)
+	if err != nil {
+		return nil, err
+	}
+	return newClient(ctx, root, as, settings)
+}
+
+// withTokenHTTPClient returns ctx with the WithHTTPClient client under the
+// oauth2.HTTPClient key, so token requests use it too. A client already in
+// ctx wins. core.NewClientCredentialsAuthSource gives a client without a
+// Timeout one, so a hanging identity provider cannot block every request
+// behind the token cache's lock.
+func withTokenHTTPClient(ctx context.Context, s settings) context.Context {
+	if s.httpClient == nil {
+		return ctx
+	}
+	if _, ok := ctx.Value(oauth2.HTTPClient).(*http.Client); ok {
+		return ctx
+	}
+	return context.WithValue(ctx, oauth2.HTTPClient, s.httpClient)
+}
+
+// parseInputs parses baseURL and applies the options: the checks every
+// constructor runs before it contacts anything.
+func parseInputs(baseURL string, options []Option) (*url.URL, settings, error) {
+	root, err := parseBaseURL(baseURL)
+	if err != nil {
+		return nil, settings{}, err
+	}
+	s := defaultSettings()
+	for _, opt := range options {
+		if opt == nil {
+			continue
+		}
+		if err := opt(&s); err != nil {
+			return nil, settings{}, err
+		}
+	}
+	return root, s, nil
+}
+
+// parseBaseURL trims a trailing /management/v1 and slashes from baseURL and
+// checks that it names a host.
+func parseBaseURL(baseURL string) (*url.URL, error) {
 	root := strings.TrimSuffix(strings.TrimRight(baseURL, "/"), managementPathPrefix)
 	parsed, err := url.Parse(strings.TrimRight(root, "/"))
 	if err != nil {
@@ -96,19 +188,14 @@ func NewWithAuthSource(ctx context.Context, baseURL string, as core.AuthSource, 
 	if parsed.Host == "" {
 		return nil, errors.New("base URL must include a host")
 	}
+	return parsed, nil
+}
 
+// newClient calls the auth source's Init, assembles the Client around it
+// and runs the optional bootstrap.
+func newClient(ctx context.Context, root *url.URL, as core.AuthSource, settings settings) (*Client, error) {
 	if err := as.Init(ctx); err != nil {
 		return nil, fmt.Errorf("init auth source: %w", err)
-	}
-
-	settings := defaultSettings()
-	for _, opt := range options {
-		if opt == nil {
-			continue
-		}
-		if err := opt(&settings); err != nil {
-			return nil, err
-		}
 	}
 
 	cfg := managementv1.NewConfiguration()
@@ -116,7 +203,7 @@ func NewWithAuthSource(ctx context.Context, baseURL string, as core.AuthSource, 
 	if settings.userAgent != "" {
 		cfg.UserAgent = settings.userAgent
 	}
-	cfg.Servers = managementv1.ServerConfigurations{{URL: parsed.String()}}
+	cfg.Servers = managementv1.ServerConfigurations{{URL: root.String()}}
 	cfg.HTTPClient = newHTTPClient(as, settings)
 
 	api := managementv1.NewAPIClient(cfg)
@@ -140,7 +227,7 @@ func NewWithAuthSource(ctx context.Context, baseURL string, as core.AuthSource, 
 		Cedar:        &Cedar{api: api.PermissionsCedarAPI, gate: gate{caps: caps, req: cedarRequirement}},
 		TaskQueues:   &TaskQueues{api: api.TasksAPI, caps: caps},
 		capabilities: caps,
-		baseURL:      parsed,
+		baseURL:      root,
 		authSource:   as,
 	}
 	if settings.httpClient != nil {
