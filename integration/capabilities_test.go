@@ -65,7 +65,7 @@ func TestCedarSchema_OnLakekeeperIsUnsupported(t *testing.T) {
 	}
 	counter := &infoCounter{base: http.DefaultTransport}
 	c, err := client.NewWithAuthSource(t.Context(), os.Getenv("LAKEKEEPER_BASE_URL"),
-		&core.OAuthClientCredentialsAuthSource{TokenSource: cfg.TokenSource(context.Background())},
+		&core.TokenSourceAuthSource{TokenSource: cfg.TokenSource(context.Background())},
 		client.WithHTTPClient(&http.Client{Transport: counter}))
 	require.NoError(t, err)
 

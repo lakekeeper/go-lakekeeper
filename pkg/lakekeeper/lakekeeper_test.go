@@ -157,3 +157,16 @@ func TestUmbrellaErrUnsupported(t *testing.T) {
 	assert.Equal(t, lakekeeper.ReasonNotLakekeeperPlus, unsupported.Reason)
 	assert.Equal(t, lakekeeper.EditionLakekeeper, unsupported.Server.Edition)
 }
+
+// TestNewOAuthClientCredentialsFailsEarly confirms a bad token URL or bad
+// credentials still fail at construction, now that the auth source fetches
+// lazily: the constructor fetches the first token itself.
+func TestNewOAuthClientCredentialsFailsEarly(t *testing.T) {
+	t.Parallel()
+
+	tokenURL := testutil.FailingTokenEndpoint(t, http.StatusUnauthorized)
+
+	_, err := lakekeeper.NewOAuthClientCredentials(t.Context(), "http://lakekeeper.invalid", tokenURL, "id", "wrong", nil)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "initial token fetch failed")
+}

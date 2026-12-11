@@ -4,10 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	"golang.org/x/oauth2"
+	"golang.org/x/oauth2/clientcredentials"
+	"golang.org/x/sync/singleflight"
 )
 
 // DefaultK8sServiceAccountTokenPath is the standard projected-volume mount
@@ -16,44 +20,94 @@ import (
 // lkctl --k8s-token-path default.
 const DefaultK8sServiceAccountTokenPath = "/var/run/secrets/kubernetes.io/serviceaccount/token"
 
+// TokenKind selects which token of a token response an auth source sends.
+type TokenKind int
+
+const (
+	// TokenKindAccess sends the access_token of the token response. It is
+	// the default.
+	TokenKindAccess TokenKind = iota
+	// TokenKindID sends the id_token of the token response.
+	TokenKindID
+)
+
 type (
-	// AuthSource is used to obtain access tokens.
+	// AuthSource authenticates the client's requests: the Management API
+	// and the catalogs from Client.CatalogV1 ask it for a header on every
+	// request.
 	AuthSource interface {
-		// Init is called once before making any requests.
-		// If the token source needs access to client to initialize itself, it should do so here.
+		// Init is called once, when the client is created. It should check
+		// the configuration without starting an interactive login.
 		Init(context.Context) error
 
 		// Header returns an authentication header. When no error is returned, the
 		// key and value should never be empty.
 		Header(context.Context) (key, value string, err error)
 
-		// GetToken creates a token
-		// mainly use to create the Catalog REST API
+		// GetToken returns the token that Header sends, without the scheme.
 		GetToken(context.Context) (string, error)
 	}
 
-	// OAuthClientCredentialsAuthSource wraps a `golang.org/x/oauth2.TokenSource`
-	// produced by the OAuth 2.0 client-credentials flow (typically via
-	// `(*clientcredentials.Config).TokenSource(ctx)`). The wrapper delegates
-	// caching and refresh-before-expiry to the underlying TokenSource — for
-	// the standard `clientcredentials` source that is `oauth2.ReuseTokenSource`,
+	// TokenSourceAuthSource wraps any `golang.org/x/oauth2.TokenSource`: the
+	// OAuth 2.0 client-credentials flow (typically via
+	// `(*clientcredentials.Config).TokenSource(ctx)`) or any other flow that
+	// yields an `oauth2.TokenSource`. New login flows plug in here. The wrapper
+	// delegates caching and refresh-before-expiry to the underlying
+	// TokenSource; for the standard sources that is `oauth2.ReuseTokenSource`,
 	// which is goroutine-safe and refreshes ~10 seconds before stated expiry
 	// without any custom timer.
 	//
-	// The struct technically accepts any `oauth2.TokenSource`, so it also
-	// works for other OAuth flows (auth-code, device, refresh-token-only). The
-	// type name is deliberately specific to the client-credentials flow because
-	// that is the only flow the SDK documents and tests; if you need another
-	// flow, construct your own `oauth2.TokenSource` and pass it in here, or
-	// implement `AuthSource` directly.
-	OAuthClientCredentialsAuthSource struct {
+	// When the token source must fetch, Header and GetToken wait only until
+	// their ctx is done. The fetch keeps running, shared by concurrent
+	// callers; with a caching token source such as oauth2.ReuseTokenSource
+	// (which this package's constructors use), its result serves later callers.
+	// Bound the fetch itself with an HTTP client timeout;
+	// NewClientCredentialsAuthSource sets one by default.
+	//
+	// Use a TokenSourceAuthSource by pointer; do not copy it after first use.
+	//
+	// A token source keeps the context it was built with, such as the ctx of
+	// (*clientcredentials.Config).TokenSource(ctx), for every later fetch.
+	// Build it with a context that outlives the client: once that context is
+	// cancelled or past its deadline, every request fails. To keep only the
+	// context's values, pass context.WithoutCancel(ctx), as
+	// NewClientCredentialsAuthSource does.
+	TokenSourceAuthSource struct {
 		TokenSource oauth2.TokenSource
+
+		// TokenKind selects which token from the token response is sent:
+		// TokenKindAccess (the default) or TokenKindID.
+		//
+		// TokenKindID suits flows that run a full grant on every fetch, such as
+		// client credentials or JWT bearer, against identity providers that
+		// issue the token Lakekeeper should accept as an ID token. A refresh
+		// response may omit id_token (OpenID Connect Core 1.0, section 12.2);
+		// the auth source then returns an error rather than sending the access
+		// token. Token exchange (RFC 8693) returns the issued token in
+		// access_token even when it is an ID token, so it uses TokenKindAccess.
+		//
+		// Token caching follows the token source's Expiry, which comes from
+		// the access token. Cache with ReuseIDTokenSource instead, so the
+		// token source refreshes before the ID token expires. An ID token
+		// that expires within 5 seconds is an error, never sent: it could
+		// expire while the request is in flight.
+		TokenKind TokenKind
+
+		// fetch shares one in-flight Token call among callers, so a caller
+		// that stops waiting leaves nothing queued behind it.
+		fetch singleflight.Group
 	}
+
+	// OAuthClientCredentialsAuthSource is the former name of
+	// TokenSourceAuthSource.
+	//
+	// Deprecated: use TokenSourceAuthSource.
+	OAuthClientCredentialsAuthSource = TokenSourceAuthSource
 
 	// AccessTokenAuthSource is an AuthSource that uses a static access token.
 	// The token is added to the Authorization header using the Bearer scheme.
 	// There is no expiry handling — if the token expires, requests start
-	// returning 401. Use `OAuthClientCredentialsAuthSource` for long-running
+	// returning 401. Use `TokenSourceAuthSource` for long-running
 	// processes.
 	AccessTokenAuthSource struct {
 		Token string
@@ -76,40 +130,172 @@ type (
 
 // check the implementations
 var (
-	_ AuthSource = (*OAuthClientCredentialsAuthSource)(nil)
+	_ AuthSource = (*TokenSourceAuthSource)(nil)
 	_ AuthSource = (*AccessTokenAuthSource)(nil)
 	_ AuthSource = (*K8sServiceAccountAuthSource)(nil)
 )
 
-// Init validates that the configured TokenSource can actually obtain a token
-// against the configured token endpoint, so a misconfigured TokenURL or set
-// of credentials surfaces here at construction time rather than on the first
-// API request.
-func (as *OAuthClientCredentialsAuthSource) Init(_ context.Context) error {
+// Init only checks that a TokenSource is set. It does not fetch a token: for
+// an interactive source (a browser login, say) that would start the login
+// just by creating a client. The first request fetches the first token.
+// Constructors that want configuration errors at construction, such as
+// lakekeeper.NewOAuthClientCredentials, fetch the first token themselves.
+func (as *TokenSourceAuthSource) Init(_ context.Context) error {
 	if as.TokenSource == nil {
-		return errors.New("OAuthClientCredentialsAuthSource: TokenSource is nil")
-	}
-	if _, err := as.TokenSource.Token(); err != nil {
-		return fmt.Errorf("OAuthClientCredentialsAuthSource: initial token fetch failed (check token URL and credentials): %w", err)
+		return errors.New("TokenSourceAuthSource: TokenSource is nil")
 	}
 	return nil
 }
 
-func (as *OAuthClientCredentialsAuthSource) Header(_ context.Context) (string, string, error) {
-	t, err := as.TokenSource.Token()
+// NewClientCredentialsAuthSource returns a TokenSourceAuthSource for the
+// OAuth 2.0 client-credentials flow that sends the token kind selects, and
+// fetches its first token, so a wrong token URL, wrong credentials or a
+// response without the selected token fail here rather than on the first
+// request. The token source caches the token and fetches a new one before
+// it expires; with TokenKindID, also before the ID token expires, as
+// ReuseIDTokenSource does. TokenKindID needs the openid scope in cfg.Scopes.
+//
+// ctx bounds the first fetch only. Later fetches use ctx's values, such as
+// an HTTP client set with the oauth2.HTTPClient key, but not its deadline or
+// cancellation, so the auth source keeps working after ctx ends.
+//
+// When ctx carries no oauth2.HTTPClient, every fetch, the first included,
+// uses an HTTP client with http.DefaultTransport and a 30 second timeout,
+// so a token endpoint that never answers fails the fetch rather than
+// blocking every request behind the token cache's lock. To use another
+// timeout or transport, set an *http.Client with the oauth2.HTTPClient key
+// in ctx; it is used unchanged.
+func NewClientCredentialsAuthSource(ctx context.Context, cfg *clientcredentials.Config, kind TokenKind) (*TokenSourceAuthSource, error) {
+	if _, ok := ctx.Value(oauth2.HTTPClient).(*http.Client); !ok {
+		ctx = context.WithValue(ctx, oauth2.HTTPClient, &http.Client{Timeout: defaultTokenFetchTimeout})
+	}
+	first, err := cfg.Token(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("initial token fetch failed (check token URL and credentials): %w", err)
+	}
+	var fetch oauth2.TokenSource = clientCredentialsFetch{ctx: context.WithoutCancel(ctx), cfg: cfg}
+	if kind == TokenKindID {
+		if first, err = idTokenExpiryOf(first); err != nil {
+			return nil, fmt.Errorf("initial token: %w", err)
+		}
+		fetch = withIDTokenExpiry(fetch)
+	}
+	as := &TokenSourceAuthSource{TokenSource: oauth2.ReuseTokenSource(first, fetch), TokenKind: kind}
+	if _, err := as.selectToken(first); err != nil {
+		return nil, fmt.Errorf("initial token: %w", err)
+	}
+	return as, nil
+}
+
+// defaultTokenFetchTimeout bounds each token fetch of
+// NewClientCredentialsAuthSource when its ctx carries no oauth2.HTTPClient.
+// A variable so tests can shorten it.
+var defaultTokenFetchTimeout = 30 * time.Second
+
+// clientCredentialsFetch fetches a new client-credentials token on every call.
+// It holds a context because oauth2.TokenSource.Token takes none.
+type clientCredentialsFetch struct {
+	ctx context.Context
+	cfg *clientcredentials.Config
+}
+
+func (f clientCredentialsFetch) Token() (*oauth2.Token, error) {
+	return f.cfg.Token(f.ctx)
+}
+
+// Header returns the Authorization header carrying the token TokenKind
+// selects, with the Bearer scheme. It asks the TokenSource on every call, so
+// a caching source decides when to fetch a new token. When the source must
+// fetch, Header waits only until ctx is done and then returns ctx's error;
+// the fetch keeps running, shared by concurrent callers, and with a caching
+// source its result serves later callers.
+func (as *TokenSourceAuthSource) Header(ctx context.Context) (string, string, error) {
+	tok, err := as.token(ctx)
 	if err != nil {
 		return "", "", err
 	}
-
-	return "Authorization", fmt.Sprintf("%s %s", t.TokenType, t.AccessToken), nil
+	// Always Bearer: token_type describes the token response, not the scheme
+	// Lakekeeper expects. Token exchange (RFC 8693) returns "N_A" for issued
+	// tokens that are not access tokens, and Lakekeeper accepts only Bearer.
+	// token() refuses access tokens of other types.
+	return "Authorization", "Bearer " + tok, nil
 }
 
-func (as *OAuthClientCredentialsAuthSource) GetToken(_ context.Context) (string, error) {
-	t, err := as.TokenSource.Token()
+// GetToken returns the token TokenKind selects, without a scheme. Like
+// Header, it waits for a fetch only until ctx is done.
+func (as *TokenSourceAuthSource) GetToken(ctx context.Context) (string, error) {
+	tok, err := as.token(ctx)
 	if err != nil {
 		return "", fmt.Errorf("failed to get token: %w", err)
 	}
-	return t.AccessToken, nil
+	return tok, nil
+}
+
+// sendsAsBearer reports whether an access token of the token_type tokenType
+// may be sent with the Bearer scheme: a Bearer token, a token response that
+// gives no type, or a token exchange result that is no access token ("N_A",
+// RFC 8693, section 2.2.1). Another type, such as a DPoP-bound token, needs
+// a scheme or proof that Lakekeeper does not accept.
+func sendsAsBearer(tokenType string) bool {
+	return tokenType == "" || strings.EqualFold(tokenType, "Bearer") || strings.EqualFold(tokenType, "N_A")
+}
+
+// idTokenExpiryMargin is how long an ID token must still be valid to be
+// sent, so it does not expire while the request is in flight. It is shorter
+// than the 10 seconds before expiry at which oauth2.ReuseTokenSource, and so
+// ReuseIDTokenSource, fetches a new token: a token that cache returns always
+// passes.
+const idTokenExpiryMargin = 5 * time.Second
+
+// token returns the token selected by TokenKind from the source's current
+// token response. A ctx that is already done returns its error without
+// asking the source. Otherwise token waits for the source until ctx is done;
+// concurrent callers share one Token call. A call that outlives its callers
+// serves later callers only through a caching source; otherwise its result
+// is dropped.
+func (as *TokenSourceAuthSource) token(ctx context.Context) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", fmt.Errorf("waiting for a token: %w", err)
+	}
+	select {
+	case <-ctx.Done():
+		return "", fmt.Errorf("waiting for a token: %w", ctx.Err())
+	case r := <-as.fetch.DoChan("token", func() (any, error) { return as.TokenSource.Token() }):
+		if r.Err != nil {
+			return "", r.Err
+		}
+		return as.selectToken(r.Val.(*oauth2.Token))
+	}
+}
+
+// selectToken returns the token TokenKind selects from the token response t,
+// or an error when t has none that may be sent.
+func (as *TokenSourceAuthSource) selectToken(t *oauth2.Token) (string, error) {
+	switch as.TokenKind {
+	case TokenKindAccess:
+		if !sendsAsBearer(t.TokenType) {
+			return "", fmt.Errorf("TokenSourceAuthSource: the access token has token_type %q; "+
+				"Lakekeeper accepts only Bearer tokens", t.TokenType)
+		}
+		return t.AccessToken, nil
+	case TokenKindID:
+		idToken, exp, err := idTokenOf(t)
+		if err != nil {
+			return "", fmt.Errorf("TokenSourceAuthSource: %w", err)
+		}
+		if idToken == "" {
+			return "", errors.New("TokenSourceAuthSource: the token response has no id_token; " +
+				"ask for the openid scope, or send the access token")
+		}
+		if !exp.IsZero() && !time.Now().Add(idTokenExpiryMargin).Before(exp) {
+			return "", fmt.Errorf("TokenSourceAuthSource: the ID token expires at %s, less than %s from now; "+
+				"cache the token source with core.ReuseIDTokenSource so it refreshes before the ID token expires",
+				exp.Format(time.RFC3339), idTokenExpiryMargin)
+		}
+		return idToken, nil
+	default:
+		return "", fmt.Errorf("TokenSourceAuthSource: unknown TokenKind %d", as.TokenKind)
+	}
 }
 
 // Init rejects an empty token at construction so the misconfiguration surfaces

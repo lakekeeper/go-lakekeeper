@@ -61,7 +61,7 @@ func countingClient(t *testing.T) (*client.Client, *requestCounter) {
 	}
 	counter := &requestCounter{base: http.DefaultTransport, byPath: map[string]int{}}
 	c, err := client.NewWithAuthSource(t.Context(), os.Getenv("LAKEKEEPER_BASE_URL"),
-		&core.OAuthClientCredentialsAuthSource{TokenSource: cfg.TokenSource(context.Background())},
+		&core.TokenSourceAuthSource{TokenSource: cfg.TokenSource(context.Background())},
 		client.WithHTTPClient(&http.Client{Transport: counter}))
 	require.NoError(t, err)
 	return c, counter

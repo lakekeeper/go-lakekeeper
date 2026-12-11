@@ -140,17 +140,14 @@ func newClient(ctx context.Context, opts *clientOptions) (*client.Client, error)
 func buildAuthSource(ctx context.Context, opts *clientOptions) (core.AuthSource, error) {
 	switch opts.authMode {
 	case authModeOAuth2:
-		oauthCfg := clientcredentials.Config{
+		// Fetches the first token, so a wrong token URL or wrong credentials
+		// fail before any command runs.
+		return core.NewClientCredentialsAuthSource(ctx, &clientcredentials.Config{
 			ClientID:     opts.clientID,
 			ClientSecret: opts.clientSecret,
 			TokenURL:     opts.tokenURL,
 			Scopes:       opts.scope,
-		}
-		tokenSource := oauthCfg.TokenSource(ctx)
-		if _, err := tokenSource.Token(); err != nil {
-			return nil, fmt.Errorf("oauth2 token: %w", err)
-		}
-		return &core.OAuthClientCredentialsAuthSource{TokenSource: tokenSource}, nil
+		}, core.TokenKindAccess)
 	case authModeToken:
 		return &core.AccessTokenAuthSource{Token: opts.accessToken}, nil
 	case authModeK8s:

@@ -3,14 +3,14 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "Authentication: auth sources, construction and requests",
-    "output": ".archify/architecture-authentication-20261211-090505/authentication.html",
+    "output": ".archify/architecture-authentication-20261209-153759/authentication.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:lakekeeper/go-lakekeeper.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "a78fa3785c1de4ef2ac59bdbd81d25f53a40e5fb"
+      "revision": "db5681ad3430004076c5f88b9f5b0dfdfeb5e6e3"
     },
     "legend": {
       "entries": {
@@ -34,7 +34,7 @@
       "sources": [
         { "path": "cmd/lkctl/commands/root.go", "line": 50, "end_line": 52, "label": "--auth-mode flag" },
         { "path": "cmd/lkctl/commands/client.go", "line": 110, "end_line": 138, "label": "newClient, then --bootstrap" },
-        { "path": "cmd/lkctl/commands/client.go", "line": 140, "end_line": 161, "label": "buildAuthSource" }
+        { "path": "cmd/lkctl/commands/client.go", "line": 140, "end_line": 158, "label": "buildAuthSource, first OAuth2 token" }
       ]
     },
     {
@@ -45,9 +45,9 @@
       "pos": [40, 340],
       "size": [200, 64],
       "sources": [
-        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 65, "end_line": 74, "label": "NewOAuthClientCredentials" },
-        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 82, "end_line": 88, "label": "NewK8sServiceAccount" },
-        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 190, "end_line": 191, "label": "New, NewWithAuthSource" }
+        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 65, "end_line": 77, "label": "NewOAuthClientCredentials, first token fetch" },
+        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 86, "end_line": 92, "label": "NewK8sServiceAccount" },
+        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 194, "end_line": 195, "label": "New, NewWithAuthSource" }
       ]
     },
     {
@@ -58,7 +58,7 @@
       "pos": [40, 480],
       "size": [200, 64],
       "sources": [
-        { "path": "pkg/core/auth.go", "line": 21, "end_line": 33, "label": "AuthSource interface" }
+        { "path": "pkg/core/auth.go", "line": 38, "end_line": 49, "label": "AuthSource interface" }
       ]
     },
     {
@@ -71,7 +71,7 @@
       "size": [200, 64],
       "sources": [
         { "path": "pkg/client/client.go", "line": 86, "end_line": 112, "label": "Init before options" },
-        { "path": "pkg/client/client.go", "line": 232, "end_line": 243, "label": "wires AuthRoundTripper" },
+        { "path": "pkg/client/client.go", "line": 236, "end_line": 245, "label": "wires AuthRoundTripper" },
         { "path": "pkg/client/client.go", "line": 77, "end_line": 79, "label": "New: static token" }
       ]
     },
@@ -83,21 +83,23 @@
       "pos": [800, 40],
       "size": [220, 64],
       "sources": [
-        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 66, "end_line": 72, "label": "client-credentials config" }
+        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 66, "end_line": 75, "label": "client-credentials config, first token" },
+        { "path": "cmd/lkctl/commands/client.go", "line": 142, "end_line": 150, "label": "lkctl oauth2 mode, first token" },
+        { "path": "pkg/core/auth.go", "line": 150, "end_line": 188, "label": "NewClientCredentialsAuthSource, 30 s timeout" }
       ]
     },
     {
       "id": "oauth",
       "type": "security",
       "label": "OAuth2 client credentials",
-      "sublabel": "OAuthClientCredentialsAuthSource",
+      "sublabel": "TokenSourceAuthSource",
       "tag": "oauth2 · NewOAuthClientCredentials",
       "pos": [800, 200],
       "size": [220, 64],
       "sources": [
-        { "path": "pkg/core/auth.go", "line": 49, "end_line": 51, "label": "wraps an oauth2.TokenSource" },
-        { "path": "pkg/core/auth.go", "line": 88, "end_line": 96, "label": "Init fetches a token" },
-        { "path": "pkg/core/auth.go", "line": 98, "end_line": 105, "label": "Header" }
+        { "path": "pkg/core/auth.go", "line": 75, "end_line": 99, "label": "wraps an oauth2.TokenSource" },
+        { "path": "pkg/core/auth.go", "line": 138, "end_line": 148, "label": "Init checks the token source is set" },
+        { "path": "pkg/core/auth.go", "line": 206, "end_line": 269, "label": "Header: Bearer; waits only until ctx is done" }
       ]
     },
     {
@@ -109,9 +111,9 @@
       "pos": [800, 340],
       "size": [220, 64],
       "sources": [
-        { "path": "pkg/core/auth.go", "line": 58, "end_line": 60, "label": "fixed Token" },
-        { "path": "pkg/core/auth.go", "line": 117, "end_line": 122, "label": "Init rejects empty token" },
-        { "path": "pkg/core/auth.go", "line": 124, "end_line": 126, "label": "Header" }
+        { "path": "pkg/core/auth.go", "line": 112, "end_line": 114, "label": "fixed Token" },
+        { "path": "pkg/core/auth.go", "line": 301, "end_line": 308, "label": "Init rejects empty token" },
+        { "path": "pkg/core/auth.go", "line": 310, "end_line": 312, "label": "Header" }
       ]
     },
     {
@@ -123,9 +125,9 @@
       "pos": [800, 480],
       "size": [220, 64],
       "sources": [
-        { "path": "pkg/core/auth.go", "line": 13, "end_line": 17, "label": "default token path" },
-        { "path": "pkg/core/auth.go", "line": 135, "end_line": 163, "label": "Init reads the token file" },
-        { "path": "pkg/core/auth.go", "line": 165, "end_line": 171, "label": "Header re-reads the file" }
+        { "path": "pkg/core/auth.go", "line": 17, "end_line": 21, "label": "default token path" },
+        { "path": "pkg/core/auth.go", "line": 318, "end_line": 329, "label": "Init reads the token file" },
+        { "path": "pkg/core/auth.go", "line": 351, "end_line": 357, "label": "Header re-reads the file" }
       ]
     },
     {
@@ -137,7 +139,7 @@
       "pos": [1200, 340],
       "size": [180, 64],
       "sources": [
-        { "path": "pkg/core/transport.go", "line": 16, "end_line": 38, "label": "RoundTrip calls Header" }
+        { "path": "pkg/core/transport.go", "line": 74, "end_line": 96, "label": "RoundTrip calls Header" }
       ]
     },
     {
@@ -149,9 +151,9 @@
       "pos": [380, 640],
       "size": [200, 64],
       "sources": [
-        { "path": "pkg/client/client_options.go", "line": 144, "end_line": 154, "label": "no-op without terms" },
+        { "path": "pkg/client/client_options.go", "line": 147, "end_line": 157, "label": "no-op without terms" },
         { "path": "pkg/client/client.go", "line": 150, "end_line": 155, "label": "runs after wiring" },
-        { "path": "pkg/client/client.go", "line": 220, "end_line": 227, "label": "runBootstrap" }
+        { "path": "pkg/client/client.go", "line": 224, "end_line": 231, "label": "runBootstrap" }
       ]
     },
     {
@@ -170,12 +172,32 @@
     { "id": "lkctl-construct", "from": "lkctl", "to": "construct", "label": "by --auth-mode" },
     { "id": "umbrella-construct", "from": "umbrella", "to": "construct", "label": "by constructor", "variant": "emphasis" },
     { "id": "app-construct", "from": "app", "to": "construct", "label": "any AuthSource" },
-    { "id": "init-oauth", "from": "construct", "to": "oauth", "label": "Init: fetch first token", "variant": "security" },
+    { "id": "init-oauth", "from": "construct", "to": "oauth", "label": "Init: token source set", "variant": "security" },
     { "id": "init-token", "from": "construct", "to": "token", "label": "Init: token not empty", "variant": "security" },
     { "id": "init-k8s", "from": "construct", "to": "k8s", "label": "Init: file readable", "variant": "security" },
-    { "id": "oauth-idp", "from": "oauth", "to": "idp", "label": "token request" },
-    { "id": "header-oauth", "from": "art", "to": "oauth", "label": "Header: cached token" },
-    { "id": "header-token", "from": "art", "to": "token", "label": "Header: Bearer token", "variant": "emphasis" },
+    { "id": "oauth-idp", "from": "oauth", "to": "idp", "label": "token request, 30 s default timeout" },
+    {
+      "id": "lkctl-idp",
+      "from": "lkctl",
+      "to": "idp",
+      "label": "oauth2: first token",
+      "variant": "dashed",
+      "fromSide": "top",
+      "toSide": "left",
+      "via": [[140, 72]]
+    },
+    {
+      "id": "umbrella-idp",
+      "from": "umbrella",
+      "to": "idp",
+      "label": "OAuth2: first token",
+      "variant": "dashed",
+      "fromSide": "left",
+      "toSide": "top",
+      "via": [[20, 372], [20, 20], [910, 20]]
+    },
+    { "id": "header-oauth", "from": "art", "to": "oauth", "label": "Header: cached or new token" },
+    { "id": "header-token", "from": "art", "to": "token", "label": "Header: Bearer access token", "variant": "emphasis" },
     { "id": "header-k8s", "from": "art", "to": "k8s", "label": "Header: re-read file" },
     { "id": "art-server", "from": "art", "to": "server", "label": "Authorization header", "variant": "emphasis" },
     { "id": "construct-bootstrap", "from": "construct", "to": "bootstrap", "label": "if the option is set", "variant": "dashed" },
@@ -184,10 +206,11 @@
   "cards": [
     {
       "dot": "rose",
-      "title": "Eager validation",
+      "title": "Init at construction",
       "items": [
         "NewWithAuthSource calls Init once, before any request, and fails with \"init auth source\" if it errors.",
-        "OAuth2 fetches a first token, the static token must not be empty, and the Kubernetes token file must be readable and non-empty."
+        "The static token must not be empty and the Kubernetes token file must be readable and non-empty; OAuth2 only checks that its token source is set and never fetches a token.",
+        "lakekeeper.NewOAuthClientCredentials and lkctl fetch the first OAuth2 token themselves, before NewWithAuthSource, so a wrong token URL or wrong credentials still fail at construction."
       ]
     },
     {
@@ -196,7 +219,7 @@
       "items": [
         "--auth-mode (or LAKEKEEPER_AUTH_MODE) picks oauth2, token or k8s; oauth2 is the default.",
         "lkctl first checks the flags the mode needs and rejects an unknown mode.",
-        "In oauth2 mode it fetches a token before building the auth source."
+        "In oauth2 mode it builds the auth source and fetches the first token through it."
       ]
     },
     {
@@ -204,7 +227,9 @@
       "title": "Header on every request",
       "items": [
         "AuthRoundTripper calls Header on every attempt, retries included, and keeps a header the caller already set.",
-        "OAuth2 reuses its token until it expires, the static token never changes, and the Kubernetes token file is re-read each time."
+        "All three send the Bearer scheme. OAuth2 fetches a token on the first request if none is cached and reuses it until it expires, the static token never changes, and the Kubernetes token file is re-read each time.",
+        "When OAuth2 must fetch, a request waits for the token only until its context is done, then fails without a retry. Concurrent requests share one fetch, which keeps running; with a caching token source, which the core constructors build, its token serves later requests.",
+        "NewClientCredentialsAuthSource, used by lkctl and lakekeeper.NewOAuthClientCredentials, bounds each fetch with a 30 s timeout unless its ctx sets an HTTP client with oauth2.HTTPClient; a timeout is transient, so the request is retried."
       ]
     },
     {

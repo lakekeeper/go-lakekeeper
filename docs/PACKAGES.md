@@ -139,8 +139,10 @@ What it does **not** re-export:
   an alias would only add a second name for the same value.
 
 The umbrella is a thin file (~400 LoC) that runs `go vet` clean. Apart
-from the two convenience constructors, which only build an `AuthSource`
-and call `NewWithAuthSource`, it provides no behaviour of its own: every
+from the two convenience constructors, which build an `AuthSource` and
+call `NewWithAuthSource` (`NewOAuthClientCredentials` first fetches the
+first token, so bad credentials fail at construction), it provides no
+behaviour of its own: every
 symbol resolves through `type X = …` aliases, `const X = …` or
 `var X = …` function-value references.
 
@@ -477,8 +479,12 @@ catalog, err := client.CatalogV1(ctx, projectID, warehouse, opts...)
 ```
 
 Returns an `*apache/iceberg-go/catalog/rest.Catalog` configured with the
-client's auth token, the `/catalog` URL and `<projectID>/<warehouse>` as its
-warehouse location. If the client was
+`/catalog` URL and `<projectID>/<warehouse>` as its warehouse location. It
+authenticates with the client's auth source, asking it for the header on
+every request, so a long-lived catalog keeps working after a token expires;
+a `rest.WithAuthManager` in `opts` replaces that. While the client has an
+auth source, `rest.WithOAuthToken` and `rest.WithCredential` in `opts` have
+no effect: iceberg-go uses them only when no auth manager is set. If the client was
 built with `WithHTTPClient`, the catalog uses the same base transport (only
 the transport; `Timeout`, `CheckRedirect` and `Jar` stay with the
 Management API client). Transport options in `opts` take precedence:
@@ -494,7 +500,7 @@ Management API client). Transport options in `opts` take precedence:
 | `WithoutRetries()` | Disable the retry layer entirely |
 | `WithRetryMax(n)` | Override the maximum retry count |
 | `WithRetryWait(min, max)` | Override the backoff window |
-| `WithCheckRetry(fn)` | Replace `retryablehttp`'s retry predicate |
+| `WithCheckRetry(fn)` | Replace the retry predicate. The default is `retryablehttp.DefaultRetryPolicy`, except that a request whose auth source failed (`*core.AuthSourceError`) is retried only when `AuthSourceError.Transient` reports it; `fn` replaces that handling too |
 | `WithBackoff(fn)` | Replace `retryablehttp`'s backoff algorithm |
 | `WithErrorHandler(fn)` | Replace `retryablehttp`'s error handler |
 | `WithInitialBootstrap(acceptTermsOfUse, isOperator, userType)` | Auto-bootstrap on first construction if the server is not yet bootstrapped. No-op when `acceptTermsOfUse` is false |
@@ -526,23 +532,25 @@ type AuthSource interface {
 
 | Method | Called | Purpose |
 |---|---|---|
-| `Init` | Once, eagerly during `client.NewWithAuthSource` | One-time setup — e.g. reading a file from disk |
+| `Init` | Once, during `client.NewWithAuthSource` | One-time check — e.g. that a file is readable; must not start a login |
 | `Header` | Every request, by `AuthRoundTripper` | Returns the `Authorization` header key+value to inject |
-| `GetToken` | On demand | Returns a raw access token; used by `Client.CatalogV1` to pass a token to `apache/iceberg-go` |
+| `GetToken` | On demand | Returns the raw token that `Header` sends |
 
 Three implementations ship in the package.
 
-Each implementation's `Init` validates eagerly: a misconfigured token URL,
-empty bearer, or unreadable service-account file surfaces as an error
-from `client.NewWithAuthSource` rather than as a deferred 401 on the
-first API call.
+`Init` checks each implementation during `client.NewWithAuthSource`: an
+empty access token or an unreadable service-account file surfaces there rather
+than as a deferred 401 on the first API call. `TokenSourceAuthSource.Init`
+does not fetch a token (see below).
 
-#### `OAuthClientCredentialsAuthSource` — OAuth 2.0 client credentials
+#### `TokenSourceAuthSource` — OAuth 2 token sources
 
-The most common production choice. Wraps a
-`golang.org/x/oauth2.TokenSource`; the standard client credentials one
-(`clientcredentials.Config.TokenSource`, an `oauth2.ReuseTokenSource`)
-caches the token and renews it shortly before expiry.
+The most common production choice, and where new login flows plug in.
+Wraps any `golang.org/x/oauth2.TokenSource`; the standard client
+credentials one (`clientcredentials.Config.TokenSource`, an
+`oauth2.ReuseTokenSource`) caches the token and renews it shortly before
+expiry. `OAuthClientCredentialsAuthSource` is its former name, kept as a
+deprecated alias.
 
 The umbrella's `lakekeeper.NewOAuthClientCredentials` is the shortest
 construction path:
@@ -562,6 +570,8 @@ The lower-level shape, when you need to pass a pre-built `oauth2.TokenSource`
 
 ```go
 import (
+    "context"
+
     "golang.org/x/oauth2/clientcredentials"
 
     "github.com/lakekeeper/go-lakekeeper/pkg/client"
@@ -569,23 +579,93 @@ import (
 )
 
 cfg := &clientcredentials.Config{ /* … */ }
-as := &core.OAuthClientCredentialsAuthSource{TokenSource: cfg.TokenSource(ctx)}
+// The token source keeps this context for every later fetch: it must outlive
+// the client. context.WithoutCancel keeps its values without its deadline.
+ts := cfg.TokenSource(context.WithoutCancel(ctx))
+// Optional: fetch the first token now, so a wrong token URL or wrong
+// credentials fail here rather than on the first request.
+if _, err := ts.Token(); err != nil {
+    return err
+}
+as := &core.TokenSourceAuthSource{TokenSource: ts}
 c, err := client.NewWithAuthSource(ctx, baseURL, as)
 ```
 
-`Init` fetches the first token when the client is constructed. After that,
-`Header` asks the token source for a token on every request. With the
+`Init` only checks that a token source is set; it does not fetch a token,
+so an interactive source (a browser login, say) does not start a login
+just because a client is created. `core.NewClientCredentialsAuthSource`
+builds a client-credentials `TokenSourceAuthSource` and fetches its first
+token, so a wrong token URL or wrong credentials still fail at
+construction; `lakekeeper.NewOAuthClientCredentials` and `lkctl` use it.
+Its `ctx` bounds that first fetch only: later fetches keep the context's
+values (such as an HTTP client set with `oauth2.HTTPClient`) but not its
+deadline or cancellation, so the client keeps working after `ctx` ends.
+When `ctx` carries no `oauth2.HTTPClient`, every fetch, the first
+included, uses an HTTP client with a 30 second timeout; an
+`*http.Client` set with `oauth2.HTTPClient` is used unchanged instead. A
+token source you build yourself has no such default (see
+[AUTHENTICATION.md](AUTHENTICATION.md#oauth2-client-credentials)).
+`Header` asks the token
+source for a token on every request. With the
 standard client credentials token source, `golang.org/x/oauth2` returns
 the cached token until it is about 10 seconds from expiry, then sends a
 new `grant_type=client_credentials` request with the client ID and secret
 to the identity provider's token endpoint and caches the result. The [authentication diagram](AUTHENTICATION.md#overview) shows
 where this happens in a request.
 
-The struct technically accepts any `oauth2.TokenSource`, so non-client-credentials
-flows (auth-code, device, refresh-only) work too. The type name is
-specific to client-credentials because that is the only flow the SDK
-documents and tests; if you need another flow, build the `oauth2.TokenSource`
-yourself or implement `AuthSource` directly.
+When the token source must fetch, `Header` and `GetToken` wait only until
+their `ctx` is done, then return its error, which is not transient, so the
+client does not retry the request. Concurrent callers share one fetch
+(`golang.org/x/sync/singleflight`); it keeps running after they stop
+waiting, and with a caching token source such as `oauth2.ReuseTokenSource`
+(which this package's constructors use), its result serves later
+callers. `AuthRoundTripper` passes the request's context, and so does the
+catalog's auth manager, so every
+Management API and catalog request stops waiting at its own context. Use
+a `TokenSourceAuthSource` by pointer; do not copy it after first use.
+
+The header always uses the `Bearer` scheme: token exchange (RFC 8693)
+returns `token_type` `N_A` for tokens that are not access tokens, and
+Lakekeeper accepts only `Bearer`. An access token whose `token_type` is
+neither `Bearer` (in any case), `N_A` nor empty, such as a DPoP-bound
+token, is an error rather than a request the server would reject. The
+`token_type` describes the access token, so it does not matter when the
+ID token is sent.
+
+**Which token is sent.** `TokenKind` selects the token from the token
+response: `core.TokenKindAccess` (the default) or `core.TokenKindID`, for identity
+providers that issue the token Lakekeeper should accept as an ID token.
+`Header` and `GetToken` always return the same one. Lakekeeper checks the
+ID token's `aud` claim like an access token's: it must name an audience
+the server accepts (`LAKEKEEPER__OPENID_AUDIENCE`). An ID token's `aud` is
+the requesting client's ID by default, so Lakekeeper rejects it unless
+either the identity provider adds Lakekeeper's audience to the ID token
+(the test realm in `tests/keycloak-realm.json` adds `lakekeeper` with an
+audience mapper) or `LAKEKEEPER__OPENID_AUDIENCE`, a comma-separated list,
+also names the client's ID. See
+[AUTHENTICATION.md](AUTHENTICATION.md#oauth2-client-credentials).
+
+```go
+as := &core.TokenSourceAuthSource{TokenSource: ts, TokenKind: core.TokenKindID}
+```
+
+- A response without `id_token` is an error; the auth source never falls
+  back to the access token. The ID token suits flows that run a full grant
+  on every fetch (client credentials with the `openid` scope, JWT bearer).
+  A refresh response may omit `id_token` (OpenID Connect Core 1.0,
+  section 12.2).
+- Token exchange returns the issued token in `access_token` even when it
+  is an ID token, so it uses the default.
+- The token source caches by the access token's expiry. Cache a source
+  that fetches a new token on every call with `core.ReuseIDTokenSource`
+  instead, so it refreshes before the ID token expires:
+  `core.ReuseIDTokenSource(fetch)`. An ID token that expires within 5
+  seconds is an error, never sent, so it cannot expire while the request
+  is in flight; `ReuseIDTokenSource` fetches a new one 10 seconds before.
+- For client credentials, `core.NewClientCredentialsAuthSource(ctx, cfg,
+  core.TokenKindID)` does all of this: it caches like `ReuseIDTokenSource`
+  and fails at construction when the first response has no `id_token`
+  (`cfg.Scopes` needs `openid`).
 
 #### `AccessTokenAuthSource` — static bearer token
 
@@ -601,7 +681,7 @@ c, err := client.New(ctx, baseURL, "eyJhbGci...")
 ```
 
 `Init` rejects an empty token. There is no expiry handling — once the
-token expires, requests return 401. Use `OAuthClientCredentialsAuthSource`
+token expires, requests return 401. Use `TokenSourceAuthSource`
 for long-running processes.
 
 #### `K8sServiceAccountAuthSource` — Kubernetes service account
@@ -642,16 +722,20 @@ without exchanging it through an IdP.
 
 | Scenario | Recommended |
 |---|---|
-| Production service with an OIDC IdP (Keycloak, Dex, …) | `OAuthClientCredentialsAuthSource` (or `lakekeeper.NewOAuthClientCredentials`) |
+| Production service with an OIDC IdP (Keycloak, Dex, …) | `TokenSourceAuthSource` (or `lakekeeper.NewOAuthClientCredentials`) |
 | Short-lived script or manual testing | `AccessTokenAuthSource` (or `lakekeeper.New`) |
 | Workload running inside Kubernetes | `K8sServiceAccountAuthSource` (or `lakekeeper.NewK8sServiceAccount`) |
-| Custom token logic (refresh token, device flow, …) | Build an `oauth2.TokenSource` or implement `AuthSource` directly |
+| Custom token logic (refresh token, device flow, …) | Build an `oauth2.TokenSource` and wrap it in `TokenSourceAuthSource`, or implement `AuthSource` directly |
 
 ### Other types in `pkg/core`
 
 | Type / function | Description |
 |---|---|
 | `AuthRoundTripper` | `http.RoundTripper` that injects the `AuthSource`'s header on every outbound request. Used by `pkg/client` to wire auth into the generated client's underlying `*http.Client` |
+| `AuthSourceError` | The error `AuthRoundTripper` returns when the `AuthSource` fails to produce a header; the request was not sent. Detect it with `errors.As`. `Transient()` reports whether asking again may succeed: the token endpoint answered 429 or a 5xx other than 501, or could not be reached for a reason `retryablehttp.DefaultRetryPolicy` retries; not for a missing or expired ID token, rejected credentials, an untrusted certificate, an unsupported URL scheme or a cancelled token source context |
+| `TokenKind`, `TokenKindAccess`, `TokenKindID` | Which token of a token response `TokenSourceAuthSource` sends (see [TokenSourceAuthSource](#tokensourceauthsource--oauth-2-token-sources)) |
+| `NewClientCredentialsAuthSource(ctx, cfg, kind)` | Builds a client-credentials `TokenSourceAuthSource` that sends the token `kind` selects, and fetches its first token. With `TokenKindID`, it refreshes before the ID token's `exp` too |
+| `ReuseIDTokenSource(fetch)` | Caches the tokens of an uncached `oauth2.TokenSource`, like `oauth2.ReuseTokenSource`, and refreshes before the ID token's `exp` as well as before the access token's expiry |
 | `RequestOptionFunc`, `WithHeader`, `WithHeaders`, `WithContext`, `WithQueryParams` | Per-request modifiers |
 | `Ptr[T any](v T) *T` | Convenience helper for taking the address of a literal — useful when calling generated setters that expect `*T` |
 
@@ -898,9 +982,14 @@ for use outside tests.
 | `ServerMux(t)` | `NewServer` plus a `*client.Client` pointed at it (static token, no retries) |
 | `Respond(t, mux, pattern, status, body)` | Registers a canned response and returns a `*RequestLog` |
 | `RequestLog.Last(t)` / `Len()` | The recorded requests as `CapturedRequest` (method, path, query, header, body) |
+| `FailingTokenEndpoint(t, status)` | Starts an OAuth 2.0 token endpoint that fails every request with `status` (4xx or 5xx), with the OAuth error that status carries; returns its URL |
 
 Façade tests live in `package client_test` (an internal test importing
 `testutil` would be an import cycle).
+
+`pkg/testutil/jwttest` builds unsigned JWTs (`jwttest.Unsigned(t, claims)`)
+for tests that read ID token claims. It imports no package of this module,
+so the internal tests of `pkg/core` can use it too.
 
 ---
 

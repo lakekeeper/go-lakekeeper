@@ -178,6 +178,10 @@ func (c *Client) AuthSource() core.AuthSource {
 // options in opts take precedence: rest.WithCustomTransport and
 // rest.WithTransportFactory replace it, and rest.WithTLSConfig applies to a
 // clone of it (or to a fresh transport if it is not an *http.Transport).
+//
+// The catalog authenticates with the Client's AuthSource, asking it for the
+// header on every request, so it keeps working after a token expires. A
+// rest.WithAuthManager in opts replaces it.
 func (c *Client) CatalogV1(ctx context.Context, projectID, warehouse string, opts ...rest.Option) (*rest.Catalog, error) {
 	if c.catalogTransport != nil {
 		// A factory, prepended: a transport or factory in opts overrides it,
@@ -186,11 +190,11 @@ func (c *Client) CatalogV1(ctx context.Context, projectID, warehouse string, opt
 		opts = append([]rest.Option{rest.WithTransportFactory(c.catalogTransportFactory)}, opts...)
 	}
 	if c.authSource != nil {
-		token, err := c.authSource.GetToken(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("get token: %w", err)
-		}
-		opts = append(opts, rest.WithOAuthToken(token))
+		// Prepended, so a caller's own rest.WithAuthManager wins. The catalog
+		// asks the auth source for its header on every request, so it keeps
+		// working after the first token expires. Creating the catalog still
+		// asks once: iceberg-go fetches /v1/config with the auth header.
+		opts = append([]rest.Option{rest.WithAuthManager(catalogAuthManager{source: c.authSource})}, opts...)
 	}
 	opts = append(opts, rest.WithWarehouseLocation(fmt.Sprintf("%s/%s", projectID, warehouse)))
 
@@ -255,6 +259,7 @@ func newHTTPClient(as core.AuthSource, s settings) *http.Client {
 	if s.retryWaitMax > 0 {
 		retry.RetryWaitMax = s.retryWaitMax
 	}
+	retry.CheckRetry = defaultCheckRetry
 	if s.checkRetry != nil {
 		retry.CheckRetry = s.checkRetry
 	}
@@ -270,4 +275,36 @@ func newHTTPClient(as core.AuthSource, s settings) *http.Client {
 	}
 
 	return retry.StandardClient()
+}
+
+// catalogAuthManager lets the Iceberg REST catalog ask the client's auth
+// source for its header on every request.
+// AuthHeaderWithContext passes the request's ctx on, so a catalog request
+// stops waiting for a token when its ctx is done.
+type catalogAuthManager struct {
+	source core.AuthSource
+}
+
+var _ rest.ContextAuthManager = catalogAuthManager{}
+
+func (m catalogAuthManager) AuthHeader() (string, string, error) {
+	return m.source.Header(context.Background())
+}
+
+func (m catalogAuthManager) AuthHeaderWithContext(ctx context.Context) (string, string, error) {
+	return m.source.Header(ctx)
+}
+
+// defaultCheckRetry is retryablehttp.DefaultRetryPolicy, except for requests
+// that failed in the auth source: it retries those only when the failure is
+// transient (see core.AuthSourceError.Transient).
+func defaultCheckRetry(ctx context.Context, resp *http.Response, err error) (bool, error) {
+	var authErr *core.AuthSourceError
+	if errors.As(err, &authErr) && !authErr.Transient() {
+		if ctx.Err() != nil {
+			return false, ctx.Err()
+		}
+		return false, nil
+	}
+	return retryablehttp.DefaultRetryPolicy(ctx, resp, err)
 }

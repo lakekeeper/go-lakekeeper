@@ -15,16 +15,20 @@ both `lkctl` and the Go SDK. For the underlying reference material:
 abstraction both surfaces consume. `lkctl` selects an implementation from
 `--auth-mode`; the SDK accepts one directly via
 `client.NewWithAuthSource`. Three implementations ship in `pkg/core`:
-`OAuthClientCredentialsAuthSource`, `AccessTokenAuthSource`,
-`K8sServiceAccountAuthSource`. Each one's `Init` validates eagerly so a
-misconfigured token URL, empty bearer, or unreadable service-account
-token surfaces at `client.NewWithAuthSource` rather than at the first
-request.
+`TokenSourceAuthSource`, `AccessTokenAuthSource`,
+`K8sServiceAccountAuthSource`. `Init` checks each one at
+`client.NewWithAuthSource`, so an empty access token or an unreadable
+service-account token surfaces there rather than at the first request.
+`TokenSourceAuthSource.Init` does not fetch a token, so an interactive
+source does not start a login just because a client is created;
+`lkctl` and `lakekeeper.NewOAuthClientCredentials` fetch the first token
+through `core.NewClientCredentialsAuthSource`, so a misconfigured token URL
+still fails at construction.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="diagrams/authentication-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="diagrams/authentication-light.svg">
-  <img alt="Authentication: lkctl picks an auth source by --auth-mode, the umbrella constructors pick one by constructor, and application code can pass any AuthSource; all three reach NewWithAuthSource, which calls Init once on the OAuth2 client credentials, static access token or Kubernetes service account source; the OAuth2 source requests tokens from the identity provider; AuthRoundTripper calls Header on the auth source for every request and sends the Authorization header to the Lakekeeper server; if WithInitialBootstrap is set, construction calls Server.Info and then Bootstrap" src="diagrams/authentication-light.svg">
+  <img alt="Authentication: lkctl picks an auth source by --auth-mode, the umbrella constructors pick one by constructor, and application code can pass any AuthSource; in OAuth2 mode lkctl and the umbrella constructor fetch the first token from the identity provider before construction; all three reach NewWithAuthSource, which calls Init once on the OAuth2 client credentials, static access token or Kubernetes service account source, checking only that the OAuth2 token source is set; AuthRoundTripper calls Header on the auth source for every request, the OAuth2 source requesting a new token from the identity provider when none is cached, and sends the Authorization header to the Lakekeeper server; if WithInitialBootstrap is set, construction calls Server.Info and then Bootstrap" src="diagrams/authentication-light.svg">
 </picture>
 
 Explorable version: [`diagrams/authentication.html`](diagrams/authentication.html)
@@ -50,7 +54,8 @@ Request Lifecycle, and these:
   path ends in. It calls `Init`, applies the options, wires
   `AuthRoundTripper` and, if asked, runs the bootstrap.
 - **`Init`**: the auth source's one-time check during construction. An
-  error fails the constructor with `init auth source: …`.
+  error fails the constructor with `init auth source: …`. It never fetches
+  an OAuth2 token.
 - **`Header`**: the auth source's method that returns the `Authorization`
   header. `AuthRoundTripper` calls it on every request, retries included.
 - **OAuth2 client credentials**, **static access token** and **Kubernetes
@@ -83,7 +88,7 @@ c, err := lakekeeper.New(ctx, baseURL, token)
 | Production service with an OIDC IdP (Keycloak, Dex, …) | `oauth2` |
 | Short-lived script, CI job, manual testing | `token` |
 | Workload running inside a Kubernetes pod | `k8s` |
-| Custom token logic (refresh token, device flow, …) | implement `AuthSource` directly (SDK only) |
+| Custom token logic (refresh token, device flow, …) | wrap an `oauth2.TokenSource` in `TokenSourceAuthSource`, or implement `AuthSource` directly (SDK only) |
 
 The remaining sections show each flow on the CLI and the SDK side by side.
 
@@ -106,7 +111,7 @@ export LAKEKEEPER_SCOPE=lakekeeper
 lkctl whoami        # smoke test
 ```
 
-**SDK** — see [PACKAGES.md `OAuthClientCredentialsAuthSource`](PACKAGES.md#oauthclientcredentialsauthsource--oauth-20-client-credentials)
+**SDK** — see [PACKAGES.md `TokenSourceAuthSource`](PACKAGES.md#tokensourceauthsource--oauth-2-token-sources)
 for the sequence diagram and full reference. The umbrella package's
 `NewOAuthClientCredentials` is the shortest path:
 
@@ -121,10 +126,16 @@ c, err := lakekeeper.NewOAuthClientCredentials(ctx,
 ```
 
 If you need to pass a pre-built `oauth2.TokenSource` (e.g. for an
-auth-code or device-flow source), drop down to the underlying type:
+auth-code or device-flow source), drop down to the underlying type. It
+does not fetch a token at construction; fetch one yourself if you want
+configuration errors there. For client credentials,
+`core.NewClientCredentialsAuthSource` builds the auth source and fetches
+its first token in one call:
 
 ```go
 import (
+    "context"
+
     "golang.org/x/oauth2/clientcredentials"
 
     "github.com/lakekeeper/go-lakekeeper/pkg/client"
@@ -132,9 +143,65 @@ import (
 )
 
 cfg := &clientcredentials.Config{ /* ... */ }
-as := &core.OAuthClientCredentialsAuthSource{TokenSource: cfg.TokenSource(ctx)}
+// The token source keeps this context for every later fetch: it must outlive
+// the client. context.WithoutCancel keeps its values without its deadline.
+ts := cfg.TokenSource(context.WithoutCancel(ctx))
+// Optional: fetch the first token now, so a wrong token URL or wrong
+// credentials fail here rather than on the first request.
+if _, err := ts.Token(); err != nil {
+    return err
+}
+as := &core.TokenSourceAuthSource{TokenSource: ts}
 c, err := client.NewWithAuthSource(ctx, baseURL, as)
 ```
+
+To send the ID token of the token response instead of the access token,
+set `TokenKind: core.TokenKindID`. Lakekeeper checks the ID token's `aud`
+claim like an access token's, but an identity provider sets an ID token's
+`aud` to the requesting client's ID by default, so Lakekeeper rejects it.
+Do one of these:
+
+- Configure the identity provider to add Lakekeeper's audience to the ID
+  token, such as a Keycloak audience mapper with "Add to ID token" on. The
+  test realm in `tests/keycloak-realm.json` does this for `lakekeeper`.
+- Add the client's ID to the audiences Lakekeeper accepts:
+  `LAKEKEEPER__OPENID_AUDIENCE` takes a comma-separated list.
+
+For client credentials, pass `core.TokenKindID` to
+`core.NewClientCredentialsAuthSource` and add the `openid` scope: it also
+refreshes before the ID token expires, and fails at construction when the
+response has no ID token. See
+[PACKAGES.md](PACKAGES.md#tokensourceauthsource--oauth-2-token-sources).
+
+**Timeouts for the token endpoint.** A request that needs a new token
+waits for the fetch only until its own context is done, then fails with
+that context's error and is not retried. Concurrent requests share one
+fetch, which keeps running after they stop waiting; with a caching token
+source such as `oauth2.ReuseTokenSource` (which the `core` constructors
+use), its token serves later requests. The fetch itself is bounded only by
+its HTTP client.
+
+`core.NewClientCredentialsAuthSource` bounds every fetch, the first
+included, with a 30 second timeout when its context carries no HTTP client.
+`lkctl` and `lakekeeper.NewOAuthClientCredentials` use it, so they get this
+default. A fetch that times out is transient, so the client retries the
+request. With the default 4 retries (go-retryablehttp's default; see
+`client.WithRetryMax`), a request with no deadline can wait through 5
+fetches, about 2.5 minutes plus backoff, before it fails, so give requests
+a deadline. For another timeout or transport, pass an HTTP client in the
+context; it is used unchanged for every fetch:
+
+```go
+ctx = context.WithValue(ctx, oauth2.HTTPClient, &http.Client{Timeout: 10 * time.Second})
+as, err := core.NewClientCredentialsAuthSource(ctx, cfg, core.TokenKindAccess)
+```
+
+A token source you build yourself, such as `cfg.TokenSource(ctx)`, has no
+default: `golang.org/x/oauth2` uses `http.DefaultClient`, which has no
+timeout. Requests still stop waiting at their own context, but a token
+endpoint that never answers keeps the fetch open, and every request that
+needs a token waits for it until its context is done. Put an HTTP client
+with a timeout in the context the token source is built with, as above.
 
 ## Static access token
 

@@ -3,14 +3,14 @@
   "diagram_type": "sequence",
   "meta": {
     "title": "Request lifecycle: one façade call",
-    "output": ".archify/sequence-request-lifecycle-20261211-090533/request-lifecycle.html",
+    "output": ".archify/sequence-request-lifecycle-20261209-153812/request-lifecycle.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:lakekeeper/go-lakekeeper.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "a78fa3785c1de4ef2ac59bdbd81d25f53a40e5fb"
+      "revision": "db5681ad3430004076c5f88b9f5b0dfdfeb5e6e3"
     },
     "legend": {
       "entries": {
@@ -110,9 +110,15 @@
       "sources": [
         {
           "path": "pkg/client/client.go",
-          "line": 229,
-          "end_line": 273,
+          "line": 233,
+          "end_line": 278,
           "label": "newHTTPClient"
+        },
+        {
+          "path": "pkg/client/client.go",
+          "line": 298,
+          "end_line": 310,
+          "label": "auth source errors retried only when transient"
         },
         {
           "path": "pkg/client/client_options.go",
@@ -130,8 +136,8 @@
       "sources": [
         {
           "path": "pkg/core/transport.go",
-          "line": 8,
-          "end_line": 38,
+          "line": 66,
+          "end_line": 96,
           "label": "RoundTrip"
         },
         {
@@ -323,6 +329,7 @@
       "items": [
         "The retrying HTTP client repeats the whole round trip, so the auth round-tripper runs, and fetches the header, on every attempt",
         "Defaults: up to 4 retries, exponential backoff from 1 s to 30 s",
+        "A failed auth source is retried only when AuthSourceError.Transient reports it: the token endpoint answered 429 or a 5xx other than 501, or could not be reached for a reason retryablehttp retries",
         "Once retries are used up, the default error handler (PassthroughErrorHandler) hands back the last response or transport error",
         "WithoutRetries removes this layer; WithRetryMax, WithRetryWait, WithCheckRetry, WithBackoff and WithErrorHandler tune it"
       ]
