@@ -133,7 +133,8 @@ a `resource` parameter on the token request. `--resource` (or
 Lakekeeper server URL, or a token audience URN that the identity provider
 defines. An empty value sends nothing. Any other value must be an absolute
 URI without a fragment or user information, with a host for `http` and
-`https`, or `lkctl` fails before the token request. It applies only to `--auth-mode=oauth2`; the other modes ignore it. Identity
+`https`, or `lkctl` fails before the token request. It applies only to
+`--auth-mode=oauth2`; the other modes ignore it with a warning. Identity
 providers without resource indicators ignore the parameter.
 
 An identity provider that binds the token puts the resource in its `aud`

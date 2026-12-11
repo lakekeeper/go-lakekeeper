@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"io"
 
+	log "github.com/sirupsen/logrus"
 	"golang.org/x/oauth2/clientcredentials"
 
 	managementv1 "github.com/lakekeeper/go-lakekeeper/pkg/apis/management/v1"
 	"github.com/lakekeeper/go-lakekeeper/pkg/client"
+	"github.com/lakekeeper/go-lakekeeper/pkg/common"
 	"github.com/lakekeeper/go-lakekeeper/pkg/core"
 )
 
@@ -135,7 +137,8 @@ func newClient(ctx context.Context, opts *clientOptions) (*client.Client, error)
 
 // buildClient constructs the client for the selected auth mode. Only oauth2
 // sends token requests, so only oauth2 uses the resource indicator; the
-// other modes ignore it, as they ignore the other oauth2 flags.
+// other modes ignore it with a warning, since a LAKEKEEPER_RESOURCE left in
+// the environment would otherwise look like it had an effect.
 func buildClient(ctx context.Context, opts *clientOptions) (*client.Client, error) {
 	if opts.authMode == authModeOAuth2 {
 		// Fetches the first token, so a wrong token URL or wrong credentials
@@ -146,6 +149,10 @@ func buildClient(ctx context.Context, opts *clientOptions) (*client.Client, erro
 			TokenURL:     opts.tokenURL,
 			Scopes:       opts.scope,
 		}, client.WithResource(opts.resource))
+	}
+	if opts.resource != "" {
+		log.Warnf("--resource (%s) applies only to --auth-mode=%s; ignored with --auth-mode=%s",
+			common.EnvResource, authModeOAuth2, opts.authMode)
 	}
 	authSource, err := buildAuthSource(opts)
 	if err != nil {

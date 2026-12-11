@@ -3,9 +3,13 @@ package commands
 import (
 	"context"
 	"net/http"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
+	log "github.com/sirupsen/logrus"
+	logtest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -198,18 +202,31 @@ func TestNewClientOAuth2OmitsEmptyResource(t *testing.T) {
 }
 
 // A LAKEKEEPER_RESOURCE left in the environment must not break the other
-// auth modes: they send no token requests and ignore it.
-func TestNewClientTokenModeIgnoresResource(t *testing.T) {
-	t.Parallel()
-	_, baseURL := testutil.NewServer(t)
+// auth modes: they send no token requests, so they ignore it, with a
+// warning. Not parallel: it hooks the global logger.
+func TestNewClientOtherModesWarnAndIgnoreResource(t *testing.T) {
+	tokenPath := filepath.Join(t.TempDir(), "token")
+	require.NoError(t, os.WriteFile(tokenPath, []byte("abc"), 0o600))
 
-	c, err := newClient(t.Context(), &clientOptions{
-		baseURL:     baseURL,
-		authMode:    authModeToken,
-		accessToken: "abc",
-		resource:    "https://lakekeeper.example.com",
-	})
+	for name, opts := range map[string]clientOptions{
+		"token": {authMode: authModeToken, accessToken: "abc"},
+		"k8s":   {authMode: authModeK8s, k8sTokenPath: tokenPath},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, baseURL := testutil.NewServer(t)
+			hook := logtest.NewGlobal()
+			t.Cleanup(func() { log.StandardLogger().ReplaceHooks(make(log.LevelHooks)) })
+			opts.baseURL = baseURL
+			opts.resource = "https://lakekeeper.example.com"
 
-	require.NoError(t, err)
-	assert.NotNil(t, c)
+			c, err := newClient(t.Context(), &opts)
+
+			require.NoError(t, err)
+			assert.NotNil(t, c)
+			require.NotNil(t, hook.LastEntry(), "want a warning")
+			assert.Equal(t, log.WarnLevel, hook.LastEntry().Level)
+			assert.Contains(t, hook.LastEntry().Message, "--resource")
+			assert.Contains(t, hook.LastEntry().Message, name)
+		})
+	}
 }
