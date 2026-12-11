@@ -79,9 +79,9 @@
       "pos": [480, 460],
       "size": [220, 64],
       "sources": [
-        { "path": "pkg/client/client.go", "line": 35, "end_line": 72, "label": "Client and its façades" },
-        { "path": "pkg/client/client.go", "line": 216, "end_line": 239, "label": "façades wrap generated services" },
-        { "path": "pkg/client/client.go", "line": 327, "end_line": 339, "label": "AuthRoundTripper from pkg/core" }
+        { "path": "pkg/client/client.go", "line": 30, "end_line": 67, "label": "Client and its façades" },
+        { "path": "pkg/client/client.go", "line": 209, "end_line": 232, "label": "façades wrap generated services" },
+        { "path": "pkg/client/client.go", "line": 320, "end_line": 332, "label": "AuthRoundTripper from pkg/core" }
       ]
     },
     {
@@ -134,7 +134,7 @@
       "pos": [940, 640],
       "size": [220, 64],
       "sources": [
-        { "path": "pkg/client/client.go", "line": 47, "end_line": 53, "label": "embedded *APIClient" }
+        { "path": "pkg/client/client.go", "line": 42, "end_line": 48, "label": "embedded *APIClient" }
       ]
     },
     {
@@ -145,7 +145,7 @@
       "pos": [480, 820],
       "size": [220, 64],
       "sources": [
-        { "path": "pkg/client/client.go", "line": 31, "end_line": 33, "label": "management path prefix" }
+        { "path": "pkg/client/client.go", "line": 26, "end_line": 28, "label": "management path prefix" }
       ]
     }
   ],

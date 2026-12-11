@@ -33,8 +33,8 @@
       "size": [200, 64],
       "sources": [
         { "path": "cmd/lkctl/commands/root.go", "line": 50, "end_line": 67, "label": "--auth-mode and the oauth2 flags, --resource" },
-        { "path": "cmd/lkctl/commands/client.go", "line": 111, "end_line": 134, "label": "newClient, then --bootstrap" },
-        { "path": "cmd/lkctl/commands/client.go", "line": 139, "end_line": 168, "label": "buildClient: a constructor per auth mode" }
+        { "path": "cmd/lkctl/commands/client.go", "line": 113, "end_line": 136, "label": "newClient, then --bootstrap" },
+        { "path": "cmd/lkctl/commands/client.go", "line": 142, "end_line": 175, "label": "buildClient: a constructor per auth mode" }
       ]
     },
     {
@@ -70,9 +70,9 @@
       "pos": [380, 200],
       "size": [200, 64],
       "sources": [
-        { "path": "pkg/client/client.go", "line": 113, "end_line": 148, "label": "resource on token requests, first token" },
-        { "path": "pkg/client/client.go", "line": 150, "end_line": 166, "label": "WithHTTPClient client for token requests" },
-        { "path": "pkg/client/client_options.go", "line": 62, "end_line": 105, "label": "WithResource" }
+        { "path": "pkg/client/client.go", "line": 108, "end_line": 144, "label": "resource on token requests, first token" },
+        { "path": "pkg/client/client.go", "line": 146, "end_line": 159, "label": "WithHTTPClient client for token requests" },
+        { "path": "pkg/client/client_options.go", "line": 62, "end_line": 125, "label": "WithResource" }
       ]
     },
     {
@@ -84,9 +84,9 @@
       "pos": [380, 340],
       "size": [200, 64],
       "sources": [
-        { "path": "pkg/client/client.go", "line": 84, "end_line": 111, "label": "New, NewWithAuthSource: options, no resource" },
-        { "path": "pkg/client/client.go", "line": 201, "end_line": 206, "label": "Init once, also for NewWithClientCredentials" },
-        { "path": "pkg/client/client.go", "line": 330, "end_line": 339, "label": "wires AuthRoundTripper" }
+        { "path": "pkg/client/client.go", "line": 79, "end_line": 106, "label": "New, NewWithAuthSource: options, no resource" },
+        { "path": "pkg/client/client.go", "line": 194, "end_line": 199, "label": "Init once, also for NewWithClientCredentials" },
+        { "path": "pkg/client/client.go", "line": 323, "end_line": 332, "label": "wires AuthRoundTripper" }
       ]
     },
     {
@@ -97,9 +97,9 @@
       "pos": [800, 40],
       "size": [220, 64],
       "sources": [
-        { "path": "pkg/client/client.go", "line": 133, "end_line": 147, "label": "resource parameter, first token" },
-        { "path": "pkg/client/client.go", "line": 150, "end_line": 166, "label": "token requests through the WithHTTPClient client" },
-        { "path": "pkg/core/auth.go", "line": 150, "end_line": 188, "label": "NewClientCredentialsAuthSource, 30 s timeout" }
+        { "path": "pkg/client/client.go", "line": 129, "end_line": 143, "label": "resource parameter, first token" },
+        { "path": "pkg/client/client.go", "line": 146, "end_line": 159, "label": "token requests through the WithHTTPClient client" },
+        { "path": "pkg/core/auth.go", "line": 150, "end_line": 210, "label": "NewClientCredentialsAuthSource, 30 s timeout" }
       ]
     },
     {
@@ -113,7 +113,7 @@
       "sources": [
         { "path": "pkg/core/auth.go", "line": 75, "end_line": 99, "label": "wraps an oauth2.TokenSource" },
         { "path": "pkg/core/auth.go", "line": 138, "end_line": 148, "label": "Init checks the token source is set" },
-        { "path": "pkg/core/auth.go", "line": 207, "end_line": 270, "label": "Header: Bearer; waits only until ctx is done" }
+        { "path": "pkg/core/auth.go", "line": 223, "end_line": 286, "label": "Header: Bearer; waits only until ctx is done" }
       ]
     },
     {
@@ -126,8 +126,8 @@
       "size": [220, 64],
       "sources": [
         { "path": "pkg/core/auth.go", "line": 112, "end_line": 114, "label": "fixed Token" },
-        { "path": "pkg/core/auth.go", "line": 302, "end_line": 309, "label": "Init rejects empty token" },
-        { "path": "pkg/core/auth.go", "line": 311, "end_line": 313, "label": "Header" }
+        { "path": "pkg/core/auth.go", "line": 318, "end_line": 325, "label": "Init rejects empty token" },
+        { "path": "pkg/core/auth.go", "line": 327, "end_line": 329, "label": "Header" }
       ]
     },
     {
@@ -140,8 +140,8 @@
       "size": [220, 64],
       "sources": [
         { "path": "pkg/core/auth.go", "line": 17, "end_line": 21, "label": "default token path" },
-        { "path": "pkg/core/auth.go", "line": 319, "end_line": 330, "label": "Init reads the token file" },
-        { "path": "pkg/core/auth.go", "line": 352, "end_line": 358, "label": "Header re-reads the file" }
+        { "path": "pkg/core/auth.go", "line": 335, "end_line": 346, "label": "Init reads the token file" },
+        { "path": "pkg/core/auth.go", "line": 368, "end_line": 374, "label": "Header re-reads the file" }
       ]
     },
     {
@@ -165,9 +165,9 @@
       "pos": [380, 640],
       "size": [200, 64],
       "sources": [
-        { "path": "pkg/client/client_options.go", "line": 200, "end_line": 210, "label": "no-op without terms" },
-        { "path": "pkg/client/client.go", "line": 244, "end_line": 249, "label": "runs after wiring" },
-        { "path": "pkg/client/client.go", "line": 318, "end_line": 325, "label": "runBootstrap" }
+        { "path": "pkg/client/client_options.go", "line": 222, "end_line": 232, "label": "no-op without terms" },
+        { "path": "pkg/client/client.go", "line": 237, "end_line": 242, "label": "runs after wiring" },
+        { "path": "pkg/client/client.go", "line": 311, "end_line": 318, "label": "runBootstrap" }
       ]
     },
     {
