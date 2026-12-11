@@ -244,8 +244,8 @@
         "AuthRoundTripper calls Header on every attempt, retries included, and keeps a header the caller already set.",
         "All three send the Bearer scheme. OAuth2 fetches a token on the first request if none is cached and reuses it until it expires, the static token never changes, and the Kubernetes token file is re-read each time.",
         "When OAuth2 must fetch, a request waits for the token only until its context is done, then fails without a retry. Concurrent requests share one fetch, which keeps running; with a caching token source, which the core constructors build, its token serves later requests.",
-        "NewClientCredentialsAuthSource, used by NewWithClientCredentials, bounds each fetch with a 30 s timeout unless its ctx sets an HTTP client with oauth2.HTTPClient; a timeout is transient, so the request is retried.",
-        "NewWithClientCredentials sends token requests through the WithHTTPClient client, with a 30 s Timeout if it has none; an HTTP client already in ctx wins."
+        "NewClientCredentialsAuthSource, used by NewWithClientCredentials, bounds each fetch with a 30 s timeout unless the HTTP client set in its ctx with oauth2.HTTPClient has its own; a timeout is transient, so the request is retried.",
+        "NewWithClientCredentials sends token requests through the WithHTTPClient client, which gets the 30 s timeout if it has no Timeout; an HTTP client already in ctx wins."
       ]
     },
     {

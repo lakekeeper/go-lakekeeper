@@ -618,9 +618,10 @@ construction; `client.NewWithClientCredentials` (and so
 Its `ctx` bounds that first fetch only: later fetches keep the context's
 values (such as an HTTP client set with `oauth2.HTTPClient`) but not its
 deadline or cancellation, so the client keeps working after `ctx` ends.
-When `ctx` carries no `oauth2.HTTPClient`, every fetch, the first
-included, uses an HTTP client with a 30 second timeout; an
-`*http.Client` set with `oauth2.HTTPClient` is used unchanged instead.
+Every fetch, the first included, has a timeout: an `*http.Client` set
+with `oauth2.HTTPClient` is used unchanged if it has a `Timeout` and gets a
+30 second one on a copy if not; without one, fetches use a client with a
+30 second timeout.
 `client.NewWithClientCredentials` sets the `WithHTTPClient` client there
 when `ctx` has none. A token source you build yourself has no such default (see
 [AUTHENTICATION.md](AUTHENTICATION.md#oauth2-client-credentials)).
@@ -754,7 +755,6 @@ without exchanging it through an IdP.
 | `AuthSourceError` | The error `AuthRoundTripper` returns when the `AuthSource` fails to produce a header; the request was not sent. Detect it with `errors.As`. `Transient()` reports whether asking again may succeed: the token endpoint answered 429 or a 5xx other than 501, or could not be reached for a reason `retryablehttp.DefaultRetryPolicy` retries; not for a missing or expired ID token, rejected credentials, an untrusted certificate, an unsupported URL scheme or a cancelled token source context |
 | `TokenKind`, `TokenKindAccess`, `TokenKindID` | Which token of a token response `TokenSourceAuthSource` sends (see [TokenSourceAuthSource](#tokensourceauthsource--oauth-2-token-sources)) |
 | `NewClientCredentialsAuthSource(ctx, cfg, kind)` | Builds a client-credentials `TokenSourceAuthSource` that sends the token `kind` selects, and fetches its first token. With `TokenKindID`, it refreshes before the ID token's `exp` too |
-| `DefaultTokenFetchTimeout` | The 30 second timeout `NewClientCredentialsAuthSource` gives each token fetch when its `ctx` carries no `oauth2.HTTPClient`; `client.NewWithClientCredentials` gives it to a `WithHTTPClient` client that has no `Timeout` |
 | `ReuseIDTokenSource(fetch)` | Caches the tokens of an uncached `oauth2.TokenSource`, like `oauth2.ReuseTokenSource`, and refreshes before the ID token's `exp` as well as before the access token's expiry |
 | `RequestOptionFunc`, `WithHeader`, `WithHeaders`, `WithContext`, `WithQueryParams` | Per-request modifiers |
 | `Ptr[T any](v T) *T` | Convenience helper for taking the address of a literal — useful when calling generated setters that expect `*T` |

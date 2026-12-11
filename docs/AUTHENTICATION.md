@@ -242,14 +242,15 @@ use), its token serves later requests. The fetch itself is bounded only by
 its HTTP client.
 
 `core.NewClientCredentialsAuthSource` bounds every fetch, the first
-included, with a 30 second timeout when its context carries no HTTP client.
+included, with a 30 second timeout when its HTTP client has none.
 `lkctl` and `lakekeeper.NewOAuthClientCredentials` use it, so they get this
 default. A fetch that times out is transient, so the client retries the
 request. With the default 4 retries (go-retryablehttp's default; see
 `client.WithRetryMax`), a request with no deadline can wait through 5
 fetches, about 2.5 minutes plus backoff, before it fails, so give requests
 a deadline. For another timeout or transport, pass an HTTP client in the
-context; it is used unchanged for every fetch:
+context. A client with a `Timeout` is used unchanged for every fetch; one
+without gets the 30 second timeout on a copy:
 
 ```go
 ctx = context.WithValue(ctx, oauth2.HTTPClient, &http.Client{Timeout: 10 * time.Second})
@@ -259,9 +260,9 @@ as, err := core.NewClientCredentialsAuthSource(ctx, cfg, core.TokenKindAccess)
 `client.NewWithClientCredentials` (and so
 `lakekeeper.NewOAuthClientCredentials`) also sends token requests through
 the client given to `client.WithHTTPClient`, so its proxy or private CA
-reaches the identity provider too. It uses a copy with a 30 second
-`Timeout` if that client has none. An HTTP client in the context wins over
-it.
+reaches the identity provider too. Like a client in the context, it gets
+the 30 second timeout on a copy if it has no `Timeout`. An HTTP client in
+the context wins over it.
 
 A token source you build yourself, such as `cfg.TokenSource(ctx)`, has no
 default: `golang.org/x/oauth2` uses `http.DefaultClient`, which has no

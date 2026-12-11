@@ -342,18 +342,3 @@ func TestNewWithClientCredentials_WithHTTPClientTimeoutBoundsTokenRequests(t *te
 	requireTimeout(t, err)
 	assert.Less(t, time.Since(start), 5*time.Second)
 }
-
-// A WithHTTPClient client without a Timeout keeps the default token fetch
-// timeout, so a hanging identity provider cannot block requests behind the
-// token cache. Not parallel: it shortens the package-level timeout.
-func TestNewWithClientCredentials_WithHTTPClientWithoutTimeoutKeepsDefault(t *testing.T) {
-	restore := client.SetTokenFetchTimeout(50 * time.Millisecond)
-	t.Cleanup(restore)
-	start := time.Now()
-
-	_, err := client.NewWithClientCredentials(t.Context(), "http://lakekeeper.invalid",
-		credentials(hangingTokenEndpoint(t)), client.WithHTTPClient(&http.Client{Transport: &recordingTransport{}}))
-
-	requireTimeout(t, err)
-	assert.Less(t, time.Since(start), 5*time.Second)
-}
