@@ -192,7 +192,7 @@ generate: ## Regenerate Go bindings from OpenAPI specs.
 	@$(MAKE) fmt
 
 # renovate: datasource=go depName=github.com/oasdiff/oasdiff
-OASDIFF_VERSION ?= v1.42.0
+OASDIFF_VERSION ?= v1.43.0
 OASDIFF         := $(GO) run github.com/oasdiff/oasdiff@$(OASDIFF_VERSION)
 SPECS           := api/openapi/management-open-api.yaml api/openapi/management-plus-open-api.yaml
 # The ref the specs are compared against: the PR's base.
