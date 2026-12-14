@@ -53,7 +53,7 @@ func TestMain(m *testing.M) {
 	c, err := client.NewWithAuthSource(
 		context.Background(),
 		os.Getenv("LAKEKEEPER_BASE_URL"),
-		&core.OAuthClientCredentialsAuthSource{TokenSource: cfg.TokenSource(context.Background())},
+		&core.TokenSourceAuthSource{TokenSource: cfg.TokenSource(context.Background())},
 		client.WithInitialBootstrap(true, true, core.Ptr(managementv1.USERTYPE_APPLICATION)),
 	)
 	if err != nil {

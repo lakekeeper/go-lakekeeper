@@ -17,7 +17,9 @@ services:
       # Externally taken from environment variables if set
       - LAKEKEEPER__OPENID_PROVIDER_URI=http://keycloak:8080/realms/iceberg
       - LAKEKEEPER__OPENID_ADDITIONAL_ISSUERS=http://localhost:30080/realms/iceberg
-      - LAKEKEEPER__OPENID_AUDIENCE=lakekeeper
+      # http://localhost:8181 is the audience of tokens bound to it with a
+      # resource indicator (RFC 8707); see the keycloak service.
+      - LAKEKEEPER__OPENID_AUDIENCE=lakekeeper,http://localhost:8181
       - LAKEKEEPER__UI__OPENID_PROVIDER_URI=http://localhost:30080/realms/iceberg
       - LAKEKEEPER__UI__OPENID_CLIENT_ID=lakekeeper
       - LAKEKEEPER__SKIP_STORAGE_VALIDATION=true
@@ -89,7 +91,9 @@ services:
       - LAKEKEEPER__LICENSE__KEY
       - LAKEKEEPER__OPENID_PROVIDER_URI=http://keycloak:8080/realms/iceberg
       - LAKEKEEPER__OPENID_ADDITIONAL_ISSUERS=http://localhost:30080/realms/iceberg
-      - LAKEKEEPER__OPENID_AUDIENCE=lakekeeper
+      # http://localhost:8181 is the audience of tokens bound to it with a
+      # resource indicator (RFC 8707); see the keycloak service.
+      - LAKEKEEPER__OPENID_AUDIENCE=lakekeeper,http://localhost:8181
       - LAKEKEEPER__UI__OPENID_PROVIDER_URI=http://localhost:30080/realms/iceberg
       - LAKEKEEPER__UI__OPENID_CLIENT_ID=lakekeeper
       - LAKEKEEPER__SKIP_STORAGE_VALIDATION=true
@@ -144,7 +148,9 @@ services:
       - LAKEKEEPER__LICENSE__KEY
       - LAKEKEEPER__OPENID_PROVIDER_URI=http://keycloak:8080/realms/iceberg
       - LAKEKEEPER__OPENID_ADDITIONAL_ISSUERS=http://localhost:30080/realms/iceberg
-      - LAKEKEEPER__OPENID_AUDIENCE=lakekeeper
+      # http://localhost:8181 is the audience of tokens bound to it with a
+      # resource indicator (RFC 8707); see the keycloak service.
+      - LAKEKEEPER__OPENID_AUDIENCE=lakekeeper,http://localhost:8181
       - LAKEKEEPER__UI__OPENID_PROVIDER_URI=http://localhost:30080/realms/iceberg
       - LAKEKEEPER__UI__OPENID_CLIENT_ID=lakekeeper
       - LAKEKEEPER__SKIP_STORAGE_VALIDATION=true
@@ -286,7 +292,11 @@ services:
       start_period: 60s
     ports:
       - "30080:8080"
-    command: [ "start-dev", "--metrics-enabled=true", "--health-enabled=true", "--import-realm", "--verbose", "--log-level=INFO", "--features=token-exchange" ]
+    # resource-indicators (experimental) binds a token to the resource
+    # indicator (RFC 8707) of its request: http://localhost:8181, the
+    # resource_url of the realm's lakekeeper client, becomes its only audience.
+    # Without the feature, Keycloak ignores the parameter.
+    command: [ "start-dev", "--metrics-enabled=true", "--health-enabled=true", "--import-realm", "--verbose", "--log-level=INFO", "--features=token-exchange,resource-indicators" ]
     networks:
       iceberg_net:
 

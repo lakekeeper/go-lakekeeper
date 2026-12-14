@@ -125,7 +125,7 @@ test-e2e-kind: ## Runs lkctl E2E tests against a kind cluster (real projected SA
 test-e2e: test-e2e-compose test-e2e-kind ## Runs every E2E backend sequentially.
 
 # renovate: datasource=github-releases depName=goreleaser/goreleaser
-GORELEASER_VERSION := v2.20.5
+GORELEASER_VERSION := v2.20.6
 GORELEASER := $(BIN_DIR)/goreleaser-$(GORELEASER_VERSION)/goreleaser
 $(GORELEASER): | $(BIN_DIR)
 	@echo === installing goreleaser $(GORELEASER_VERSION)
@@ -192,7 +192,7 @@ generate: ## Regenerate Go bindings from OpenAPI specs.
 	@$(MAKE) fmt
 
 # renovate: datasource=go depName=github.com/oasdiff/oasdiff
-OASDIFF_VERSION ?= v1.42.0
+OASDIFF_VERSION ?= v1.44.0
 OASDIFF         := $(GO) run github.com/oasdiff/oasdiff@$(OASDIFF_VERSION)
 SPECS           := api/openapi/management-open-api.yaml api/openapi/management-plus-open-api.yaml
 # The ref the specs are compared against: the PR's base.
@@ -208,7 +208,7 @@ test-spec-breaking-changes: ## Test the breaking-change report against fixture s
 	@OASDIFF="$(OASDIFF)" ./scripts/spec-breaking-changes_test.sh
 
 # renovate: datasource=pypi depName=graphifyy
-GRAPHIFY_VERSION ?= 0.9.129
+GRAPHIFY_VERSION ?= 0.9.130
 
 GRAPHIFY = uvx --from 'graphifyy==$(GRAPHIFY_VERSION)' graphify
 

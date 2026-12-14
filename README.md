@@ -25,7 +25,7 @@ graph LR
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md) — component overview, request lifecycle, bootstrap flow
-- [Package Reference](docs/PACKAGES.md) — every `pkg/` package, including `pkg/core` auth (`OAuthClientCredentialsAuthSource`, `AccessTokenAuthSource`, `K8sServiceAccountAuthSource`)
+- [Package Reference](docs/PACKAGES.md) — every `pkg/` package, including `pkg/core` auth (`TokenSourceAuthSource`, `AccessTokenAuthSource`, `K8sServiceAccountAuthSource`)
 - [Authentication](docs/AUTHENTICATION.md) — choose a flow (OAuth2, static token, k8s) with CLI ↔ SDK side-by-side examples
 - [Authorization](docs/AUTHORIZATION.md) — the permission model and end-to-end grant/revoke workflows
 - [Generated client](docs/GENERATION.md) — what's generated, how to regenerate, why a postprocessor is involved
@@ -115,8 +115,7 @@ func main() {
         Scopes:       []string{"lakekeeper"},
     }
 
-    as := &core.OAuthClientCredentialsAuthSource{TokenSource: cfg.TokenSource(ctx)}
-    c, err := client.NewWithAuthSource(ctx, "http://localhost:8181", as,
+    c, err := client.NewWithClientCredentials(ctx, "http://localhost:8181", cfg,
         client.WithInitialBootstrap(true, true, core.Ptr(managementv1.USERTYPE_APPLICATION)),
     )
     if err != nil {
@@ -130,6 +129,11 @@ func main() {
     log.Printf("connected to lakekeeper %s", info.GetVersion())
 }
 ```
+
+`NewWithClientCredentials` fetches the first token at construction, so a
+wrong token URL or wrong credentials fail there. If your identity provider
+binds tokens to a resource (RFC 8707), add
+`client.WithResource("<server URL or token audience URN>")`.
 
 Resource façades on `*client.Client` (`c.Server`, `c.Projects`,
 `c.Warehouses`, `c.Roles`, `c.Users`, `c.Permissions`) cover the common

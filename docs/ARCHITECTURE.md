@@ -147,17 +147,24 @@ Key points:
   ([`pkg/client/client.go`](../pkg/client/client.go)) and never changes
   per-request.
 - **Auth is per-request.** `AuthSource.Init` runs once during
-  `NewWithAuthSource`; `AuthSource.Header` is then called by
+  construction (`NewWithAuthSource` or `NewWithClientCredentials`);
+  `AuthSource.Header` is then called by
   `AuthRoundTripper` on every attempt, including retries. A header the
-  caller already set is kept. `OAuthClientCredentialsAuthSource` defers
+  caller already set is kept. `TokenSourceAuthSource` defers
   cache and renewal logic to `golang.org/x/oauth2`, so token refresh is
   transparent.
 - **Retries are decoupled from the generated client.** `retryablehttp`
   retries transport errors, `429`, and any `>= 500` status except `501`,
   with exponential backoff (library defaults: 1 s–30 s, at most 4
-  retries). Once the retries are used up, the default error handler,
-  `retryablehttp.PassthroughErrorHandler`, hands back the last response
-  or transport error. Disable with `WithoutRetries()` or tune with
+  retries). A failed auth source (`core.AuthSourceError`) is retried only
+  when it is transient (`AuthSourceError.Transient`): its token endpoint
+  answered `429` or a `5xx` other than `501`, or could not be reached for
+  a reason `retryablehttp` retries; a missing ID token, rejected
+  credentials, an untrusted certificate, an unsupported URL scheme or a
+  cancelled token source context fail at once. Once the
+  retries are used up, the default error handler,
+  `retryablehttp.PassthroughErrorHandler`, hands back the last response or
+  transport error. Disable with `WithoutRetries()` or tune with
   `WithRetryMax`, `WithRetryWait`, `WithCheckRetry`, `WithBackoff`, and
   `WithErrorHandler`.
 - **One error model.** The generated client turns a status of 300 or more
@@ -172,8 +179,8 @@ Key points:
 ## Bootstrap Flow
 
 When `WithInitialBootstrap(true, isOperator, userType)` is passed to
-`NewWithAuthSource`, the client calls `Server.BootstrapIfNeeded` during
-construction: it reads `Server.Info`, and if the server reports
+`NewWithAuthSource` or `NewWithClientCredentials`, the client calls
+`Server.BootstrapIfNeeded` during construction: it reads `Server.Info`, and if the server reports
 `bootstrapped: false`, it calls `Server.Bootstrap`. An already bootstrapped
 server is left alone. This happens at most once per client instance (see
 [`pkg/client/client.go`](../pkg/client/client.go) → `runBootstrap`), and a

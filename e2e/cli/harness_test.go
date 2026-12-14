@@ -107,7 +107,7 @@ func bootstrapForCompose() error {
 	}
 	if _, err := client.NewWithAuthSource(ctx,
 		os.Getenv("LAKEKEEPER_BASE_URL"),
-		&core.OAuthClientCredentialsAuthSource{TokenSource: ts},
+		&core.TokenSourceAuthSource{TokenSource: ts},
 		client.WithInitialBootstrap(true, true, core.Ptr(managementv1.USERTYPE_APPLICATION)),
 	); err != nil {
 		return fmt.Errorf("create client: %w", err)
@@ -121,7 +121,7 @@ func bootstrapForCompose() error {
 // unconditionally.
 func bootstrapOlderMinor(ctx context.Context, ts oauth2.TokenSource) error {
 	c, err := client.NewWithAuthSource(ctx, os.Getenv("LAKEKEEPER_BASE_URL"),
-		&core.OAuthClientCredentialsAuthSource{TokenSource: ts})
+		&core.TokenSourceAuthSource{TokenSource: ts})
 	if err != nil {
 		return fmt.Errorf("create client: %w", err)
 	}

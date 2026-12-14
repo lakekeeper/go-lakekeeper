@@ -15,12 +15,21 @@
 package clie2e
 
 import (
+	"net/http"
+	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/lakekeeper/go-lakekeeper/pkg/testutil/jwttest"
 )
 
 func TestWhoamiOAuth2(t *testing.T) {
@@ -80,4 +89,66 @@ func TestWhoamiK8sServiceAccount(t *testing.T) {
 	}
 	decodeJSON(t, stdout, &user)
 	assert.NotEmpty(t, user.ID)
+}
+
+// With --resource, the token request carries a resource indicator (RFC 8707).
+// The test realm's Keycloak binds the token to it, the server URL: it becomes
+// the token's only audience. lkctl runs against a proxy that records the
+// tokens it sends, since a token that is not bound works too. Like
+// TestWhoamiOAuth2 it needs Keycloak, so e2e/kind/run.sh leaves it out of its
+// allow-list.
+func TestWhoamiOAuth2WithResource(t *testing.T) {
+	t.Parallel()
+
+	baseURL := os.Getenv("LAKEKEEPER_BASE_URL")
+	proxyURL, tokens := bearerRecordingProxy(t, baseURL)
+	// The second --base-url wins: lkctl talks to the server through the proxy.
+	args := append(authFlagsOAuth2(),
+		"--base-url", proxyURL,
+		"--resource", baseURL,
+		"whoami", "--output", "json")
+	stdout, stderr, code := runRaw(t, nil, args...)
+	require.Equalf(t, 0, code, "exit %d\nstderr: %s", code, stderr)
+
+	var user struct {
+		ID string `json:"id"`
+	}
+	decodeJSON(t, stdout, &user)
+	assert.NotEmpty(t, user.ID)
+
+	sent := tokens()
+	require.NotEmpty(t, sent, "lkctl sends a bearer token")
+	for _, token := range sent {
+		assert.Equal(t, []string{baseURL}, jwttest.Audience(t, token))
+	}
+}
+
+// bearerRecordingProxy starts a reverse proxy to the server at target. It
+// returns the proxy's URL and a function that returns the bearer tokens of
+// the requests forwarded so far.
+func bearerRecordingProxy(t *testing.T, target string) (string, func() []string) {
+	t.Helper()
+	u, err := url.Parse(target)
+	require.NoError(t, err)
+	forward := httputil.NewSingleHostReverseProxy(u)
+
+	var (
+		mu     sync.Mutex
+		tokens []string
+	)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
+			mu.Lock()
+			tokens = append(tokens, token)
+			mu.Unlock()
+		}
+		forward.ServeHTTP(w, r)
+	}))
+	t.Cleanup(srv.Close)
+
+	return srv.URL, func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.Clone(tokens)
+	}
 }
