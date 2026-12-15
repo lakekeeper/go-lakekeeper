@@ -42,6 +42,20 @@ func jwtBearerTestConfig(t *testing.T) core.JWTBearerConfig {
 
 // A service account that holds an RSA key logs in through the JWT bearer
 // grant at Keycloak, and the server accepts its access token.
+func TestIntegrationNewWithJWTBearer(t *testing.T) {
+	t.Parallel()
+
+	cfg := jwtBearerTestConfig(t)
+	c, err := client.NewWithJWTBearer(t.Context(), os.Getenv("LAKEKEEPER_BASE_URL"), &cfg)
+	require.NoError(t, err)
+
+	registerJWTBearerUser(t, c)
+	got, err := c.Users.Whoami(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, jwtBearerUserID, got.GetId())
+}
+
+// The token source feeds client.NewWithAuthSource the same way.
 func TestIntegrationNewJWTBearerAuthSource(t *testing.T) {
 	t.Parallel()
 
