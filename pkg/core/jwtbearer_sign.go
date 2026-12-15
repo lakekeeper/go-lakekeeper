@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"time"
 )
 
 // JWTAlgorithm is a JWS signing algorithm (RFC 7518, section 3.1) for the
@@ -126,6 +127,23 @@ func (c *JWTBearerConfig) resolvedAlgorithm() (JWTAlgorithm, error) {
 			c.Algorithm, algorithms[def].curve.Params().Name, def)
 	}
 	return c.Algorithm, nil
+}
+
+// signAssertion returns a new assertion signed at now.
+func (c *JWTBearerConfig) signAssertion(now time.Time) (string, error) {
+	alg, err := c.resolvedAlgorithm()
+	if err != nil {
+		return "", err
+	}
+	header := map[string]any{"alg": string(alg), "typ": "JWT"}
+	if c.KeyID != "" {
+		header["kid"] = c.KeyID
+	}
+	assertion, err := signJWT(c.Key, alg, header, c.assertionClaims(now))
+	if err != nil {
+		return "", fmt.Errorf("JWT bearer assertion: %w", err)
+	}
+	return assertion, nil
 }
 
 // signJWT returns the compact JWS (RFC 7515, section 7.1) of header and

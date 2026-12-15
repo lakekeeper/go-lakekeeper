@@ -221,8 +221,15 @@ func (c *JWTBearerConfig) fetch(ctx context.Context) (*oauth2.Token, error) {
 		"grant_type": {jwtBearerGrantType},
 		"assertion":  {assertion},
 	}
-	c.setResource(form)
-	c.setScopes(form)
+	if c.Resource != "" {
+		form.Set("resource", c.Resource)
+	}
+	// The SDK never puts scopes into an assertion claim; ExtraClaims can add
+	// a scope claim for an identity provider that compares it with the
+	// requested scopes.
+	if len(c.Scopes) > 0 {
+		form.Set("scope", strings.Join(c.Scopes, " "))
+	}
 	// Client authentication goes in the form, and only with a client ID: an
 	// identity provider that does not authenticate the client may reject an
 	// empty credential, such as the empty Basic header that
@@ -234,23 +241,6 @@ func (c *JWTBearerConfig) fetch(ctx context.Context) (*oauth2.Token, error) {
 		}
 	}
 	return postTokenRequest(ctx, c.TokenURL, form)
-}
-
-// signAssertion returns a new assertion signed at now.
-func (c *JWTBearerConfig) signAssertion(now time.Time) (string, error) {
-	alg, err := c.resolvedAlgorithm()
-	if err != nil {
-		return "", err
-	}
-	header := map[string]any{"alg": string(alg), "typ": "JWT"}
-	if c.KeyID != "" {
-		header["kid"] = c.KeyID
-	}
-	assertion, err := signJWT(c.Key, alg, header, c.assertionClaims(now))
-	if err != nil {
-		return "", fmt.Errorf("JWT bearer assertion: %w", err)
-	}
-	return assertion, nil
 }
 
 // postTokenRequest posts form to the token endpoint tokenURL with the HTTP
