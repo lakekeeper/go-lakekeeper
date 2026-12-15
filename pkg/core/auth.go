@@ -172,8 +172,19 @@ func NewClientCredentialsAuthSource(ctx context.Context, cfg *clientcredentials.
 	if err != nil {
 		return nil, fmt.Errorf("initial token fetch failed (check token URL and credentials): %w", err)
 	}
-	var fetch oauth2.TokenSource = clientCredentialsFetch{ctx: context.WithoutCancel(ctx), cfg: cfg}
+	return newTokenSourceAuthSource(first, tokenFetch{ctx: context.WithoutCancel(ctx), fetch: cfg.Token}, kind)
+}
+
+// newTokenSourceAuthSource returns the TokenSourceAuthSource that sends the
+// token kind selects, from the first token and fetch, which gets every later
+// token. The token source caches the token and fetches a new one before it
+// expires; with TokenKindID, also before the ID token expires, as
+// ReuseIDTokenSource does, and the first token's ID token is checked. It
+// fails when first lacks the selected token. The constructors of auth sources
+// that fetch their first token share it.
+func newTokenSourceAuthSource(first *oauth2.Token, fetch oauth2.TokenSource, kind TokenKind) (*TokenSourceAuthSource, error) {
 	if kind == TokenKindID {
+		var err error
 		if first, err = idTokenExpiryOf(first); err != nil {
 			return nil, fmt.Errorf("initial token: %w", err)
 		}
@@ -209,15 +220,15 @@ func withTokenFetchTimeout(ctx context.Context) context.Context {
 	return context.WithValue(ctx, oauth2.HTTPClient, c)
 }
 
-// clientCredentialsFetch fetches a new client-credentials token on every call.
-// It holds a context because oauth2.TokenSource.Token takes none.
-type clientCredentialsFetch struct {
-	ctx context.Context
-	cfg *clientcredentials.Config
+// tokenFetch fetches a new token on every call. It holds a context because
+// oauth2.TokenSource.Token takes none.
+type tokenFetch struct {
+	ctx   context.Context
+	fetch func(ctx context.Context) (*oauth2.Token, error)
 }
 
-func (f clientCredentialsFetch) Token() (*oauth2.Token, error) {
-	return f.cfg.Token(f.ctx)
+func (f tokenFetch) Token() (*oauth2.Token, error) {
+	return f.fetch(f.ctx)
 }
 
 // Header returns the Authorization header carrying the token TokenKind

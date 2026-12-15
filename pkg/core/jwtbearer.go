@@ -138,18 +138,7 @@ func NewJWTBearerAuthSource(ctx context.Context, cfg *JWTBearerConfig, kind Toke
 	if err != nil {
 		return nil, fmt.Errorf("initial token fetch failed (check token URL, key and assertion claims): %w", err)
 	}
-	var src oauth2.TokenSource = fetch
-	if kind == TokenKindID {
-		if first, err = idTokenExpiryOf(first); err != nil {
-			return nil, fmt.Errorf("initial token: %w", err)
-		}
-		src = withIDTokenExpiry(src)
-	}
-	as := &TokenSourceAuthSource{TokenSource: oauth2.ReuseTokenSource(first, src), TokenKind: kind}
-	if _, err := as.selectToken(first); err != nil {
-		return nil, fmt.Errorf("initial token: %w", err)
-	}
-	return as, nil
+	return newTokenSourceAuthSource(first, fetch, kind)
 }
 
 // validate returns every configuration error of c, joined.
@@ -190,15 +179,15 @@ func (c *JWTBearerConfig) validate() error {
 
 // newFetch checks c and returns a fetch on a deep copy of c whose context
 // keeps ctx's values, with a token fetch timeout, but not its cancellation.
-func (c *JWTBearerConfig) newFetch(ctx context.Context) (jwtBearerFetch, error) {
+func (c *JWTBearerConfig) newFetch(ctx context.Context) (tokenFetch, error) {
 	if err := c.validate(); err != nil {
-		return jwtBearerFetch{}, err
+		return tokenFetch{}, err
 	}
 	cfg, err := c.snapshot()
 	if err != nil {
-		return jwtBearerFetch{}, err
+		return tokenFetch{}, err
 	}
-	return jwtBearerFetch{ctx: context.WithoutCancel(withTokenFetchTimeout(ctx)), cfg: cfg}, nil
+	return tokenFetch{ctx: context.WithoutCancel(withTokenFetchTimeout(ctx)), fetch: cfg.fetch}, nil
 }
 
 // snapshot returns a copy of c that shares no slice or map with it, so that
@@ -222,20 +211,9 @@ func (c *JWTBearerConfig) snapshot() (*JWTBearerConfig, error) {
 	return &cp, nil
 }
 
-// jwtBearerFetch signs a new assertion and fetches a new token on every
-// call. It holds a context because oauth2.TokenSource.Token takes none.
-type jwtBearerFetch struct {
-	ctx context.Context
-	cfg *JWTBearerConfig
-}
-
-func (f jwtBearerFetch) Token() (*oauth2.Token, error) {
-	return f.fetch(f.ctx)
-}
-
 // fetch signs a new assertion and trades it for a token within ctx.
-func (f jwtBearerFetch) fetch(ctx context.Context) (*oauth2.Token, error) {
-	assertion, err := f.cfg.signAssertion(time.Now())
+func (c *JWTBearerConfig) fetch(ctx context.Context) (*oauth2.Token, error) {
+	assertion, err := c.signAssertion(time.Now())
 	if err != nil {
 		return nil, err
 	}
@@ -243,19 +221,19 @@ func (f jwtBearerFetch) fetch(ctx context.Context) (*oauth2.Token, error) {
 		"grant_type": {jwtBearerGrantType},
 		"assertion":  {assertion},
 	}
-	f.cfg.setResource(form)
-	f.cfg.setScopes(form)
+	c.setResource(form)
+	c.setScopes(form)
 	// Client authentication goes in the form, and only with a client ID: an
 	// identity provider that does not authenticate the client may reject an
 	// empty credential, such as the empty Basic header that
 	// golang.org/x/oauth2's auth style detection sends first.
-	if f.cfg.ClientID != "" {
-		form.Set("client_id", f.cfg.ClientID)
-		if f.cfg.ClientSecret != "" {
-			form.Set("client_secret", f.cfg.ClientSecret)
+	if c.ClientID != "" {
+		form.Set("client_id", c.ClientID)
+		if c.ClientSecret != "" {
+			form.Set("client_secret", c.ClientSecret)
 		}
 	}
-	return postTokenRequest(ctx, f.cfg.TokenURL, form)
+	return postTokenRequest(ctx, c.TokenURL, form)
 }
 
 // signAssertion returns a new assertion signed at now.
