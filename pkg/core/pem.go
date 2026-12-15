@@ -2,9 +2,6 @@ package core
 
 import (
 	"crypto"
-	"crypto/ecdsa"
-	"crypto/ed25519"
-	"crypto/rsa"
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
@@ -59,17 +56,8 @@ func checkSigner(key any) (crypto.Signer, error) {
 	if !ok {
 		return nil, fmt.Errorf("unsupported key type %T", key)
 	}
-	switch pub := signer.Public().(type) {
-	case *rsa.PublicKey:
-		return signer, nil
-	case *ecdsa.PublicKey:
-		if _, err := ecAlgorithm(pub.Curve); err != nil {
-			return nil, err
-		}
-		return signer, nil
-	case ed25519.PublicKey:
-		return nil, errors.New("unsupported key type ed25519; want an RSA key or an EC key on P-256, P-384 or P-521")
-	default:
-		return nil, fmt.Errorf("unsupported key type %T; want an RSA key or an EC key on P-256, P-384 or P-521", key)
+	if _, err := defaultAlgorithm(signer.Public()); err != nil {
+		return nil, err
 	}
+	return signer, nil
 }

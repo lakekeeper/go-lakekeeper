@@ -41,62 +41,91 @@ const (
 	JWTAlgES512 JWTAlgorithm = "ES512"
 )
 
-// validateAlgorithm reports whether c.Algorithm can sign with c.Key. It
-// looks only at c.Key.Public(), never at the Signer's concrete type, so a
-// signer that wraps a key held in a KMS or HSM works too.
-func (c *JWTBearerConfig) validateAlgorithm() error {
-	_, err := c.resolvedAlgorithm()
-	return err
+// signingScheme is how an algorithm signs.
+type signingScheme int
+
+const (
+	schemePKCS1v15 signingScheme = iota // RSASSA-PKCS1-v1_5
+	schemePSS                           // RSASSA-PSS
+	schemeECDSA                         // ECDSA
+)
+
+// algorithmSpec describes a JWTAlgorithm: every place that depends on the
+// algorithm reads it from algorithms.
+type algorithmSpec struct {
+	scheme signingScheme
+	hash   crypto.Hash
+	// curve is the curve of an ES* algorithm's key (RFC 7518, section 3.4)
+	// and nil for the others.
+	curve elliptic.Curve
+}
+
+// keyType names the type of key the algorithm signs with.
+func (a algorithmSpec) keyType() string {
+	if a.scheme == schemeECDSA {
+		return "EC"
+	}
+	return "RSA"
+}
+
+var algorithms = map[JWTAlgorithm]algorithmSpec{
+	JWTAlgRS256: {scheme: schemePKCS1v15, hash: crypto.SHA256},
+	JWTAlgRS384: {scheme: schemePKCS1v15, hash: crypto.SHA384},
+	JWTAlgRS512: {scheme: schemePKCS1v15, hash: crypto.SHA512},
+	JWTAlgPS256: {scheme: schemePSS, hash: crypto.SHA256},
+	JWTAlgPS384: {scheme: schemePSS, hash: crypto.SHA384},
+	JWTAlgPS512: {scheme: schemePSS, hash: crypto.SHA512},
+	JWTAlgES256: {scheme: schemeECDSA, hash: crypto.SHA256, curve: elliptic.P256()},
+	JWTAlgES384: {scheme: schemeECDSA, hash: crypto.SHA384, curve: elliptic.P384()},
+	JWTAlgES512: {scheme: schemeECDSA, hash: crypto.SHA512, curve: elliptic.P521()},
+}
+
+// defaultAlgorithm returns the algorithm that follows the public key pub:
+// RS256 for an RSA key, ES256, ES384 or ES512 for an EC key on P-256, P-384
+// or P-521. It is an error for any other key, so it is also the check that a
+// key is supported at all, for the configuration and for ParsePrivateKeyPEM.
+func defaultAlgorithm(pub crypto.PublicKey) (JWTAlgorithm, error) {
+	switch pub := pub.(type) {
+	case *rsa.PublicKey:
+		return JWTAlgRS256, nil
+	case *ecdsa.PublicKey:
+		for alg, spec := range algorithms {
+			if spec.curve == pub.Curve {
+				return alg, nil
+			}
+		}
+		return "", fmt.Errorf("unsupported EC curve %s; want P-256, P-384 or P-521", pub.Curve.Params().Name)
+	default:
+		return "", fmt.Errorf("unsupported key type %T; want an RSA key or an EC key on P-256, P-384 or P-521", pub)
+	}
 }
 
 // resolvedAlgorithm returns the algorithm that signs the assertion:
 // c.Algorithm, or the default for c.Key's type when it is unset. It is an
 // error when the algorithm does not fit the key, or the key's type has no
-// default.
+// default. It looks only at c.Key.Public(), never at the Signer's concrete
+// type, so a signer that wraps a key held in a KMS or HSM works too.
 func (c *JWTBearerConfig) resolvedAlgorithm() (JWTAlgorithm, error) {
-	switch pub := c.Key.Public().(type) {
-	case *rsa.PublicKey:
-		switch c.Algorithm {
-		case "":
-			return JWTAlgRS256, nil
-		case JWTAlgRS256, JWTAlgRS384, JWTAlgRS512, JWTAlgPS256, JWTAlgPS384, JWTAlgPS512:
-			return c.Algorithm, nil
-		case JWTAlgES256, JWTAlgES384, JWTAlgES512:
-			return "", fmt.Errorf("JWTBearerConfig: Algorithm %s needs an EC key, but Key is an RSA key", c.Algorithm)
-		}
-	case *ecdsa.PublicKey:
-		want, err := ecAlgorithm(pub.Curve)
-		if err != nil {
-			return "", fmt.Errorf("JWTBearerConfig: %w", err)
-		}
-		switch c.Algorithm {
-		case "", want:
-			return want, nil
-		case JWTAlgES256, JWTAlgES384, JWTAlgES512:
-			return "", fmt.Errorf("JWTBearerConfig: Algorithm %s does not fit Key on curve %s; want %s",
-				c.Algorithm, pub.Curve.Params().Name, want)
-		case JWTAlgRS256, JWTAlgRS384, JWTAlgRS512, JWTAlgPS256, JWTAlgPS384, JWTAlgPS512:
-			return "", fmt.Errorf("JWTBearerConfig: Algorithm %s needs an RSA key, but Key is an EC key", c.Algorithm)
-		}
-	default:
-		return "", fmt.Errorf("JWTBearerConfig: unsupported key type %T; want an RSA key or an EC key on P-256, P-384 or P-521", pub)
+	def, err := defaultAlgorithm(c.Key.Public())
+	if err != nil {
+		return "", fmt.Errorf("JWTBearerConfig: %w", err)
 	}
-	return "", fmt.Errorf("JWTBearerConfig: unsupported Algorithm %q", c.Algorithm)
-}
-
-// ecAlgorithm returns the ES* algorithm for an EC key on curve (RFC 7518,
-// section 3.4).
-func ecAlgorithm(curve elliptic.Curve) (JWTAlgorithm, error) {
-	switch curve {
-	case elliptic.P256():
-		return JWTAlgES256, nil
-	case elliptic.P384():
-		return JWTAlgES384, nil
-	case elliptic.P521():
-		return JWTAlgES512, nil
-	default:
-		return "", fmt.Errorf("unsupported EC curve %s; want P-256, P-384 or P-521", curve.Params().Name)
+	if c.Algorithm == "" {
+		return def, nil
 	}
+	spec, ok := algorithms[c.Algorithm]
+	if !ok {
+		return "", fmt.Errorf("JWTBearerConfig: unsupported Algorithm %q", c.Algorithm)
+	}
+	if want := algorithms[def]; spec.keyType() != want.keyType() {
+		return "", fmt.Errorf("JWTBearerConfig: Algorithm %s needs an %s key, but Key is an %s key",
+			c.Algorithm, spec.keyType(), want.keyType())
+	}
+	if spec.scheme == schemeECDSA && c.Algorithm != def {
+		return "", fmt.Errorf("JWTBearerConfig: Algorithm %s does not fit Key on curve %s; want %s",
+			c.Algorithm, algorithms[def].curve.Params().Name, def)
+	}
+	return c.Algorithm, nil
 }
 
 // signJWT returns the compact JWS (RFC 7515, section 7.1) of header and
@@ -119,25 +148,26 @@ func signJWT(key crypto.Signer, alg JWTAlgorithm, header, claims map[string]any)
 	enc := base64.RawURLEncoding
 	signingInput := enc.EncodeToString(headerJSON) + "." + enc.EncodeToString(claimsJSON)
 
-	hash, err := algorithmHash(alg)
-	if err != nil {
-		return "", err
+	spec, ok := algorithms[alg]
+	if !ok {
+		return "", fmt.Errorf("unsupported JWT algorithm %q", alg)
 	}
+	hash := spec.hash
 	h := hash.New()
 	h.Write([]byte(signingInput))
 	digest := h.Sum(nil)
 
 	var sig []byte
-	switch alg {
-	case JWTAlgRS256, JWTAlgRS384, JWTAlgRS512:
+	switch spec.scheme {
+	case schemePKCS1v15:
 		// A bare crypto.Hash as the SignerOpts selects PKCS#1 v1.5.
 		sig, err = key.Sign(rand.Reader, digest, hash)
-	case JWTAlgPS256, JWTAlgPS384, JWTAlgPS512:
+	case schemePSS:
 		// The salt is as long as the hash (RFC 7518, section 3.5). The
 		// explicit length, not rsa.PSSSaltLengthEqualsHash, keeps a signer
 		// that does not know the sentinel working.
 		sig, err = key.Sign(rand.Reader, digest, &rsa.PSSOptions{SaltLength: hash.Size(), Hash: hash})
-	case JWTAlgES256, JWTAlgES384, JWTAlgES512:
+	case schemeECDSA:
 		var der []byte
 		der, err = key.Sign(rand.Reader, digest, hash)
 		if err == nil {
@@ -148,20 +178,6 @@ func signJWT(key crypto.Signer, alg JWTAlgorithm, header, claims map[string]any)
 		return "", fmt.Errorf("sign JWT with %s: %w", alg, err)
 	}
 	return signingInput + "." + enc.EncodeToString(sig), nil
-}
-
-// algorithmHash returns the hash of alg's signature scheme.
-func algorithmHash(alg JWTAlgorithm) (crypto.Hash, error) {
-	switch alg {
-	case JWTAlgRS256, JWTAlgPS256, JWTAlgES256:
-		return crypto.SHA256, nil
-	case JWTAlgRS384, JWTAlgPS384, JWTAlgES384:
-		return crypto.SHA384, nil
-	case JWTAlgRS512, JWTAlgPS512, JWTAlgES512:
-		return crypto.SHA512, nil
-	default:
-		return 0, fmt.Errorf("unsupported JWT algorithm %q", alg)
-	}
 }
 
 // ecdsaDERToRS turns an ASN.1 DER ECDSA signature, which crypto.Signer

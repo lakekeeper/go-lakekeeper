@@ -178,7 +178,7 @@ func (c *JWTBearerConfig) validate() error {
 		}
 	}
 	if c.Key != nil {
-		if err := c.validateAlgorithm(); err != nil {
+		if _, err := c.resolvedAlgorithm(); err != nil {
 			errs = append(errs, err)
 		}
 	}
