@@ -3,14 +3,14 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "System context: go-lakekeeper",
-    "output": ".archify/architecture-system-context-20261215-090334/system-context.html",
+    "output": ".archify/architecture-system-context-20261215-093830/system-context.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:lakekeeper/go-lakekeeper.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "bb6d2786d5a6a30019f7bbcf9ea36a8160eb8152"
+      "revision": "d7aee310c5cb22cccd4b715660884d53f408601a"
     },
     "legend": {
       "entries": {
@@ -56,8 +56,8 @@
       "pos": [280, 200],
       "size": [150, 64],
       "sources": [
-        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 16, "end_line": 47, "label": "what it re-exports" },
-        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 63, "end_line": 99, "label": "constructors and Client alias" }
+        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 16, "end_line": 45, "label": "what it re-exports" },
+        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 61, "end_line": 97, "label": "constructors and Client alias" }
       ]
     },
     {

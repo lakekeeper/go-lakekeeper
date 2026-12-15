@@ -3,14 +3,14 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "Package layers: go-lakekeeper",
-    "output": ".archify/architecture-package-layers-20261215-090342/package-layers.html",
+    "output": ".archify/architecture-package-layers-20261215-093826/package-layers.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:lakekeeper/go-lakekeeper.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "bb6d2786d5a6a30019f7bbcf9ea36a8160eb8152"
+      "revision": "d7aee310c5cb22cccd4b715660884d53f408601a"
     },
     "legend": {
       "entries": {
@@ -43,8 +43,8 @@
       "pos": [40, 200],
       "size": [200, 324],
       "sources": [
-        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 16, "end_line": 47, "label": "what it re-exports" },
-        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 50, "end_line": 61, "label": "imports" }
+        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 16, "end_line": 45, "label": "what it re-exports" },
+        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 48, "end_line": 59, "label": "imports" }
       ]
     },
     {

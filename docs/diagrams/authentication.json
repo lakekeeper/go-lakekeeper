@@ -3,14 +3,14 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "Authentication: auth sources, construction and requests",
-    "output": ".archify/architecture-authentication-20261215-090330/authentication.html",
+    "output": ".archify/architecture-authentication-20261215-093821/authentication.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:lakekeeper/go-lakekeeper.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "bb6d2786d5a6a30019f7bbcf9ea36a8160eb8152"
+      "revision": "d7aee310c5cb22cccd4b715660884d53f408601a"
     },
     "legend": {
       "entries": {
@@ -45,9 +45,9 @@
       "pos": [40, 600],
       "size": [200, 64],
       "sources": [
-        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 72, "end_line": 80, "label": "NewOAuthClientCredentials delegates" },
-        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 88, "end_line": 94, "label": "NewK8sServiceAccount" },
-        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 196, "end_line": 197, "label": "New, NewWithAuthSource" }
+        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 70, "end_line": 78, "label": "NewOAuthClientCredentials delegates" },
+        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 86, "end_line": 92, "label": "NewK8sServiceAccount" },
+        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 194, "end_line": 195, "label": "New, NewWithAuthSource" }
       ]
     },
     {
@@ -126,9 +126,9 @@
       "pos": [1040, 40],
       "size": [220, 64],
       "sources": [
-        { "path": "pkg/core/jwtbearer.go", "line": 214, "end_line": 244, "label": "signs a new assertion, token request" },
+        { "path": "pkg/core/jwtbearer.go", "line": 217, "end_line": 247, "label": "signs a new assertion, token request" },
         { "path": "pkg/core/jwtbearer_sign.go", "line": 84, "end_line": 130, "label": "algorithm follows the key" },
-        { "path": "pkg/core/jwtbearer_claims.go", "line": 31, "end_line": 82, "label": "lifetime, reserved claims, jti, backdated iat" }
+        { "path": "pkg/core/jwtbearer_claims.go", "line": 30, "end_line": 76, "label": "lifetime, reserved claims, jti, backdated iat" }
       ]
     },
     {
@@ -234,9 +234,9 @@
       "id": "oauth-idp",
       "from": "oauth",
       "to": "idp",
-      "label": "token request + resource, 30 s default timeout"
+      "label": "token request + resource indicator, 30 s default timeout"
     },
-    { "id": "jwt-idp", "from": "jwt", "to": "idp", "label": "signed assertion + resource, 30 s default timeout" },
+    { "id": "jwt-idp", "from": "jwt", "to": "idp", "label": "signed assertion + resource indicator, 30 s default timeout" },
     { "id": "header-jwt", "from": "art", "to": "jwt", "label": "Header: cached or new token" },
     { "id": "header-oauth", "from": "art", "to": "oauth", "label": "Header: cached or new token" },
     { "id": "header-token", "from": "art", "to": "token", "label": "Header: Bearer access token", "variant": "emphasis" },
