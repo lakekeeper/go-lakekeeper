@@ -477,3 +477,66 @@ func TestNewJWTBearerAuthSource_IDToken(t *testing.T) {
 		assert.Contains(t, err.Error(), "not a JWT")
 	})
 }
+
+// The token response is read as golang.org/x/oauth2 reads it for client
+// credentials: form-encoded for application/x-www-form-urlencoded and
+// text/plain, JSON for everything else.
+func TestJWTBearerConfig_TokenSource_TokenResponseFormats(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name        string
+		contentType string
+		body        string
+		wantExtra   string
+	}{
+		{"form-encoded", "application/x-www-form-urlencoded",
+			"access_token=tok&token_type=Bearer&expires_in=3600&refresh_token=rt&id_token=idt", "idt"},
+		{"form-encoded with a charset", "application/x-www-form-urlencoded; charset=UTF-8",
+			"access_token=tok&token_type=Bearer&expires_in=3600", ""},
+		{"text/plain", "text/plain",
+			"access_token=tok&token_type=Bearer&expires_in=3600", ""},
+		{"JSON", "application/json",
+			`{"access_token":"tok","token_type":"Bearer","expires_in":3600}`, ""},
+		{"JSON with a charset", "application/json; charset=utf-8",
+			`{"access_token":"tok","token_type":"Bearer","expires_in":3600}`, ""},
+		{"JSON with another media type", "application/vnd.api+json",
+			`{"access_token":"tok","token_type":"Bearer","expires_in":3600}`, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", tc.contentType)
+				_, _ = w.Write([]byte(tc.body))
+			}))
+			t.Cleanup(srv.Close)
+			cfg := baseJWTBearerConfig(t, newRSAKey(t), srv.URL)
+
+			ts, err := cfg.TokenSource(context.Background())
+			require.NoError(t, err)
+			tok, err := ts.Token()
+			require.NoError(t, err)
+			assert.Equal(t, "tok", tok.AccessToken)
+			assert.Equal(t, "Bearer", tok.TokenType)
+			assert.Empty(t, tok.RefreshToken, "the refresh token is ignored")
+			assert.WithinDuration(t, time.Now().Add(time.Hour), tok.Expiry, time.Minute)
+			if tc.wantExtra != "" {
+				assert.Equal(t, tc.wantExtra, tok.Extra("id_token"))
+			}
+		})
+	}
+
+	t.Run("an unreadable body is an error", func(t *testing.T) {
+		t.Parallel()
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write([]byte("<html>login</html>"))
+		}))
+		t.Cleanup(srv.Close)
+		cfg := baseJWTBearerConfig(t, newRSAKey(t), srv.URL)
+
+		ts, err := cfg.TokenSource(context.Background())
+		require.NoError(t, err)
+		_, err = ts.Token()
+		require.ErrorContains(t, err, "token response")
+	})
+}

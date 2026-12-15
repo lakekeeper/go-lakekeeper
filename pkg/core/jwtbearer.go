@@ -288,15 +288,26 @@ func postTokenRequest(ctx context.Context, tokenURL string, form url.Values) (*o
 	return parseTokenResponse(resp.Header.Get("Content-Type"), body)
 }
 
-// parseTokenResponse returns the token in the JSON token response body.
+// parseTokenResponse returns the token in the token response body. Like
+// golang.org/x/oauth2, it reads a body of media type
+// application/x-www-form-urlencoded or text/plain as form values and any
+// other body as JSON.
 func parseTokenResponse(contentType string, body []byte) (*oauth2.Token, error) {
-	if mediaType, _, err := mime.ParseMediaType(contentType); err == nil &&
-		mediaType != "application/json" && !strings.HasSuffix(mediaType, "+json") {
-		return nil, fmt.Errorf("token response: unsupported content type %q, want JSON", mediaType)
-	}
 	var raw map[string]any
-	if err := json.Unmarshal(body, &raw); err != nil {
-		return nil, fmt.Errorf("token response: %w", err)
+	switch mediaType, _, _ := mime.ParseMediaType(contentType); mediaType {
+	case "application/x-www-form-urlencoded", "text/plain":
+		values, err := url.ParseQuery(string(body))
+		if err != nil {
+			return nil, fmt.Errorf("token response: %w", err)
+		}
+		raw = make(map[string]any, len(values))
+		for name := range values {
+			raw[name] = values.Get(name)
+		}
+	default:
+		if err := json.Unmarshal(body, &raw); err != nil {
+			return nil, fmt.Errorf("token response: %w", err)
+		}
 	}
 	accessToken, _ := raw["access_token"].(string)
 	if accessToken == "" {
