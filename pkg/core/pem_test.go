@@ -1,4 +1,4 @@
-package core
+package core_test
 
 import (
 	"crypto/ecdsa"
@@ -12,6 +12,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/lakekeeper/go-lakekeeper/pkg/core"
 )
 
 // ParsePrivateKeyPEM loads an RSA key in PKCS#1 and in PKCS#8 form as a
@@ -28,7 +30,7 @@ func TestParsePrivateKeyPEM_RSA(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			signer, err := ParsePrivateKeyPEM(pem.EncodeToMemory(block))
+			signer, err := core.ParsePrivateKeyPEM(pem.EncodeToMemory(block))
 			require.NoError(t, err)
 			pub, ok := signer.Public().(*rsa.PublicKey)
 			require.True(t, ok, "an RSA key gives an RSA signer, got %T", signer.Public())
@@ -45,7 +47,7 @@ func TestParsePrivateKeyPEM_RSA(t *testing.T) {
 	} {
 		t.Run("rejects "+name, func(t *testing.T) {
 			t.Parallel()
-			_, err := ParsePrivateKeyPEM([]byte(text))
+			_, err := core.ParsePrivateKeyPEM([]byte(text))
 			require.Error(t, err)
 		})
 	}
@@ -68,7 +70,7 @@ func TestParsePrivateKeyPEM_EC(t *testing.T) {
 		} {
 			t.Run(curve.Params().Name+" "+name, func(t *testing.T) {
 				t.Parallel()
-				signer, err := ParsePrivateKeyPEM(pem.EncodeToMemory(block))
+				signer, err := core.ParsePrivateKeyPEM(pem.EncodeToMemory(block))
 				require.NoError(t, err)
 				pub, ok := signer.Public().(*ecdsa.PublicKey)
 				require.True(t, ok, "an EC key gives an EC signer, got %T", signer.Public())
@@ -110,7 +112,7 @@ func TestParsePrivateKeyPEM_RejectsUnsupportedKeys(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := ParsePrivateKeyPEM(pem.EncodeToMemory(tc.block))
+			_, err := core.ParsePrivateKeyPEM(pem.EncodeToMemory(tc.block))
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), tc.wantErr)
 		})

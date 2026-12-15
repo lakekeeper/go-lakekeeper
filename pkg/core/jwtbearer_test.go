@@ -1,4 +1,4 @@
-package core
+package core_test
 
 import (
 	"context"
@@ -8,6 +8,9 @@ import (
 	"crypto/rand"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strconv"
 	"testing"
 	"time"
 
@@ -15,7 +18,24 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/oauth2"
+
+	"github.com/lakekeeper/go-lakekeeper/pkg/core"
+	"github.com/lakekeeper/go-lakekeeper/pkg/testutil"
+	"github.com/lakekeeper/go-lakekeeper/pkg/testutil/jwttest"
 )
+
+const jwtBearerGrantType = "urn:ietf:params:oauth:grant-type:jwt-bearer"
+
+// signedIn logs in with cfg and returns the token request the token endpoint
+// received.
+func signedIn(t *testing.T, cfg *core.JWTBearerConfig, reqs *testutil.TokenRequests) (form url.Values, header http.Header) {
+	t.Helper()
+	ts, err := cfg.TokenSource(context.Background())
+	require.NoError(t, err)
+	_, err = ts.Token()
+	require.NoError(t, err)
+	return reqs.Last(t), reqs.LastHeader(t)
+}
 
 // The token request is a JWT bearer grant whose assertion, signed with RS256
 // by the configured key, names the configured issuer, subject and a single
@@ -23,8 +43,8 @@ import (
 func TestJWTBearerConfig_TokenSource_Assertion(t *testing.T) {
 	t.Parallel()
 	key := newRSAKey(t)
-	endpoint := newJWTEndpoint(t)
-	cfg := baseJWTBearerConfig(t, key, endpoint.URL)
+	tokenURL, reqs := testutil.TokenEndpoint(t, time.Hour)
+	cfg := baseJWTBearerConfig(t, key, tokenURL)
 
 	ts, err := cfg.TokenSource(context.Background())
 	require.NoError(t, err)
@@ -33,8 +53,8 @@ func TestJWTBearerConfig_TokenSource_Assertion(t *testing.T) {
 	assert.Equal(t, "token-1", tok.AccessToken)
 	assert.Equal(t, "Bearer", tok.TokenType)
 
-	form := endpoint.Last(t).Form
-	assert.Equal(t, "urn:ietf:params:oauth:grant-type:jwt-bearer", form.Get("grant_type"))
+	form := reqs.Last(t)
+	assert.Equal(t, jwtBearerGrantType, form.Get("grant_type"))
 	header, claims := parseAssertion(t, form, &key.PublicKey, jwt.SigningMethodRS256)
 	assert.Equal(t, "RS256", header["alg"])
 	assert.Equal(t, "JWT", header["typ"])
@@ -52,16 +72,13 @@ func TestJWTBearerConfig_TokenSource_KeyID(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			key := newRSAKey(t)
-			endpoint := newJWTEndpoint(t)
-			cfg := baseJWTBearerConfig(t, key, endpoint.URL)
+			tokenURL, reqs := testutil.TokenEndpoint(t, time.Hour)
+			cfg := baseJWTBearerConfig(t, key, tokenURL)
 			cfg.KeyID = keyID
 
-			ts, err := cfg.TokenSource(context.Background())
-			require.NoError(t, err)
-			_, err = ts.Token()
-			require.NoError(t, err)
+			form, _ := signedIn(t, cfg, reqs)
 
-			header, _ := parseAssertion(t, endpoint.Last(t).Form, &key.PublicKey, jwt.SigningMethodRS256)
+			header, _ := parseAssertion(t, form, &key.PublicKey, jwt.SigningMethodRS256)
 			if keyID == "" {
 				assert.NotContains(t, header, "kid")
 			} else {
@@ -77,8 +94,8 @@ func TestJWTBearerConfig_TokenSource_KeyID(t *testing.T) {
 func TestJWTBearerConfig_TokenSource_Times(t *testing.T) {
 	t.Parallel()
 	key := newRSAKey(t)
-	endpoint := newJWTEndpoint(t)
-	cfg := baseJWTBearerConfig(t, key, endpoint.URL)
+	tokenURL, reqs := testutil.TokenEndpoint(t, time.Hour)
+	cfg := baseJWTBearerConfig(t, key, tokenURL)
 
 	ts, err := cfg.TokenSource(context.Background())
 	require.NoError(t, err)
@@ -87,7 +104,7 @@ func TestJWTBearerConfig_TokenSource_Times(t *testing.T) {
 	require.NoError(t, err)
 	after := time.Now()
 
-	_, claims := parseAssertion(t, endpoint.Last(t).Form, &key.PublicKey, jwt.SigningMethodRS256)
+	_, claims := parseAssertion(t, reqs.Last(t), &key.PublicKey, jwt.SigningMethodRS256)
 	iat, err := claims.GetIssuedAt()
 	require.NoError(t, err)
 	exp, err := claims.GetExpirationTime()
@@ -103,8 +120,8 @@ func TestJWTBearerConfig_TokenSource_Times(t *testing.T) {
 func TestJWTBearerConfig_TokenSource_NewAssertionPerFetch(t *testing.T) {
 	t.Parallel()
 	key := newRSAKey(t)
-	endpoint := newJWTEndpoint(t, withExpiresIn(1), withRefreshToken("rt-1"))
-	cfg := baseJWTBearerConfig(t, key, endpoint.URL)
+	tokenURL, reqs := testutil.TokenEndpoint(t, time.Second, testutil.WithTokenRefreshToken("rt-1"))
+	cfg := baseJWTBearerConfig(t, key, tokenURL)
 
 	ts, err := cfg.TokenSource(context.Background())
 	require.NoError(t, err)
@@ -115,14 +132,14 @@ func TestJWTBearerConfig_TokenSource_NewAssertionPerFetch(t *testing.T) {
 		assert.Empty(t, tok.RefreshToken, "the refresh token is ignored")
 	}
 
-	reqs := endpoint.Requests()
-	require.Len(t, reqs, 3)
+	forms := reqs.All()
+	require.Len(t, forms, 3)
 	jtis := map[string]bool{}
-	for _, req := range reqs {
-		assert.Equal(t, "urn:ietf:params:oauth:grant-type:jwt-bearer", req.Form.Get("grant_type"),
+	for _, form := range forms {
+		assert.Equal(t, jwtBearerGrantType, form.Get("grant_type"),
 			"a refresh runs the JWT bearer grant again")
-		assert.NotContains(t, req.Form, "refresh_token")
-		_, claims := parseAssertion(t, req.Form, &key.PublicKey, jwt.SigningMethodRS256)
+		assert.NotContains(t, form, "refresh_token")
+		_, claims := parseAssertion(t, form, &key.PublicKey, jwt.SigningMethodRS256)
 		jti, ok := claims["jti"].(string)
 		require.True(t, ok, "jti is a string, got %T", claims["jti"])
 		assert.Len(t, jti, 36, "jti is a UUID: %q", jti)
@@ -139,36 +156,28 @@ func TestJWTBearerConfig_TokenSource_ClientAuthentication(t *testing.T) {
 
 	t.Run("with a client ID", func(t *testing.T) {
 		t.Parallel()
-		endpoint := newJWTEndpoint(t)
-		cfg := baseJWTBearerConfig(t, newRSAKey(t), endpoint.URL)
+		tokenURL, reqs := testutil.TokenEndpoint(t, time.Hour)
+		cfg := baseJWTBearerConfig(t, newRSAKey(t), tokenURL)
 		cfg.ClientID, cfg.ClientSecret = "client-1", "secret-1"
 
-		ts, err := cfg.TokenSource(context.Background())
-		require.NoError(t, err)
-		_, err = ts.Token()
-		require.NoError(t, err)
+		form, header := signedIn(t, cfg, reqs)
 
-		req := endpoint.Last(t)
-		assert.Equal(t, "client-1", req.Form.Get("client_id"))
-		assert.Equal(t, "secret-1", req.Form.Get("client_secret"))
-		assert.Empty(t, req.Header.Values("Authorization"))
+		assert.Equal(t, "client-1", form["client_id"][0])
+		assert.Equal(t, "secret-1", form["client_secret"][0])
+		assert.Empty(t, header.Values("Authorization"))
 	})
 
 	t.Run("without a client ID", func(t *testing.T) {
 		t.Parallel()
-		endpoint := newJWTEndpoint(t)
-		cfg := baseJWTBearerConfig(t, newRSAKey(t), endpoint.URL)
+		tokenURL, reqs := testutil.TokenEndpoint(t, time.Hour)
+		cfg := baseJWTBearerConfig(t, newRSAKey(t), tokenURL)
 		cfg.ClientSecret = "ignored"
 
-		ts, err := cfg.TokenSource(context.Background())
-		require.NoError(t, err)
-		_, err = ts.Token()
-		require.NoError(t, err)
+		form, header := signedIn(t, cfg, reqs)
 
-		req := endpoint.Last(t)
-		assert.NotContains(t, req.Form, "client_id")
-		assert.NotContains(t, req.Form, "client_secret")
-		assert.Empty(t, req.Header.Values("Authorization"), "no Authorization header, not even an empty one")
+		assert.NotContains(t, form, "client_id")
+		assert.NotContains(t, form, "client_secret")
+		assert.Empty(t, header.Values("Authorization"), "no Authorization header, not even an empty one")
 	})
 }
 
@@ -176,28 +185,28 @@ func TestJWTBearerConfig_TokenSource_ClientAuthentication(t *testing.T) {
 // with an error naming it, before any request is sent.
 func TestJWTBearerConfig_MissingRequiredInput(t *testing.T) {
 	t.Parallel()
-	for field, clear := range map[string]func(*JWTBearerConfig){
-		"Key":      func(c *JWTBearerConfig) { c.Key = nil },
-		"Issuer":   func(c *JWTBearerConfig) { c.Issuer = "" },
-		"Subject":  func(c *JWTBearerConfig) { c.Subject = "" },
-		"Audience": func(c *JWTBearerConfig) { c.Audience = "" },
-		"TokenURL": func(c *JWTBearerConfig) { c.TokenURL = "" },
+	for field, clear := range map[string]func(*core.JWTBearerConfig){
+		"Key":      func(c *core.JWTBearerConfig) { c.Key = nil },
+		"Issuer":   func(c *core.JWTBearerConfig) { c.Issuer = "" },
+		"Subject":  func(c *core.JWTBearerConfig) { c.Subject = "" },
+		"Audience": func(c *core.JWTBearerConfig) { c.Audience = "" },
+		"TokenURL": func(c *core.JWTBearerConfig) { c.TokenURL = "" },
 	} {
 		t.Run(field, func(t *testing.T) {
 			t.Parallel()
-			endpoint := newJWTEndpoint(t)
-			cfg := baseJWTBearerConfig(t, newRSAKey(t), endpoint.URL)
+			tokenURL, reqs := testutil.TokenEndpoint(t, time.Hour)
+			cfg := baseJWTBearerConfig(t, newRSAKey(t), tokenURL)
 			clear(cfg)
 
 			_, err := cfg.TokenSource(context.Background())
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), field+" is required")
 
-			_, err = NewJWTBearerAuthSource(context.Background(), cfg, TokenKindAccess)
+			_, err = core.NewJWTBearerAuthSource(context.Background(), cfg, core.TokenKindAccess)
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), field+" is required")
 
-			assert.Empty(t, endpoint.Requests(), "no token request is sent")
+			assert.Zero(t, reqs.Len(), "no token request is sent")
 		})
 	}
 
@@ -211,7 +220,7 @@ func TestJWTBearerConfig_MissingRequiredInput(t *testing.T) {
 
 	t.Run("nil config", func(t *testing.T) {
 		t.Parallel()
-		_, err := NewJWTBearerAuthSource(context.Background(), nil, TokenKindAccess)
+		_, err := core.NewJWTBearerAuthSource(context.Background(), nil, core.TokenKindAccess)
 		require.Error(t, err)
 	})
 }
@@ -223,65 +232,69 @@ func TestNewJWTBearerAuthSource(t *testing.T) {
 
 	t.Run("fetches the first token and reuses it", func(t *testing.T) {
 		t.Parallel()
-		endpoint := newJWTEndpoint(t)
-		cfg := baseJWTBearerConfig(t, newRSAKey(t), endpoint.URL)
+		tokenURL, reqs := testutil.TokenEndpoint(t, time.Hour)
+		cfg := baseJWTBearerConfig(t, newRSAKey(t), tokenURL)
 
-		as, err := NewJWTBearerAuthSource(context.Background(), cfg, TokenKindAccess)
+		as, err := core.NewJWTBearerAuthSource(context.Background(), cfg, core.TokenKindAccess)
 		require.NoError(t, err)
-		require.Len(t, endpoint.Requests(), 1, "the first token is fetched at construction")
+		require.Equal(t, 1, reqs.Len(), "the first token is fetched at construction")
 		for range 2 {
 			key, value, err := as.Header(context.Background())
 			require.NoError(t, err)
 			assert.Equal(t, "Authorization", key)
 			assert.Equal(t, "Bearer token-1", value)
 		}
-		assert.Len(t, endpoint.Requests(), 1)
+		assert.Equal(t, 1, reqs.Len())
 	})
 
 	t.Run("signs a new assertion on refresh, after ctx ends", func(t *testing.T) {
 		t.Parallel()
 		key := newRSAKey(t)
-		endpoint := newJWTEndpoint(t, withExpiresIn(1), withRefreshToken("rt-1"))
-		cfg := baseJWTBearerConfig(t, key, endpoint.URL)
+		tokenURL, reqs := testutil.TokenEndpoint(t, time.Second, testutil.WithTokenRefreshToken("rt-1"))
+		cfg := baseJWTBearerConfig(t, key, tokenURL)
 		ctx, cancel := context.WithCancel(context.Background())
 
-		as, err := NewJWTBearerAuthSource(ctx, cfg, TokenKindAccess)
+		as, err := core.NewJWTBearerAuthSource(ctx, cfg, core.TokenKindAccess)
 		require.NoError(t, err)
 		cancel()
 		_, value, err := as.Header(context.Background())
 		require.NoError(t, err)
 		assert.Equal(t, "Bearer token-2", value)
 
-		reqs := endpoint.Requests()
-		require.Len(t, reqs, 2)
-		assert.NotContains(t, reqs[1].Form, "refresh_token")
-		_, first := parseAssertion(t, reqs[0].Form, &key.PublicKey, jwt.SigningMethodRS256)
-		_, second := parseAssertion(t, reqs[1].Form, &key.PublicKey, jwt.SigningMethodRS256)
+		forms := reqs.All()
+		require.Len(t, forms, 2)
+		assert.NotContains(t, forms[1], "refresh_token")
+		_, first := parseAssertion(t, forms[0], &key.PublicKey, jwt.SigningMethodRS256)
+		_, second := parseAssertion(t, forms[1], &key.PublicKey, jwt.SigningMethodRS256)
 		assert.NotEqual(t, first["jti"], second["jti"])
 	})
 
 	t.Run("later changes to the config have no effect", func(t *testing.T) {
 		t.Parallel()
 		key := newRSAKey(t)
-		endpoint := newJWTEndpoint(t, withExpiresIn(1))
-		cfg := baseJWTBearerConfig(t, key, endpoint.URL)
+		tokenURL, reqs := testutil.TokenEndpoint(t, time.Second)
+		cfg := baseJWTBearerConfig(t, key, tokenURL)
 
-		as, err := NewJWTBearerAuthSource(context.Background(), cfg, TokenKindAccess)
+		as, err := core.NewJWTBearerAuthSource(context.Background(), cfg, core.TokenKindAccess)
 		require.NoError(t, err)
 		cfg.Subject = "changed"
 		_, _, err = as.Header(context.Background())
 		require.NoError(t, err)
 
-		_, claims := parseAssertion(t, endpoint.Last(t).Form, &key.PublicKey, jwt.SigningMethodRS256)
+		_, claims := parseAssertion(t, reqs.Last(t), &key.PublicKey, jwt.SigningMethodRS256)
 		assert.Equal(t, "sa-1", claims["sub"])
 	})
 
 	t.Run("rejects a token that is no Bearer token", func(t *testing.T) {
 		t.Parallel()
-		endpoint := newJWTEndpoint(t, withTokenType("DPoP"))
-		cfg := baseJWTBearerConfig(t, newRSAKey(t), endpoint.URL)
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"access_token":"t","token_type":"DPoP","expires_in":3600}`))
+		}))
+		t.Cleanup(srv.Close)
+		cfg := baseJWTBearerConfig(t, newRSAKey(t), srv.URL)
 
-		_, err := NewJWTBearerAuthSource(context.Background(), cfg, TokenKindAccess)
+		_, err := core.NewJWTBearerAuthSource(context.Background(), cfg, core.TokenKindAccess)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "token_type")
 	})
@@ -300,10 +313,9 @@ func TestNewJWTBearerAuthSource_TokenEndpointErrors(t *testing.T) {
 	} {
 		t.Run(http.StatusText(status), func(t *testing.T) {
 			t.Parallel()
-			endpoint := newJWTEndpoint(t, withStatus(status))
-			cfg := baseJWTBearerConfig(t, newRSAKey(t), endpoint.URL)
+			cfg := baseJWTBearerConfig(t, newRSAKey(t), testutil.FailingTokenEndpoint(t, status))
 
-			_, err := NewJWTBearerAuthSource(context.Background(), cfg, TokenKindAccess)
+			_, err := core.NewJWTBearerAuthSource(context.Background(), cfg, core.TokenKindAccess)
 			require.Error(t, err)
 			var retrieveErr *oauth2.RetrieveError
 			require.ErrorAs(t, err, &retrieveErr)
@@ -311,61 +323,15 @@ func TestNewJWTBearerAuthSource_TokenEndpointErrors(t *testing.T) {
 			if status == http.StatusBadRequest {
 				assert.Equal(t, "invalid_request", retrieveErr.ErrorCode)
 			}
-			assert.Equal(t, transient, (&AuthSourceError{Err: err}).Transient())
+			assert.Equal(t, transient, (&core.AuthSourceError{Err: err}).Transient())
 
 			ts, err := cfg.TokenSource(context.Background())
 			require.NoError(t, err)
 			_, err = ts.Token()
 			require.Error(t, err)
-			assert.Equal(t, transient, (&AuthSourceError{Err: err}).Transient())
+			assert.Equal(t, transient, (&core.AuthSourceError{Err: err}).Transient())
 		})
 	}
-}
-
-// Without an oauth2.HTTPClient in ctx, every token fetch is bounded by
-// defaultTokenFetchTimeout, so a token endpoint that never answers fails the
-// fetch with a transient error. Not parallel: it shortens the package-level
-// timeout.
-func TestJWTBearer_DefaultTimeout(t *testing.T) {
-	saved := defaultTokenFetchTimeout
-	defaultTokenFetchTimeout = 200 * time.Millisecond
-	t.Cleanup(func() { defaultTokenFetchTimeout = saved })
-
-	t.Run("NewJWTBearerAuthSource", func(t *testing.T) {
-		cfg := baseJWTBearerConfig(t, newRSAKey(t), hangingJWTEndpoint(t))
-		err := within(t, func() error {
-			_, err := NewJWTBearerAuthSource(context.Background(), cfg, TokenKindAccess)
-			return err
-		})
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "initial token fetch failed")
-		assert.True(t, (&AuthSourceError{Err: err}).Transient(), "a timeout is transient: %v", err)
-	})
-
-	t.Run("TokenSource", func(t *testing.T) {
-		cfg := baseJWTBearerConfig(t, newRSAKey(t), hangingJWTEndpoint(t))
-		ts, err := cfg.TokenSource(context.Background())
-		require.NoError(t, err)
-		err = within(t, func() error {
-			_, err := ts.Token()
-			return err
-		})
-		require.Error(t, err)
-		assert.True(t, (&AuthSourceError{Err: err}).Transient(), "a timeout is transient: %v", err)
-	})
-
-	t.Run("a ctx client with Timeout is used unchanged", func(t *testing.T) {
-		ctxClient := &http.Client{Timeout: 100 * time.Millisecond}
-		ctx := context.WithValue(context.Background(), oauth2.HTTPClient, ctxClient)
-		cfg := baseJWTBearerConfig(t, newRSAKey(t), hangingJWTEndpoint(t))
-		defaultTokenFetchTimeout = time.Hour
-		t.Cleanup(func() { defaultTokenFetchTimeout = 200 * time.Millisecond })
-		err := within(t, func() error {
-			_, err := NewJWTBearerAuthSource(ctx, cfg, TokenKindAccess)
-			return err
-		})
-		require.Error(t, err)
-	})
 }
 
 // A key of a type that no algorithm signs with fails TokenSource and
@@ -380,28 +346,134 @@ func TestJWTBearerConfig_UnsupportedKey(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			endpoint := newJWTEndpoint(t)
-			cfg := baseJWTBearerConfig(t, key, endpoint.URL)
+			tokenURL, reqs := testutil.TokenEndpoint(t, time.Hour)
+			cfg := baseJWTBearerConfig(t, key, tokenURL)
 
 			_, err := cfg.TokenSource(context.Background())
 			require.Error(t, err)
-			_, err = NewJWTBearerAuthSource(context.Background(), cfg, TokenKindAccess)
+			_, err = core.NewJWTBearerAuthSource(context.Background(), cfg, core.TokenKindAccess)
 			require.Error(t, err)
-			assert.Empty(t, endpoint.Requests())
+			assert.Zero(t, reqs.Len())
 		})
 	}
+}
+
+// The scope parameter is sent space-joined, only when scopes are set, and
+// never as a claim.
+func TestJWTBearerConfig_Scopes(t *testing.T) {
+	t.Parallel()
+
+	t.Run("sends scope space-joined and no scope claim", func(t *testing.T) {
+		t.Parallel()
+		tokenURL, reqs := testutil.TokenEndpoint(t, time.Hour)
+		key := newRSAKey(t)
+		cfg := baseJWTBearerConfig(t, key, tokenURL)
+		cfg.Scopes = []string{"openid", "profile"}
+
+		_, err := core.NewJWTBearerAuthSource(context.Background(), cfg, core.TokenKindAccess)
+		require.NoError(t, err)
+
+		form := reqs.Last(t)
+		assert.Equal(t, "openid profile", form.Get("scope"))
+		_, claims := parseAssertion(t, form, &key.PublicKey, jwt.SigningMethodRS256)
+		assert.NotContains(t, claims, "scope")
+	})
+
+	t.Run("sends no scope without scopes", func(t *testing.T) {
+		t.Parallel()
+		tokenURL, reqs := testutil.TokenEndpoint(t, time.Hour)
+		cfg := baseJWTBearerConfig(t, newRSAKey(t), tokenURL)
+
+		_, err := core.NewJWTBearerAuthSource(context.Background(), cfg, core.TokenKindAccess)
+		require.NoError(t, err)
+
+		assert.False(t, reqs.Last(t).Has("scope"))
+	})
 }
 
 // The token keeps the response's other fields, such as id_token, as extra
 // fields.
 func TestJWTBearerConfig_TokenSource_KeepsIDToken(t *testing.T) {
 	t.Parallel()
-	endpoint := newJWTEndpoint(t, withEndpointIDToken(func(n int32) string { return fmt.Sprintf("id-%d", n) }))
-	cfg := baseJWTBearerConfig(t, newRSAKey(t), endpoint.URL)
+	tokenURL, _ := testutil.TokenEndpoint(t, time.Hour,
+		testutil.WithTokenIDToken(func(n int) string { return fmt.Sprintf("id-%d", n) }))
+	cfg := baseJWTBearerConfig(t, newRSAKey(t), tokenURL)
 
 	ts, err := cfg.TokenSource(context.Background())
 	require.NoError(t, err)
 	tok, err := ts.Token()
 	require.NoError(t, err)
 	assert.Equal(t, "id-1", tok.Extra("id_token"))
+}
+
+// With TokenKindID, NewJWTBearerAuthSource sends the ID token, caches it
+// until it nears its own exp rather than the access token's expiry, and
+// fails at construction when the token response carries no ID token.
+func TestNewJWTBearerAuthSource_IDToken(t *testing.T) {
+	t.Parallel()
+
+	// idTokens issues ID tokens that expire at exp and differ per fetch.
+	idTokens := func(t *testing.T, exp time.Time) func(n int) string {
+		t.Helper()
+		return func(n int) string {
+			return jwttest.Unsigned(t, map[string]any{"exp": exp.Unix(), "jti": strconv.Itoa(n)})
+		}
+	}
+
+	t.Run("sends the ID token and reuses it while it is valid", func(t *testing.T) {
+		t.Parallel()
+		issue := idTokens(t, time.Now().Add(time.Hour))
+		tokenURL, reqs := testutil.TokenEndpoint(t, time.Hour, testutil.WithTokenIDToken(issue))
+		cfg := baseJWTBearerConfig(t, newRSAKey(t), tokenURL)
+
+		as, err := core.NewJWTBearerAuthSource(context.Background(), cfg, core.TokenKindID)
+		require.NoError(t, err)
+		for range 2 {
+			_, value, err := as.Header(context.Background())
+			require.NoError(t, err)
+			assert.Equal(t, "Bearer "+issue(1), value)
+		}
+		assert.Equal(t, 1, reqs.Len())
+	})
+
+	t.Run("refreshes before the ID token expires, while the access token is valid", func(t *testing.T) {
+		t.Parallel()
+		// Expires in 8 s: inside the 10 s refresh window, outside the 5 s
+		// margin Header refuses. The access token stays valid for an hour.
+		issue := idTokens(t, time.Now().Add(8*time.Second))
+		tokenURL, reqs := testutil.TokenEndpoint(t, time.Hour, testutil.WithTokenIDToken(issue))
+		cfg := baseJWTBearerConfig(t, newRSAKey(t), tokenURL)
+
+		as, err := core.NewJWTBearerAuthSource(context.Background(), cfg, core.TokenKindID)
+		require.NoError(t, err)
+		before := reqs.Len()
+
+		_, value, err := as.Header(context.Background())
+		require.NoError(t, err)
+		n := reqs.Len()
+		assert.Greater(t, n, before, "the cache must fetch again before the ID token expires")
+		assert.Equal(t, "Bearer "+issue(n), value)
+	})
+
+	t.Run("fails at construction without an ID token", func(t *testing.T) {
+		t.Parallel()
+		tokenURL, reqs := testutil.TokenEndpoint(t, time.Hour)
+		cfg := baseJWTBearerConfig(t, newRSAKey(t), tokenURL)
+
+		_, err := core.NewJWTBearerAuthSource(context.Background(), cfg, core.TokenKindID)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "no id_token")
+		assert.Equal(t, 1, reqs.Len())
+	})
+
+	t.Run("fails at construction on an ID token that is no JWT", func(t *testing.T) {
+		t.Parallel()
+		tokenURL, _ := testutil.TokenEndpoint(t, time.Hour,
+			testutil.WithTokenIDToken(func(int) string { return "opaque" }))
+		cfg := baseJWTBearerConfig(t, newRSAKey(t), tokenURL)
+
+		_, err := core.NewJWTBearerAuthSource(context.Background(), cfg, core.TokenKindID)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "not a JWT")
+	})
 }
