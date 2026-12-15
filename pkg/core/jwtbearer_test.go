@@ -6,6 +6,7 @@ import (
 	"crypto/ed25519"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/rsa"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -538,5 +539,143 @@ func TestJWTBearerConfig_TokenSource_TokenResponseFormats(t *testing.T) {
 		require.NoError(t, err)
 		_, err = ts.Token()
 		require.ErrorContains(t, err, "token response")
+	})
+}
+
+// A resource indicator must be an absolute URI like WithResource demands, so
+// a malformed Resource fails TokenSource and NewJWTBearerAuthSource before
+// any request is sent, whichever constructor the caller uses.
+func TestJWTBearerConfig_ResourceIsValidated(t *testing.T) {
+	t.Parallel()
+	for name, resource := range map[string]string{
+		"relative":           "lakekeeper.example.com",
+		"fragment":           "https://lakekeeper.example.com/#a",
+		"user information":   "https://user:secret@lakekeeper.example.com",
+		"no host":            "https://",
+		"only a scheme":      "urn:",
+		"not a parsable URI": "http://[::1",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			tokenURL, reqs := testutil.TokenEndpoint(t, time.Hour)
+			cfg := baseJWTBearerConfig(t, newRSAKey(t), tokenURL)
+			cfg.Resource = resource
+
+			_, err := cfg.TokenSource(context.Background())
+			require.ErrorContains(t, err, "Resource")
+			assert.NotContains(t, err.Error(), "secret")
+			_, err = core.NewJWTBearerAuthSource(context.Background(), cfg, core.TokenKindAccess)
+			require.ErrorContains(t, err, "Resource")
+			assert.Zero(t, reqs.Len())
+		})
+	}
+
+	t.Run("valid resources are sent", func(t *testing.T) {
+		t.Parallel()
+		for _, resource := range []string{"http://localhost:8181", "urn:lakekeeper:prod"} {
+			tokenURL, reqs := testutil.TokenEndpoint(t, time.Hour)
+			cfg := baseJWTBearerConfig(t, newRSAKey(t), tokenURL)
+			cfg.Resource = resource
+
+			form, _ := signedIn(t, cfg, reqs)
+			assert.Equal(t, []string{resource}, form["resource"])
+		}
+	})
+}
+
+func TestValidateResource(t *testing.T) {
+	t.Parallel()
+	assert.NoError(t, core.ValidateResource("https://lakekeeper.example.com"))
+	assert.NoError(t, core.ValidateResource("urn:lakekeeper:prod"))
+	err := core.ValidateResource("https://user:secret@lakekeeper.example.com")
+	require.ErrorContains(t, err, "must be an absolute URI")
+	assert.NotContains(t, err.Error(), "secret")
+}
+
+// The token source works on a deep copy of the config, taken when it is
+// built: changing Scopes or ExtraClaims afterwards, at any depth and in any
+// slice or map type, changes no later token request.
+func TestJWTBearerConfig_SnapshotsTheConfig(t *testing.T) {
+	t.Parallel()
+
+	type changeable struct {
+		cfg    *core.JWTBearerConfig
+		change func()
+	}
+	newConfig := func(t *testing.T, tokenURL string) changeable {
+		t.Helper()
+		nested := map[string]any{"k": "v", "list": []string{"x"}}
+		list := []any{"a", map[string]string{"m": "n"}}
+		strs := []string{"x"}
+		ints := []int{1, 2}
+		byName := map[string]string{"role": "admin"}
+		counts := map[string][]int{"n": {1}}
+		cfg := baseJWTBearerConfig(t, newRSAKey(t), tokenURL)
+		cfg.Scopes = []string{"openid", "profile"}
+		cfg.ExtraClaims = map[string]any{
+			"tenant": "t1", "nested": nested, "list": list, "strs": strs,
+			"ints": ints, "byName": byName, "counts": counts,
+		}
+		return changeable{cfg, func() {
+			cfg.Scopes[0] = "changed"
+			cfg.ExtraClaims["tenant"] = "changed"
+			cfg.ExtraClaims["added"] = true
+			nested["k"] = "changed"
+			nested["list"].([]string)[0] = "changed"
+			list[0] = "changed"
+			list[1].(map[string]string)["m"] = "changed"
+			strs[0] = "changed"
+			ints[0] = 99
+			byName["role"] = "changed"
+			counts["n"][0] = 99
+		}}
+	}
+	wantClaims := map[string]any{
+		"tenant": "t1",
+		"nested": map[string]any{"k": "v", "list": []any{"x"}},
+		"list":   []any{"a", map[string]any{"m": "n"}},
+		"strs":   []any{"x"},
+		"ints":   []any{float64(1), float64(2)},
+		"byName": map[string]any{"role": "admin"},
+		"counts": map[string]any{"n": []any{float64(1)}},
+	}
+	check := func(t *testing.T, reqs *testutil.TokenRequests, key *rsa.PrivateKey) {
+		t.Helper()
+		forms := reqs.All()
+		require.GreaterOrEqual(t, len(forms), 2)
+		for i, form := range forms {
+			assert.Equal(t, "openid profile", form.Get("scope"), "token request %d", i+1)
+			_, claims := parseAssertion(t, form, &key.PublicKey, jwt.SigningMethodRS256)
+			for name, want := range wantClaims {
+				assert.Equal(t, want, claims[name], "claim %s of token request %d", name, i+1)
+			}
+			assert.NotContains(t, claims, "added", "token request %d", i+1)
+		}
+	}
+
+	t.Run("TokenSource", func(t *testing.T) {
+		t.Parallel()
+		tokenURL, reqs := testutil.TokenEndpoint(t, time.Second)
+		c := newConfig(t, tokenURL)
+		ts, err := c.cfg.TokenSource(context.Background())
+		require.NoError(t, err)
+		c.change()
+		for range 2 {
+			_, err = ts.Token()
+			require.NoError(t, err)
+		}
+		check(t, reqs, newRSAKey(t))
+	})
+
+	t.Run("NewJWTBearerAuthSource", func(t *testing.T) {
+		t.Parallel()
+		tokenURL, reqs := testutil.TokenEndpoint(t, time.Second)
+		c := newConfig(t, tokenURL)
+		as, err := core.NewJWTBearerAuthSource(context.Background(), c.cfg, core.TokenKindAccess)
+		require.NoError(t, err)
+		c.change()
+		_, _, err = as.Header(context.Background())
+		require.NoError(t, err)
+		check(t, reqs, newRSAKey(t))
 	})
 }

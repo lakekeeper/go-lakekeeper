@@ -2,15 +2,13 @@ package client
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
-	"net/url"
-	"strings"
 	"time"
 
 	"github.com/hashicorp/go-retryablehttp"
 
 	managementv1 "github.com/lakekeeper/go-lakekeeper/pkg/apis/management/v1"
+	"github.com/lakekeeper/go-lakekeeper/pkg/core"
 )
 
 // Option customises a Client at construction time. Options apply in order,
@@ -81,49 +79,13 @@ func WithUserAgent(userAgent string) Option {
 func WithResource(resource string) Option {
 	return func(s *settings) error {
 		if resource != "" {
-			if err := validateResource(resource); err != nil {
+			if err := core.ValidateResource(resource); err != nil {
 				return err
 			}
 		}
 		s.resource = resource
 		return nil
 	}
-}
-
-// validateResource returns an error unless resource is an absolute URI
-// without a fragment or user information, with something after the scheme
-// and, for http and https, with a host. The error never shows a password.
-func validateResource(resource string) error {
-	invalid := func(shown string) error {
-		return fmt.Errorf("resource %q must be an absolute URI without a fragment or user information, "+
-			"with a host for http and https (RFC 8707)", shown)
-	}
-	u, err := url.Parse(resource)
-	if err != nil {
-		// url.Parse's error quotes the input, which may hold a password, so
-		// it is not wrapped.
-		return invalid("<unparsable>")
-	}
-	if u.User != nil {
-		return invalid(u.Redacted())
-	}
-	if !u.IsAbs() {
-		return invalid(resource)
-	}
-	// A "#" can only start a fragment; url.Parse drops an empty one.
-	if strings.Contains(resource, "#") {
-		return invalid(resource)
-	}
-	// IsAbs only needs a scheme, so "urn:" and "x:" would pass.
-	if u.Opaque == "" && u.Host == "" && u.Path == "" && u.RawQuery == "" {
-		return invalid(resource)
-	}
-	// url.Parse lowercases the scheme. Hostname drops the port, so
-	// "https://:8443" has no host either.
-	if (u.Scheme == "http" || u.Scheme == "https") && u.Hostname() == "" {
-		return invalid(resource)
-	}
-	return nil
 }
 
 // WithHTTPClient supplies the HTTP client whose settings the SDK builds on.

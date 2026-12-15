@@ -3,7 +3,6 @@ package client
 import (
 	"context"
 	"errors"
-	"slices"
 
 	"github.com/lakekeeper/go-lakekeeper/pkg/core"
 )
@@ -34,57 +33,15 @@ func NewWithJWTBearer(ctx context.Context, baseURL string, cfg *core.JWTBearerCo
 	if err != nil {
 		return nil, err
 	}
-	copied := cloneJWTBearerConfig(cfg)
+	// Only Resource changes here: core.NewJWTBearerAuthSource copies the
+	// config deeply and validates it, the Resource included.
+	copied := *cfg
 	if settings.resource != "" {
 		copied.Resource = settings.resource
-	} else if copied.Resource != "" {
-		// WithResource validates its value; do the same for the config's, so
-		// that both fail alike.
-		if err := validateResource(copied.Resource); err != nil {
-			return nil, err
-		}
 	}
-	as, err := core.NewJWTBearerAuthSource(withTokenHTTPClient(ctx, settings), copied, core.TokenKindAccess)
+	as, err := core.NewJWTBearerAuthSource(withTokenHTTPClient(ctx, settings), &copied, core.TokenKindAccess)
 	if err != nil {
 		return nil, err
 	}
 	return newClient(ctx, root, as, settings)
-}
-
-// cloneJWTBearerConfig copies cfg deeply, so that no slice or map is shared
-// with it. The key is a signer and stays shared.
-func cloneJWTBearerConfig(cfg *core.JWTBearerConfig) *core.JWTBearerConfig {
-	copied := *cfg
-	copied.Scopes = slices.Clone(cfg.Scopes)
-	if cfg.ExtraClaims != nil {
-		copied.ExtraClaims = cloneClaims(cfg.ExtraClaims)
-	}
-	return &copied
-}
-
-// cloneClaims copies a claims map, and the maps and slices it holds, which
-// is what a JSON claim value can be.
-func cloneClaims(m map[string]any) map[string]any {
-	out := make(map[string]any, len(m))
-	for k, v := range m {
-		out[k] = cloneClaimValue(v)
-	}
-	return out
-}
-
-func cloneClaimValue(v any) any {
-	switch v := v.(type) {
-	case map[string]any:
-		return cloneClaims(v)
-	case []any:
-		out := make([]any, len(v))
-		for i, e := range v {
-			out[i] = cloneClaimValue(e)
-		}
-		return out
-	case []string:
-		return slices.Clone(v)
-	default:
-		return v
-	}
 }

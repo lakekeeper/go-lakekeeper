@@ -300,39 +300,3 @@ func TestNewWithJWTBearer_LaterConfigChangesHaveNoEffect(t *testing.T) {
 		assert.Equal(t, "secret", form.Get("client_secret"), "token request %d", i+1)
 	}
 }
-
-// The copy shares no slice or map with the caller's config.
-func TestCloneJWTBearerConfig_SharesNothingWithTheOriginal(t *testing.T) {
-	t.Parallel()
-	nested := map[string]any{"k": "v"}
-	list := []any{"a"}
-	strs := []string{"x"}
-	cfg := &core.JWTBearerConfig{
-		Key:         testKey(),
-		Scopes:      []string{"openid", "profile"},
-		ExtraClaims: map[string]any{"tenant": "t1", "nested": nested, "list": list, "strs": strs},
-	}
-
-	got := client.CloneJWTBearerConfig(cfg)
-	cfg.Scopes[0] = "changed"
-	cfg.ExtraClaims["tenant"] = "changed"
-	nested["k"] = "changed"
-	list[0] = "changed"
-	strs[0] = "changed"
-
-	assert.Equal(t, []string{"openid", "profile"}, got.Scopes)
-	assert.Equal(t, map[string]any{
-		"tenant": "t1",
-		"nested": map[string]any{"k": "v"},
-		"list":   []any{"a"},
-		"strs":   []string{"x"},
-	}, got.ExtraClaims)
-	assert.Same(t, cfg.Key, got.Key, "the signer is shared")
-}
-
-func TestCloneJWTBearerConfig_KeepsNilCollectionsNil(t *testing.T) {
-	t.Parallel()
-	got := client.CloneJWTBearerConfig(&core.JWTBearerConfig{})
-	assert.Nil(t, got.Scopes)
-	assert.Nil(t, got.ExtraClaims)
-}

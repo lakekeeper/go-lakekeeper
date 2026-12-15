@@ -10,6 +10,7 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -92,9 +93,9 @@ type JWTBearerConfig struct {
 // configuration error is returned here; TokenSource fetches nothing itself.
 //
 // The token source caches the token and, before it expires, signs a new
-// assertion and fetches a new token. It works on a copy of c, so later
-// changes to c have no effect on it; the slices and maps in c are shared,
-// not copied.
+// assertion and fetches a new token. It works on a deep copy of c, so later
+// changes to c, to its Scopes or to its ExtraClaims have no effect on it; the
+// signer in Key is shared.
 //
 // Every fetch has a timeout, as with NewClientCredentialsAuthSource: an
 // *http.Client set in ctx with the oauth2.HTTPClient key is used unchanged
@@ -171,6 +172,11 @@ func (c *JWTBearerConfig) validate() error {
 	} else if u, err := url.Parse(c.TokenURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		errs = append(errs, fmt.Errorf("JWTBearerConfig: TokenURL %q is not an absolute http or https URL", c.TokenURL))
 	}
+	if c.Resource != "" {
+		if err := ValidateResource(c.Resource); err != nil {
+			errs = append(errs, fmt.Errorf("JWTBearerConfig: Resource: %w", err))
+		}
+	}
 	if c.Key != nil {
 		if err := c.validateAlgorithm(); err != nil {
 			errs = append(errs, err)
@@ -182,14 +188,38 @@ func (c *JWTBearerConfig) validate() error {
 	return errors.Join(errs...)
 }
 
-// newFetch checks c and returns a fetch on a copy of c whose context keeps
-// ctx's values, with a token fetch timeout, but not its cancellation.
+// newFetch checks c and returns a fetch on a deep copy of c whose context
+// keeps ctx's values, with a token fetch timeout, but not its cancellation.
 func (c *JWTBearerConfig) newFetch(ctx context.Context) (jwtBearerFetch, error) {
 	if err := c.validate(); err != nil {
 		return jwtBearerFetch{}, err
 	}
-	cfg := *c
-	return jwtBearerFetch{ctx: context.WithoutCancel(withTokenFetchTimeout(ctx)), cfg: &cfg}, nil
+	cfg, err := c.snapshot()
+	if err != nil {
+		return jwtBearerFetch{}, err
+	}
+	return jwtBearerFetch{ctx: context.WithoutCancel(withTokenFetchTimeout(ctx)), cfg: cfg}, nil
+}
+
+// snapshot returns a copy of c that shares no slice or map with it, so that
+// later changes to c reach no token request. The signer in Key stays shared.
+// An extra claim is only ever encoded as JSON, so each value is kept as its
+// JSON encoding: that copies a value of any map or slice type, however
+// deeply nested.
+func (c *JWTBearerConfig) snapshot() (*JWTBearerConfig, error) {
+	cp := *c
+	cp.Scopes = slices.Clone(c.Scopes)
+	if c.ExtraClaims != nil {
+		cp.ExtraClaims = make(map[string]any, len(c.ExtraClaims))
+		for name, value := range c.ExtraClaims {
+			encoded, err := json.Marshal(value)
+			if err != nil {
+				return nil, fmt.Errorf("JWTBearerConfig: ExtraClaims %q: %w", name, err)
+			}
+			cp.ExtraClaims[name] = json.RawMessage(encoded)
+		}
+	}
+	return &cp, nil
 }
 
 // jwtBearerFetch signs a new assertion and fetches a new token on every
