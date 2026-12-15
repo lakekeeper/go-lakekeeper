@@ -109,9 +109,12 @@ wh, err := c.Warehouses.Create(ctx, req, lakekeeper.WithProject(projectID))
 
 What it re-exports:
 - `Client`, `Option`, every constructor and client option from
-  [`pkg/client`](#pkgclient), `APIError` and `WrapAPIError`, plus two
-  convenience constructors of its own (`NewOAuthClientCredentials`,
-  `NewK8sServiceAccount`).
+  [`pkg/client`](#pkgclient) except `NewWithJWTBearer`, `APIError` and
+  `WrapAPIError`, plus two convenience constructors of its own
+  (`NewOAuthClientCredentials`, `NewK8sServiceAccount`). `NewWithJWTBearer` is
+  the one exception: with this many inputs a positional umbrella constructor
+  adds nothing over filling a `core.JWTBearerConfig`, so call
+  `client.NewWithJWTBearer` directly.
 - `CallOption`, `WithProject`, `WithBreakGlass`, and the façade `…Options`
   types (`ListWarehousesOptions`, `PredefinedPoliciesOptions`, …).
 - `Capabilities`, `Edition`, `AuthzBackend`, `Queue`, `ErrUnsupported`,
@@ -769,7 +772,9 @@ sends.
 | `(*core.JWTBearerConfig).TokenSource(ctx)` | A plain `oauth2.TokenSource` that fetches nothing until used; the entry point for chaining the grant into a later flow such as token exchange |
 | `core.ParsePrivateKeyPEM(pemData)` | A `crypto.Signer` from PKCS#1, SEC 1 or PKCS#8 PEM text; `Key` also takes any other `crypto.Signer`, such as a KMS key |
 
-The umbrella package has no constructor for it.
+The umbrella package has no constructor for it: its many inputs are
+already named in `core.JWTBearerConfig`, so a positional constructor would add
+nothing.
 
 #### Choosing an `AuthSource`
 
@@ -793,6 +798,7 @@ The umbrella package has no constructor for it.
 | `JWTAlgorithm`, `JWTAlgRS256` … `JWTAlgES512` | The nine signing algorithms of `JWTBearerConfig.Algorithm` |
 | `NewJWTBearerAuthSource(ctx, cfg, kind)` | Builds a JWT bearer `TokenSourceAuthSource` that sends the token `kind` selects, and fetches its first token. With `TokenKindID`, it refreshes before the ID token's `exp` too |
 | `ParsePrivateKeyPEM(pemData)` | Turns PKCS#1, SEC 1 or PKCS#8 PEM text of an RSA or EC key into a `crypto.Signer` for `JWTBearerConfig.Key` |
+| `ValidateResource(resource)` | Checks a resource indicator the way `client.WithResource` and `JWTBearerConfig.Resource` need it: an absolute URI without a fragment or user information, with a host for `http` and `https` |
 | `ReuseIDTokenSource(fetch)` | Caches the tokens of an uncached `oauth2.TokenSource`, like `oauth2.ReuseTokenSource`, and refreshes before the ID token's `exp` as well as before the access token's expiry |
 | `RequestOptionFunc`, `WithHeader`, `WithHeaders`, `WithContext`, `WithQueryParams` | Per-request modifiers |
 | `Ptr[T any](v T) *T` | Convenience helper for taking the address of a literal — useful when calling generated setters that expect `*T` |
@@ -1041,11 +1047,13 @@ for use outside tests.
 | `Respond(t, mux, pattern, status, body)` | Registers a canned response and returns a `*RequestLog` |
 | `RequestLog.Last(t)` / `Len()` | The recorded requests as `CapturedRequest` (method, path, query, header, body) |
 | `FailingTokenEndpoint(t, status)` | Starts an OAuth 2.0 token endpoint that fails every request with `status` (4xx or 5xx), with the OAuth error that status carries; returns its URL |
-| `TokenEndpoint(t, lifetime)` | Starts an OAuth 2.0 token endpoint that grants every request with a new Bearer token (`token-1`, `token-2`, …) valid for `lifetime`; returns its URL and a `*TokenRequests`. A lifetime under 10 seconds makes every use fetch a new token |
+| `TokenEndpoint(t, lifetime, opts...)` | Starts an OAuth 2.0 token endpoint that grants every request with a new Bearer token (`token-1`, `token-2`, …) valid for `lifetime`; returns its URL and a `*TokenRequests`. A lifetime under 10 seconds makes every use fetch a new token. `WithTokenRefreshToken(rt)` adds a refresh token to every response, `WithTokenIDToken(f)` an `id_token` that `f(n)` returns for the n-th request |
 | `TokenRequests.Last(t)` / `All()` / `Len()` | The form values (`url.Values`) of the token requests received |
+| `TokenRequests.LastHeader(t)` / `Headers()` | The headers of the token requests received, for checking `Authorization` |
 
-Façade tests live in `package client_test` (an internal test importing
-`testutil` would be an import cycle).
+Façade tests live in `package client_test`, and tests in `pkg/core` that use
+`testutil` in `package core_test` (an internal test importing `testutil`
+would be an import cycle).
 
 `pkg/testutil/jwttest` builds unsigned JWTs (`jwttest.Unsigned(t, claims)`)
 for tests that read ID token claims, and reads a token's `aud` claim

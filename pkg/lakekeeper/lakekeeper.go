@@ -19,7 +19,9 @@
 //     NewWithClientCredentials) and client Options (WithResource,
 //     WithHTTPClient, …), APIError and WrapAPIError from pkg/client, plus two
 //     convenience constructors of its own (NewOAuthClientCredentials,
-//     NewK8sServiceAccount)
+//     NewK8sServiceAccount). client.NewWithJWTBearer is the exception: with
+//     its many inputs a positional constructor adds nothing over filling a
+//     core.JWTBearerConfig, so call it from pkg/client
 //   - CallOption, WithProject and WithBreakGlass, and every façade
 //     …Options type (e.g. ListWarehousesOptions, ListRolesOptions,
 //     GetServerAccessOptions, PredefinedPoliciesOptions)
