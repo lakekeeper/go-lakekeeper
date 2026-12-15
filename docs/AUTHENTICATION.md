@@ -62,8 +62,8 @@ Request Lifecycle, and these:
   first token, so a wrong token URL or wrong credentials fail at
   construction, then runs the same steps as `NewWithAuthSource`.
 - **`NewWithJWTBearer`**: `client.NewWithJWTBearer`, the constructor for the
-  JWT bearer login. Only application code reaches it: `lkctl` has no mode
-  for it and the umbrella package has no constructor. Like
+  JWT bearer login, re-exported as `lakekeeper.NewWithJWTBearer`. Only
+  application code reaches it: `lkctl` has no mode for it. Like
   `NewWithClientCredentials`, it fetches the first token, so a wrong token
   URL or a rejected assertion fail at construction, then runs the same
   steps as `NewWithAuthSource`.

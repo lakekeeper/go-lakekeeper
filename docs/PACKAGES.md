@@ -109,12 +109,9 @@ wh, err := c.Warehouses.Create(ctx, req, lakekeeper.WithProject(projectID))
 
 What it re-exports:
 - `Client`, `Option`, every constructor and client option from
-  [`pkg/client`](#pkgclient) except `NewWithJWTBearer`, `APIError` and
-  `WrapAPIError`, plus two convenience constructors of its own
-  (`NewOAuthClientCredentials`, `NewK8sServiceAccount`). `NewWithJWTBearer` is
-  the one exception: with this many inputs a positional umbrella constructor
-  adds nothing over filling a `core.JWTBearerConfig`, so call
-  `client.NewWithJWTBearer` directly.
+  [`pkg/client`](#pkgclient), `APIError` and `WrapAPIError`, plus two
+  convenience constructors of its own (`NewOAuthClientCredentials`,
+  `NewK8sServiceAccount`).
 - `CallOption`, `WithProject`, `WithBreakGlass`, and the façade `…Options`
   types (`ListWarehousesOptions`, `PredefinedPoliciesOptions`, …).
 - `Capabilities`, `Edition`, `AuthzBackend`, `Queue`, `ErrUnsupported`,
@@ -772,9 +769,8 @@ sends.
 | `(*core.JWTBearerConfig).TokenSource(ctx)` | A plain `oauth2.TokenSource` that fetches nothing until used; the entry point for chaining the grant into a later flow such as token exchange |
 | `core.ParsePrivateKeyPEM(pemData)` | A `crypto.Signer` from PKCS#1, SEC 1 or PKCS#8 PEM text; `Key` also takes any other `crypto.Signer`, such as a KMS key |
 
-The umbrella package has no constructor for it: its many inputs are
-already named in `core.JWTBearerConfig`, so a positional constructor would add
-nothing.
+The umbrella package re-exports the constructor as
+`lakekeeper.NewWithJWTBearer`.
 
 #### Choosing an `AuthSource`
 
@@ -782,7 +778,7 @@ nothing.
 |---|---|
 | Production service with an OIDC IdP (Keycloak, Dex, …) | `TokenSourceAuthSource` (or `lakekeeper.NewOAuthClientCredentials`) |
 | Short-lived script or manual testing | `AccessTokenAuthSource` (or `lakekeeper.New`) |
-| Service account that holds a private key, not a client secret | `TokenSourceAuthSource` from `core.NewJWTBearerAuthSource` (or `client.NewWithJWTBearer`) |
+| Service account that holds a private key, not a client secret | `TokenSourceAuthSource` from `core.NewJWTBearerAuthSource` (or `lakekeeper.NewWithJWTBearer`) |
 | Workload running inside Kubernetes | `K8sServiceAccountAuthSource` (or `lakekeeper.NewK8sServiceAccount`) |
 | Custom token logic (refresh token, device flow, …) | Build an `oauth2.TokenSource` and wrap it in `TokenSourceAuthSource`, or implement `AuthSource` directly |
 
