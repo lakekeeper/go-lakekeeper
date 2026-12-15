@@ -16,20 +16,23 @@ abstraction both surfaces consume. `lkctl` selects an implementation from
 `--auth-mode`; the SDK accepts one directly via
 `client.NewWithAuthSource`. Three implementations ship in `pkg/core`:
 `TokenSourceAuthSource`, `AccessTokenAuthSource`,
-`K8sServiceAccountAuthSource`. `Init` checks each one at
+`K8sServiceAccountAuthSource`. Two logins use `TokenSourceAuthSource`, with
+different token sources: OAuth2 client credentials, and the JWT bearer
+login of a service account with a private key. `Init` checks each one at
 `client.NewWithAuthSource`, so an empty access token or an unreadable
 service-account token surfaces there rather than at the first request.
 `TokenSourceAuthSource.Init` does not fetch a token, so an interactive
 source does not start a login just because a client is created;
 `lkctl` and `client.NewWithClientCredentials` (behind
 `lakekeeper.NewOAuthClientCredentials`) fetch the first token through
-`core.NewClientCredentialsAuthSource`, so a misconfigured token URL still
-fails at construction.
+`core.NewClientCredentialsAuthSource`, and `client.NewWithJWTBearer` through
+`core.NewJWTBearerAuthSource`, so a misconfigured token URL still fails at
+construction.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="diagrams/authentication-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="diagrams/authentication-light.svg">
-  <img alt="Authentication: lkctl picks an auth source by --auth-mode, the umbrella constructors pick one by constructor, and application code can pass any AuthSource; in OAuth2 mode lkctl and the umbrella constructor go through NewWithClientCredentials, which fetches the first token from the identity provider, sending the resource indicator when one is set, and shares the remaining construction steps with NewWithAuthSource; the other paths reach NewWithAuthSource, which applies the options and calls Init once on the OAuth2 client credentials, static access token or Kubernetes service account source, checking only that the OAuth2 token source is set; AuthRoundTripper calls Header on the auth source for every request, the OAuth2 source requesting a new token from the identity provider when none is cached, and sends the Authorization header to the Lakekeeper server; if WithInitialBootstrap is set, construction calls Server.Info and then Bootstrap" src="diagrams/authentication-light.svg">
+  <img alt="Authentication: lkctl picks an auth source by --auth-mode, the umbrella constructors pick one by constructor, and application code can pass any AuthSource or build a JWT bearer config for NewWithJWTBearer; in OAuth2 mode lkctl and the umbrella constructor go through NewWithClientCredentials, which fetches the first token from the identity provider, sending the resource indicator when one is set, and shares the remaining construction steps with NewWithAuthSource; NewWithJWTBearer does the same for a service account's private key, through the JWT bearer source, which signs an assertion for the identity provider and sends the resource indicator when one is set; the other paths reach NewWithAuthSource, which applies the options and calls Init once on the OAuth2 client credentials, JWT bearer, static access token or Kubernetes service account source, checking only that the OAuth2 and JWT bearer token source is set; AuthRoundTripper calls Header on the auth source for every request, the OAuth2 and JWT bearer sources requesting a new token from the identity provider when none is cached, and sends the Authorization header to the Lakekeeper server; if WithInitialBootstrap is set, construction calls Server.Info and then Bootstrap" src="diagrams/authentication-light.svg">
 </picture>
 
 Explorable version: [`diagrams/authentication.html`](diagrams/authentication.html)
@@ -58,9 +61,21 @@ Request Lifecycle, and these:
   mode and `lakekeeper.NewOAuthClientCredentials` end in it. It fetches the
   first token, so a wrong token URL or wrong credentials fail at
   construction, then runs the same steps as `NewWithAuthSource`.
+- **`NewWithJWTBearer`**: `client.NewWithJWTBearer`, the constructor for the
+  JWT bearer login. Only application code reaches it: `lkctl` has no mode
+  for it and the umbrella package has no constructor. Like
+  `NewWithClientCredentials`, it fetches the first token, so a wrong token
+  URL or a rejected assertion fail at construction, then runs the same
+  steps as `NewWithAuthSource`.
 - **`NewWithAuthSource`**: `client.NewWithAuthSource`, the constructor the
   other paths end in. It applies the options, calls `Init`, wires
   `AuthRoundTripper` and, if asked, runs the bootstrap.
+- **Service account**: an identity at an identity provider that a program,
+  not a person, logs in as. The JWT bearer login is for one that holds a
+  private key instead of a client secret.
+- **Assertion**: the short-lived signed JWT that a service account trades
+  for a token at the token endpoint (RFC 7523). The SDK signs a new one
+  whenever the token expires.
 - **Resource indicator**: the optional `resource` parameter (RFC 8707) on
   every token request, set with `--resource` in `lkctl` or `WithResource`
   in the SDK. Its value is the Lakekeeper server URL, or a token audience
@@ -70,9 +85,9 @@ Request Lifecycle, and these:
   an OAuth2 token.
 - **`Header`**: the auth source's method that returns the `Authorization`
   header. `AuthRoundTripper` calls it on every request, retries included.
-- **OAuth2 client credentials**, **static access token** and **Kubernetes
-  service account**: the three auth sources, described in the sections
-  below.
+- **OAuth2 client credentials**, **JWT bearer**, **static access token** and
+  **Kubernetes service account**: the four logins, described in the sections
+  below. The first two are `TokenSourceAuthSource`s.
 - **`WithInitialBootstrap`**: the client option that bootstraps the server
   during construction; see [Bootstrap](#bootstrap).
 
@@ -102,6 +117,7 @@ c, err := lakekeeper.New(ctx, baseURL, token)
 | Production service with an OIDC IdP (Keycloak, Dex, …) | `oauth2` |
 | Short-lived script, CI job, manual testing | `token` |
 | Workload running inside a Kubernetes pod | `k8s` |
+| Service account that holds a private key, not a client secret | JWT bearer (SDK only) |
 | Custom token logic (refresh token, device flow, …) | wrap an `oauth2.TokenSource` in `TokenSourceAuthSource`, or implement `AuthSource` directly (SDK only) |
 
 The remaining sections show each flow on the CLI and the SDK side by side.
@@ -233,6 +249,8 @@ For client credentials, pass `core.TokenKindID` to
 refreshes before the ID token expires, and fails at construction when the
 response has no ID token. See
 [PACKAGES.md](PACKAGES.md#tokensourceauthsource--oauth-2-token-sources).
+For the JWT bearer login, see
+[Sending the ID token](#sending-the-id-token).
 
 **Timeouts for the token endpoint.** A request that needs a new token
 waits for the fetch only until its own context is done, then fails with
@@ -342,6 +360,176 @@ import (
 
 as := &core.K8sServiceAccountAuthSource{}  // default path
 c, err := client.NewWithAuthSource(ctx, baseURL, as)
+```
+
+## JWT bearer (service account with a private key)
+
+For a program that runs as a **service account** that holds a private key
+instead of a client secret. The program signs an **assertion** with the key
+and trades it for a token at the identity provider's token endpoint: the
+OAuth 2.0 JWT bearer grant (RFC 7523, section 2.1). The SDK signs a new
+assertion whenever the token expires. This login is SDK only: `lkctl` has
+no auth mode for it.
+
+`core.JWTBearerConfig` ([`pkg/core/jwtbearer.go`](../pkg/core/jwtbearer.go))
+holds the inputs. Your identity provider's documentation for its JWT bearer
+grant says which value it expects for each one.
+
+**Required inputs.** A missing one fails at construction.
+
+| Field | Fill it with |
+|---|---|
+| `Key` | The private key, as a `crypto.Signer` (see [Loading the key](#loading-the-key)) |
+| `Issuer` | The assertion's `iss` claim: who issued the assertion, as the identity provider knows the owner of the key |
+| `Subject` | The assertion's `sub` claim: the service account's identifier at the identity provider |
+| `Audience` | The assertion's `aud` claim, a single value: what the identity provider expects there, often its issuer URL or its token URL. The SDK never defaults it to `TokenURL` |
+| `TokenURL` | The identity provider's token endpoint |
+
+**Optional inputs.**
+
+| Field | Effect |
+|---|---|
+| `KeyID` | Sent as the `kid` header, so an identity provider that holds several public keys finds the right one. Leave it empty for one that trusts a single fixed key |
+| `Algorithm` | The signing algorithm; empty follows the key (see [Algorithm](#algorithm)) |
+| `Lifetime` | How long an assertion is valid; default 5 minutes. Lower it to meet an identity provider's maximum. A negative value is an error |
+| `Scopes` | Sent as the `scope` parameter of the token request, never as a claim. For an identity provider that wants a `scope` claim in the assertion too, set `ExtraClaims["scope"]` yourself |
+| `ExtraClaims` | More claims for the assertion. A name the SDK sets itself (`iss`, `sub`, `aud`, `jti`, `iat`, `exp`) is an error, as is a value that cannot be encoded as JSON |
+| `Resource` | The [resource indicator](#oauth2-client-credentials) (RFC 8707) sent as the `resource` parameter of the token request. `client.WithResource` replaces it |
+| `ClientID`, `ClientSecret` | For an identity provider that also authenticates the client with this grant. They go in the form body (`client_id`, `client_secret`) and only when `ClientID` is set; without it the token request carries no client authentication at all |
+
+### Algorithm
+
+An empty `Algorithm` follows the key:
+
+| Key | Default |
+|---|---|
+| RSA | `RS256` |
+| EC on P-256 | `ES256` |
+| EC on P-384 | `ES384` |
+| EC on P-521 | `ES512` |
+
+Set `Algorithm` to one of `core.JWTAlgRS256`, `JWTAlgRS384`, `JWTAlgRS512`,
+`JWTAlgPS256`, `JWTAlgPS384`, `JWTAlgPS512`, `JWTAlgES256`, `JWTAlgES384`
+or `JWTAlgES512` when your identity provider requires a specific one. An
+algorithm that does not fit the key, such as `ES256` on an RSA key or on a
+P-384 key, fails at construction, before any request. The SDK signs with the
+standard library only, through the `crypto.Signer`.
+
+### Loading the key
+
+`core.ParsePrivateKeyPEM` turns PEM text into a `crypto.Signer`. It accepts
+an RSA key in PKCS#1 form (`RSA PRIVATE KEY`), an EC key in SEC 1 form
+(`EC PRIVATE KEY`) and an RSA or EC key in PKCS#8 form (`PRIVATE KEY`). EC
+keys must be on P-256, P-384 or P-521. Ed25519 keys and encrypted PEM are
+errors.
+
+`Key` takes any `crypto.Signer`, so a key held in a KMS or HSM works
+without ever entering the program's memory: the SDK needs only the signer's
+`Public` and `Sign` methods.
+
+### Example
+
+`client.NewWithJWTBearer` mirrors `client.NewWithClientCredentials`. It
+copies the config deeply (later changes to it have no effect), fetches the
+first token, so a wrong token URL or a rejected assertion fails at
+construction, and sends the access token.
+
+```go
+import (
+    "context"
+    "os"
+
+    "github.com/lakekeeper/go-lakekeeper/pkg/client"
+    "github.com/lakekeeper/go-lakekeeper/pkg/core"
+)
+
+pemData, err := os.ReadFile("service-account-key.pem")
+if err != nil {
+    return err
+}
+key, err := core.ParsePrivateKeyPEM(pemData)
+if err != nil {
+    return err
+}
+
+cfg := &core.JWTBearerConfig{
+    Key:      key,
+    Issuer:   "<issuer the identity provider trusts>",
+    Subject:  "<service account identifier>",
+    Audience: "<audience the identity provider expects>",
+    TokenURL: "https://idp.example.com/oauth2/token",
+    // Optional: KeyID, Algorithm, Lifetime, Scopes, ExtraClaims,
+    // Resource, ClientID and ClientSecret.
+}
+c, err := client.NewWithJWTBearer(ctx, baseURL, cfg,
+    client.WithResource("<server URL or token audience URN>"))
+```
+
+`WithResource` is optional. As with client credentials, it replaces the
+config's `Resource`, and a value that is not an absolute URI without a
+fragment or user information (with a host for `http` and `https`) fails
+construction. `New` and `NewWithAuthSource` still reject it.
+
+### What the SDK sends
+
+- **The assertion.** Its header has `alg`, `typ: JWT` and, when `KeyID` is
+  set, `kid`. Its claims are `iss`, `sub`, `aud`, a new unique `jti` for
+  every assertion (identity providers that reject replays accept every
+  login), `iat`, `exp` and your `ExtraClaims`. `iat` is 10 seconds in the
+  past, so an identity provider that allows no clock skew accepts a client
+  clock that runs a few seconds ahead. `exp` is `Lifetime` after `iat`.
+- **The token request.** A form POST to `TokenURL` with `grant_type`
+  `urn:ietf:params:oauth:grant-type:jwt-bearer` and the `assertion`, plus
+  `scope` when `Scopes` is set, `resource` when the resource indicator is
+  set, and client authentication when `ClientID` is set.
+- **Renewal.** The token is cached and renewed shortly before it expires,
+  with a new assertion each time. A refresh token in the response is
+  ignored. Concurrent requests share one fetch.
+- **Errors.** A token endpoint that answers 429 or 5xx is a transient
+  failure, retried like one for client credentials; other errors are not.
+- **Timeouts and HTTP client.** Every fetch has the 30 second default
+  timeout described under
+  [Timeouts for the token endpoint](#oauth2-client-credentials), and the
+  same rules: an `oauth2.HTTPClient` in the context wins, then the
+  `WithHTTPClient` client, so token requests take the same proxy and CA as
+  API calls.
+
+### Sending the ID token
+
+`NewWithJWTBearer` always sends the access token. To send the ID token, for
+an identity provider whose ID token is the one Lakekeeper accepts, build the
+auth source yourself with `core.TokenKindID` and add `openid` to `Scopes`:
+without it the response has no ID token and construction fails. It
+refreshes before the ID token expires, and the audience rules under
+[OAuth2 client credentials](#oauth2-client-credentials) apply to it.
+
+```go
+cfg.Scopes = []string{"openid"}
+as, err := core.NewJWTBearerAuthSource(ctx, cfg, core.TokenKindID)
+if err != nil {
+    return err
+}
+c, err := client.NewWithAuthSource(ctx, baseURL, as)
+```
+
+`NewJWTBearerAuthSource` fetches the first token, like
+`NewWithJWTBearer`. Its `ctx` bounds that fetch only.
+
+### Chaining into a later flow
+
+`(*core.JWTBearerConfig).TokenSource(ctx)` returns a plain
+`oauth2.TokenSource` for this grant. It checks the whole config and returns
+every configuration error right away, but it fetches nothing itself: a wrong
+token URL shows on the first `Token` call. It is the entry point for
+wrapping the grant in another flow, such as a later token exchange login, or
+for your own code.
+
+```go
+ts, err := cfg.TokenSource(context.WithoutCancel(ctx))
+if err != nil {
+    return err
+}
+tok, err := ts.Token()
 ```
 
 ## Bootstrap
