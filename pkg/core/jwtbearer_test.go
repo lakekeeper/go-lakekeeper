@@ -276,17 +276,6 @@ func TestNewJWTBearerAuthSource(t *testing.T) {
 		assert.Equal(t, "sa-1", claims["sub"])
 	})
 
-	t.Run("rejects TokenKindID", func(t *testing.T) {
-		t.Parallel()
-		endpoint := newJWTEndpoint(t)
-		cfg := baseJWTBearerConfig(t, newRSAKey(t), endpoint.URL)
-
-		_, err := NewJWTBearerAuthSource(context.Background(), cfg, TokenKindID)
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "TokenKindID")
-		assert.Empty(t, endpoint.Requests())
-	})
-
 	t.Run("rejects a token that is no Bearer token", func(t *testing.T) {
 		t.Parallel()
 		endpoint := newJWTEndpoint(t, withTokenType("DPoP"))

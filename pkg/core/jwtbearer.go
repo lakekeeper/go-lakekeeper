@@ -113,8 +113,10 @@ func (c *JWTBearerConfig) TokenSource(ctx context.Context) (oauth2.TokenSource, 
 // token, so a configuration error, a wrong token URL, a rejected assertion
 // or a response without the selected token fail here rather than on the
 // first request. The token source caches the token and, before it expires,
-// signs a new assertion and fetches a new token. Only TokenKindAccess is
-// supported.
+// signs a new assertion and fetches a new token; with TokenKindID, also
+// before the ID token expires, as ReuseIDTokenSource does, and the first
+// token's ID token is checked. TokenKindID needs the openid scope in
+// cfg.Scopes.
 //
 // ctx bounds the first fetch only. Later fetches use ctx's values, such as
 // an HTTP client set with the oauth2.HTTPClient key, but not its deadline or
@@ -125,9 +127,6 @@ func NewJWTBearerAuthSource(ctx context.Context, cfg *JWTBearerConfig, kind Toke
 	if cfg == nil {
 		return nil, errors.New("NewJWTBearerAuthSource: cfg is nil")
 	}
-	if kind == TokenKindID {
-		return nil, errors.New("NewJWTBearerAuthSource: TokenKindID is not supported yet; use TokenKindAccess")
-	}
 	ctx = withTokenFetchTimeout(ctx)
 	fetch, err := cfg.newFetch(ctx)
 	if err != nil {
@@ -137,7 +136,14 @@ func NewJWTBearerAuthSource(ctx context.Context, cfg *JWTBearerConfig, kind Toke
 	if err != nil {
 		return nil, fmt.Errorf("initial token fetch failed (check token URL, key and assertion claims): %w", err)
 	}
-	as := &TokenSourceAuthSource{TokenSource: oauth2.ReuseTokenSource(first, fetch), TokenKind: kind}
+	var src oauth2.TokenSource = fetch
+	if kind == TokenKindID {
+		if first, err = idTokenExpiryOf(first); err != nil {
+			return nil, fmt.Errorf("initial token: %w", err)
+		}
+		src = withIDTokenExpiry(src)
+	}
+	as := &TokenSourceAuthSource{TokenSource: oauth2.ReuseTokenSource(first, src), TokenKind: kind}
 	if _, err := as.selectToken(first); err != nil {
 		return nil, fmt.Errorf("initial token: %w", err)
 	}
