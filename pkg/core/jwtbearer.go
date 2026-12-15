@@ -57,7 +57,8 @@ type JWTBearerConfig struct {
 	KeyID string
 
 	// Algorithm is the signing algorithm. The zero value follows the key:
-	// RS256 for an RSA key.
+	// RS256 for an RSA key, ES256, ES384 or ES512 for an EC key on P-256,
+	// P-384 or P-521.
 	Algorithm JWTAlgorithm
 
 	// Lifetime is how long the assertion is valid, from its iat claim to
