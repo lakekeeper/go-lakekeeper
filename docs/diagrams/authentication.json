@@ -29,7 +29,7 @@
       "label": "lkctl",
       "sublabel": "--auth-mode oauth2 | token | k8s",
       "tag": "default oauth2",
-      "pos": [40, 200],
+      "pos": [40, 340],
       "size": [200, 64],
       "sources": [
         { "path": "cmd/lkctl/commands/root.go", "line": 50, "end_line": 67, "label": "--auth-mode and the oauth2 flags, --resource" },
@@ -42,7 +42,7 @@
       "type": "backend",
       "label": "Umbrella constructors",
       "sublabel": "pkg/lakekeeper",
-      "pos": [40, 340],
+      "pos": [40, 480],
       "size": [200, 64],
       "sources": [
         { "path": "pkg/lakekeeper/lakekeeper.go", "line": 70, "end_line": 78, "label": "NewOAuthClientCredentials delegates" },
@@ -55,10 +55,23 @@
       "type": "external",
       "label": "Application code",
       "sublabel": "builds its own AuthSource",
-      "pos": [40, 480],
+      "pos": [40, 200],
       "size": [200, 64],
       "sources": [
         { "path": "pkg/core/auth.go", "line": 38, "end_line": 49, "label": "AuthSource interface" }
+      ]
+    },
+    {
+      "id": "njb",
+      "type": "backend",
+      "label": "NewWithJWTBearer",
+      "sublabel": "pkg/client",
+      "tag": "first token · WithResource",
+      "pos": [380, 200],
+      "size": [200, 64],
+      "sources": [
+        { "path": "pkg/client/jwt_bearer.go", "line": 29, "end_line": 52, "label": "WithResource replaces the config's, first token" },
+        { "path": "pkg/client/jwt_bearer.go", "line": 56, "end_line": 63, "label": "deep copy of the config" }
       ]
     },
     {
@@ -67,7 +80,7 @@
       "label": "NewWithClientCredentials",
       "sublabel": "pkg/client",
       "tag": "first token · WithResource",
-      "pos": [380, 200],
+      "pos": [380, 340],
       "size": [200, 64],
       "sources": [
         { "path": "pkg/client/client.go", "line": 108, "end_line": 144, "label": "resource on token requests, first token" },
@@ -81,7 +94,7 @@
       "label": "NewWithAuthSource",
       "sublabel": "pkg/client",
       "tag": "options, then Init once",
-      "pos": [380, 340],
+      "pos": [380, 480],
       "size": [200, 64],
       "sources": [
         { "path": "pkg/client/client.go", "line": 79, "end_line": 106, "label": "New, NewWithAuthSource: options, no resource" },
@@ -103,12 +116,29 @@
       ]
     },
     {
+      "id": "jwt",
+      "type": "security",
+      "label": "JWT bearer",
+      "sublabel": "TokenSourceAuthSource",
+      "tag": "service account key · NewJWTBearerAuthSource",
+      "pos": [800, 200],
+      "size": [220, 64],
+      "sources": [
+        { "path": "pkg/core/jwtbearer.go", "line": 34, "end_line": 88, "label": "JWTBearerConfig: required and optional inputs" },
+        { "path": "pkg/core/jwtbearer.go", "line": 104, "end_line": 110, "label": "TokenSource: checks the config, fetches nothing" },
+        { "path": "pkg/core/jwtbearer.go", "line": 127, "end_line": 152, "label": "NewJWTBearerAuthSource: first token, TokenKind" },
+        { "path": "pkg/core/jwtbearer.go", "line": 207, "end_line": 229, "label": "signs a new assertion, token request" },
+        { "path": "pkg/core/jwtbearer_sign.go", "line": 56, "end_line": 85, "label": "algorithm follows the key" },
+        { "path": "pkg/core/pem.go", "line": 21, "end_line": 52, "label": "ParsePrivateKeyPEM" }
+      ]
+    },
+    {
       "id": "oauth",
       "type": "security",
       "label": "OAuth2 client credentials",
       "sublabel": "TokenSourceAuthSource",
       "tag": "oauth2 · NewOAuthClientCredentials",
-      "pos": [800, 200],
+      "pos": [800, 340],
       "size": [220, 64],
       "sources": [
         { "path": "pkg/core/auth.go", "line": 75, "end_line": 99, "label": "wraps an oauth2.TokenSource" },
@@ -122,7 +152,7 @@
       "label": "Static access token",
       "sublabel": "AccessTokenAuthSource",
       "tag": "token · New",
-      "pos": [800, 340],
+      "pos": [800, 480],
       "size": [220, 64],
       "sources": [
         { "path": "pkg/core/auth.go", "line": 112, "end_line": 114, "label": "fixed Token" },
@@ -136,7 +166,7 @@
       "label": "Kubernetes service account",
       "sublabel": "K8sServiceAccountAuthSource",
       "tag": "k8s · NewK8sServiceAccount",
-      "pos": [800, 480],
+      "pos": [800, 620],
       "size": [220, 64],
       "sources": [
         { "path": "pkg/core/auth.go", "line": 17, "end_line": 21, "label": "default token path" },
@@ -162,7 +192,7 @@
       "label": "WithInitialBootstrap",
       "sublabel": "optional, at construction",
       "tag": "skipped if bootstrapped",
-      "pos": [380, 640],
+      "pos": [380, 760],
       "size": [200, 64],
       "sources": [
         { "path": "pkg/client/client_options.go", "line": 222, "end_line": 232, "label": "no-op without terms" },
@@ -175,7 +205,7 @@
       "type": "cloud",
       "label": "Lakekeeper server",
       "sublabel": "Management API",
-      "pos": [1200, 640],
+      "pos": [1200, 760],
       "size": [180, 64],
       "sources": [
         { "path": "pkg/client/server.go", "line": 23, "end_line": 79, "label": "Info, Bootstrap, BootstrapIfNeeded" }
@@ -192,15 +222,37 @@
       "label": "NewOAuthClientCredentials",
       "fromSide": "left",
       "toSide": "top",
-      "via": [[20, 372], [20, 170], [480, 170]]
+      "via": [[20, 512], [20, 310], [480, 310]]
     },
     { "id": "umbrella-construct", "from": "umbrella", "to": "construct", "label": "by constructor", "variant": "emphasis" },
     { "id": "ncc-construct", "from": "ncc", "to": "construct", "label": "shares Init and wiring", "variant": "dashed" },
     { "id": "app-construct", "from": "app", "to": "construct", "label": "any AuthSource" },
+    { "id": "app-njb", "from": "app", "to": "njb", "label": "service account key" },
+    {
+      "id": "njb-construct",
+      "from": "njb",
+      "to": "construct",
+      "label": "shares Init and wiring",
+      "variant": "dashed",
+      "fromSide": "right",
+      "toSide": "right",
+      "via": [[630, 232], [630, 512]]
+    },
+    { "id": "njb-jwt", "from": "njb", "to": "jwt", "label": "first token + resource", "variant": "dashed" },
+    { "id": "init-jwt", "from": "construct", "to": "jwt", "label": "Init: token source set", "variant": "security" },
     { "id": "init-oauth", "from": "construct", "to": "oauth", "label": "Init: token source set", "variant": "security" },
     { "id": "init-token", "from": "construct", "to": "token", "label": "Init: token not empty", "variant": "security" },
     { "id": "init-k8s", "from": "construct", "to": "k8s", "label": "Init: file readable", "variant": "security" },
-    { "id": "oauth-idp", "from": "oauth", "to": "idp", "label": "token request + resource, 30 s default timeout" },
+    {
+      "id": "oauth-idp",
+      "from": "oauth",
+      "to": "idp",
+      "label": "token request + resource, 30 s default timeout",
+      "fromSide": "right",
+      "toSide": "right",
+      "via": [[1060, 372], [1060, 72]]
+    },
+    { "id": "jwt-idp", "from": "jwt", "to": "idp", "label": "signed assertion + resource, 30 s default timeout" },
     {
       "id": "ncc-idp",
       "from": "ncc",
@@ -209,8 +261,9 @@
       "variant": "dashed",
       "fromSide": "right",
       "toSide": "left",
-      "via": [[690, 232], [690, 72]]
+      "via": [[690, 372], [690, 72]]
     },
+    { "id": "header-jwt", "from": "art", "to": "jwt", "label": "Header: cached or new token" },
     { "id": "header-oauth", "from": "art", "to": "oauth", "label": "Header: cached or new token" },
     { "id": "header-token", "from": "art", "to": "token", "label": "Header: Bearer access token", "variant": "emphasis" },
     { "id": "header-k8s", "from": "art", "to": "k8s", "label": "Header: re-read file" },
@@ -224,8 +277,9 @@
       "title": "Init at construction",
       "items": [
         "NewWithAuthSource calls Init once, before any request, and fails with \"init auth source\" if it errors.",
-        "The static token must not be empty and the Kubernetes token file must be readable and non-empty; OAuth2 only checks that its token source is set and never fetches a token.",
-        "NewWithClientCredentials, behind lakekeeper.NewOAuthClientCredentials and lkctl's oauth2 mode, fetches the first OAuth2 token through core.NewClientCredentialsAuthSource, then runs the same steps as NewWithAuthSource, so a wrong token URL or wrong credentials still fail at construction."
+        "The static token must not be empty and the Kubernetes token file must be readable and non-empty; the OAuth2 and JWT bearer sources only check that their token source is set and never fetch a token.",
+        "NewWithClientCredentials, behind lakekeeper.NewOAuthClientCredentials and lkctl's oauth2 mode, fetches the first OAuth2 token through core.NewClientCredentialsAuthSource, then runs the same steps as NewWithAuthSource, so a wrong token URL or wrong credentials still fail at construction.",
+        "NewWithJWTBearer does the same through core.NewJWTBearerAuthSource, so a wrong token URL or a rejected assertion fails at construction. Only application code reaches it."
       ]
     },
     {
@@ -234,7 +288,7 @@
       "items": [
         "--auth-mode (or LAKEKEEPER_AUTH_MODE) picks oauth2, token or k8s; oauth2 is the default.",
         "lkctl first checks the flags the mode needs and rejects an unknown mode.",
-        "In oauth2 mode it calls NewWithClientCredentials with --resource (or LAKEKEEPER_RESOURCE); token and k8s build their auth source and call NewWithAuthSource."
+        "In oauth2 mode it calls NewWithClientCredentials with --resource (or LAKEKEEPER_RESOURCE); token and k8s build their auth source and call NewWithAuthSource. It has no JWT bearer mode."
       ]
     },
     {
@@ -242,17 +296,18 @@
       "title": "Header on every request",
       "items": [
         "AuthRoundTripper calls Header on every attempt, retries included, and keeps a header the caller already set.",
-        "All three send the Bearer scheme. OAuth2 fetches a token on the first request if none is cached and reuses it until it expires, the static token never changes, and the Kubernetes token file is re-read each time.",
-        "When OAuth2 must fetch, a request waits for the token only until its context is done, then fails without a retry. Concurrent requests share one fetch, which keeps running; with a caching token source, which the core constructors build, its token serves later requests.",
-        "NewClientCredentialsAuthSource, used by NewWithClientCredentials, bounds each fetch with a 30 s timeout unless the HTTP client set in its ctx with oauth2.HTTPClient has its own; a timeout is transient, so the request is retried.",
-        "NewWithClientCredentials sends token requests through the WithHTTPClient client, which gets the 30 s timeout if it has no Timeout; an HTTP client already in ctx wins."
+        "All four send the Bearer scheme. OAuth2 and JWT bearer fetch a token on the first request if none is cached and reuse it until it expires, the static token never changes, and the Kubernetes token file is re-read each time.",
+        "JWT bearer signs a new assertion, with a new jti and an iat 10 s in the past, for every fetch and ignores any refresh token.",
+        "When OAuth2 or JWT bearer must fetch, a request waits for the token only until its context is done, then fails without a retry. Concurrent requests share one fetch, which keeps running; with a caching token source, which the core constructors build, its token serves later requests.",
+        "NewClientCredentialsAuthSource and NewJWTBearerAuthSource, used by NewWithClientCredentials and NewWithJWTBearer, bound each fetch with a 30 s timeout unless the HTTP client set in its ctx with oauth2.HTTPClient has its own; a timeout is transient, so the request is retried.",
+        "NewWithClientCredentials and NewWithJWTBearer send token requests through the WithHTTPClient client, which gets the 30 s timeout if it has no Timeout; an HTTP client already in ctx wins."
       ]
     },
     {
       "dot": "violet",
       "title": "Resource indicator (RFC 8707)",
       "items": [
-        "WithResource adds a resource parameter to every token request of NewWithClientCredentials: the Lakekeeper server URL, or a token audience URN that the identity provider defines.",
+        "WithResource adds a resource parameter to every token request of NewWithClientCredentials and NewWithJWTBearer: the Lakekeeper server URL, or a token audience URN that the identity provider defines.",
         "An empty resource sends none; any other must be an absolute URI without a fragment or user information, with a host for http and https. New and NewWithAuthSource send no token requests and reject a non-empty one."
       ]
     },

@@ -228,8 +228,8 @@
       "dot": "rose",
       "title": "Authentication",
       "items": [
-        "Three auth sources: OAuth2 client credentials, static access token, Kubernetes service account token",
-        "Only client credentials fetches a token from the identity provider; Lakekeeper validates tokens against it",
+        "Four logins build an auth source: OAuth2 client credentials, JWT bearer for a service account with a private key, static access token, Kubernetes service account token",
+        "Only client credentials and JWT bearer fetch a token from the identity provider; Lakekeeper validates tokens against it",
         "CatalogV1 hands iceberg-go the same auth source, asked for the header on every catalog request"
       ]
     },
