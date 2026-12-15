@@ -58,7 +58,8 @@
       "pos": [40, 200],
       "size": [200, 64],
       "sources": [
-        { "path": "pkg/core/auth.go", "line": 38, "end_line": 49, "label": "AuthSource interface" }
+        { "path": "pkg/core/auth.go", "line": 38, "end_line": 49, "label": "AuthSource interface" },
+        { "path": "pkg/core/pem.go", "line": 21, "end_line": 52, "label": "ParsePrivateKeyPEM loads the signing key" }
       ]
     },
     {
@@ -71,7 +72,8 @@
       "size": [200, 64],
       "sources": [
         { "path": "pkg/client/jwt_bearer.go", "line": 29, "end_line": 52, "label": "WithResource replaces the config's, first token" },
-        { "path": "pkg/client/jwt_bearer.go", "line": 56, "end_line": 63, "label": "deep copy of the config" }
+        { "path": "pkg/core/jwtbearer.go", "line": 34, "end_line": 88, "label": "JWTBearerConfig: required and optional inputs" },
+        { "path": "pkg/core/jwtbearer.go", "line": 104, "end_line": 152, "label": "NewJWTBearerAuthSource: first token, TokenKind" }
       ]
     },
     {
@@ -124,12 +126,9 @@
       "pos": [800, 200],
       "size": [220, 64],
       "sources": [
-        { "path": "pkg/core/jwtbearer.go", "line": 34, "end_line": 88, "label": "JWTBearerConfig: required and optional inputs" },
-        { "path": "pkg/core/jwtbearer.go", "line": 104, "end_line": 110, "label": "TokenSource: checks the config, fetches nothing" },
-        { "path": "pkg/core/jwtbearer.go", "line": 127, "end_line": 152, "label": "NewJWTBearerAuthSource: first token, TokenKind" },
         { "path": "pkg/core/jwtbearer.go", "line": 207, "end_line": 229, "label": "signs a new assertion, token request" },
         { "path": "pkg/core/jwtbearer_sign.go", "line": 56, "end_line": 85, "label": "algorithm follows the key" },
-        { "path": "pkg/core/pem.go", "line": 21, "end_line": 52, "label": "ParsePrivateKeyPEM" }
+        { "path": "pkg/core/jwtbearer_claims.go", "line": 31, "end_line": 82, "label": "lifetime, reserved claims, jti, backdated iat" }
       ]
     },
     {
