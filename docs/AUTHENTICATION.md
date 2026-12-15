@@ -485,8 +485,11 @@ construction. `New` and `NewWithAuthSource` still reject it.
 - **Renewal.** The token is cached and renewed shortly before it expires,
   with a new assertion each time. A refresh token in the response is
   ignored. Concurrent requests share one fetch.
-- **Errors.** A token endpoint that answers 429 or 5xx is a transient
-  failure, retried like one for client credentials; other errors are not.
+- **Errors.** As for client credentials, a token endpoint that answers 429
+  or a 5xx other than 501, or that cannot be reached for a reason
+  go-retryablehttp's default policy retries, such as a timeout, is a
+  transient failure, so the client retries the request. A rejected
+  assertion or an untrusted certificate is not.
 - **Timeouts and HTTP client.** Every fetch has the 30 second default
   timeout described under
   [Timeouts for the token endpoint](#oauth2-client-credentials), and the
