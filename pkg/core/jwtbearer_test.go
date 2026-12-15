@@ -490,18 +490,30 @@ func TestJWTBearerConfig_TokenSource_TokenResponseFormats(t *testing.T) {
 		body        string
 		wantExtra   string
 	}{
-		{"form-encoded", "application/x-www-form-urlencoded",
-			"access_token=tok&token_type=Bearer&expires_in=3600&refresh_token=rt&id_token=idt", "idt"},
-		{"form-encoded with a charset", "application/x-www-form-urlencoded; charset=UTF-8",
-			"access_token=tok&token_type=Bearer&expires_in=3600", ""},
-		{"text/plain", "text/plain",
-			"access_token=tok&token_type=Bearer&expires_in=3600", ""},
-		{"JSON", "application/json",
-			`{"access_token":"tok","token_type":"Bearer","expires_in":3600}`, ""},
-		{"JSON with a charset", "application/json; charset=utf-8",
-			`{"access_token":"tok","token_type":"Bearer","expires_in":3600}`, ""},
-		{"JSON with another media type", "application/vnd.api+json",
-			`{"access_token":"tok","token_type":"Bearer","expires_in":3600}`, ""},
+		{
+			"form-encoded", "application/x-www-form-urlencoded",
+			"access_token=tok&token_type=Bearer&expires_in=3600&refresh_token=rt&id_token=idt", "idt",
+		},
+		{
+			"form-encoded with a charset", "application/x-www-form-urlencoded; charset=UTF-8",
+			"access_token=tok&token_type=Bearer&expires_in=3600", "",
+		},
+		{
+			"text/plain", "text/plain",
+			"access_token=tok&token_type=Bearer&expires_in=3600", "",
+		},
+		{
+			"JSON", "application/json",
+			`{"access_token":"tok","token_type":"Bearer","expires_in":3600}`, "",
+		},
+		{
+			"JSON with a charset", "application/json; charset=utf-8",
+			`{"access_token":"tok","token_type":"Bearer","expires_in":3600}`, "",
+		},
+		{
+			"JSON with another media type", "application/vnd.api+json",
+			`{"access_token":"tok","token_type":"Bearer","expires_in":3600}`, "",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
