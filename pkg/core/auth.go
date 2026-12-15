@@ -197,9 +197,9 @@ func newTokenSourceAuthSource(first *oauth2.Token, fetch oauth2.TokenSource, kin
 	return as, nil
 }
 
-// defaultTokenFetchTimeout bounds each token fetch of
-// NewClientCredentialsAuthSource whose HTTP client has no Timeout. A variable
-// so tests can shorten it.
+// defaultTokenFetchTimeout bounds each token fetch whose HTTP client has no
+// Timeout; withTokenFetchTimeout applies it. A variable so tests can shorten
+// it.
 var defaultTokenFetchTimeout = 30 * time.Second
 
 // withTokenFetchTimeout returns ctx with an oauth2.HTTPClient that has a

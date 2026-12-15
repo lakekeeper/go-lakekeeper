@@ -103,7 +103,7 @@ type JWTBearerConfig struct {
 // one, fetches use http.DefaultTransport and the 30 second timeout. Fetches
 // use ctx's values but not its deadline or cancellation.
 func (c *JWTBearerConfig) TokenSource(ctx context.Context) (oauth2.TokenSource, error) {
-	f, err := c.newFetch(ctx)
+	f, err := c.newFetch(withTokenFetchTimeout(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -141,7 +141,8 @@ func NewJWTBearerAuthSource(ctx context.Context, cfg *JWTBearerConfig, kind Toke
 	return newTokenSourceAuthSource(first, fetch, kind)
 }
 
-// validate returns every configuration error of c, joined.
+// validate returns every configuration error of c, joined, except an extra
+// claim value that cannot be encoded as JSON: snapshot reports that.
 func (c *JWTBearerConfig) validate() error {
 	var errs []error
 	if c.Key == nil {
@@ -177,38 +178,40 @@ func (c *JWTBearerConfig) validate() error {
 	return errors.Join(errs...)
 }
 
-// newFetch checks c and returns a fetch on a deep copy of c whose context
-// keeps ctx's values, with a token fetch timeout, but not its cancellation.
+// newFetch checks c, reporting every configuration error at once, and
+// returns a fetch on a deep copy of c whose context keeps ctx's values but
+// not its cancellation.
 func (c *JWTBearerConfig) newFetch(ctx context.Context) (tokenFetch, error) {
-	if err := c.validate(); err != nil {
+	cfg, encodeErr := c.snapshot()
+	if err := errors.Join(c.validate(), encodeErr); err != nil {
 		return tokenFetch{}, err
 	}
-	cfg, err := c.snapshot()
-	if err != nil {
-		return tokenFetch{}, err
-	}
-	return tokenFetch{ctx: context.WithoutCancel(withTokenFetchTimeout(ctx)), fetch: cfg.fetch}, nil
+	return tokenFetch{ctx: context.WithoutCancel(ctx), fetch: cfg.fetch}, nil
 }
 
 // snapshot returns a copy of c that shares no slice or map with it, so that
 // later changes to c reach no token request. The signer in Key stays shared.
 // An extra claim is only ever encoded as JSON, so each value is kept as its
 // JSON encoding: that copies a value of any map or slice type, however
-// deeply nested.
+// deeply nested. It returns the copy with every extra claim value that cannot
+// be encoded as JSON reported, joined.
 func (c *JWTBearerConfig) snapshot() (*JWTBearerConfig, error) {
 	cp := *c
 	cp.Scopes = slices.Clone(c.Scopes)
-	if c.ExtraClaims != nil {
-		cp.ExtraClaims = make(map[string]any, len(c.ExtraClaims))
-		for name, value := range c.ExtraClaims {
-			encoded, err := json.Marshal(value)
-			if err != nil {
-				return nil, fmt.Errorf("JWTBearerConfig: ExtraClaims %q: %w", name, err)
-			}
-			cp.ExtraClaims[name] = json.RawMessage(encoded)
-		}
+	if c.ExtraClaims == nil {
+		return &cp, nil
 	}
-	return &cp, nil
+	var errs []error
+	cp.ExtraClaims = make(map[string]any, len(c.ExtraClaims))
+	for name, value := range c.ExtraClaims {
+		encoded, err := json.Marshal(value)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("JWTBearerConfig: ExtraClaims %q: %w", name, err))
+			continue
+		}
+		cp.ExtraClaims[name] = json.RawMessage(encoded)
+	}
+	return &cp, errors.Join(errs...)
 }
 
 // fetch signs a new assertion and trades it for a token within ctx.

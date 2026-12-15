@@ -1,7 +1,6 @@
 package core
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -36,21 +35,16 @@ func (c *JWTBearerConfig) lifetime() time.Duration {
 }
 
 // validateClaims reports configuration errors in the claim inputs: a
-// negative Lifetime, an extra claim named like a claim the SDK sets, and an
-// extra claim value that cannot be encoded as JSON.
+// negative Lifetime and an extra claim named like a claim the SDK sets.
 func (c *JWTBearerConfig) validateClaims() error {
 	var errs []error
 	if c.Lifetime < 0 {
 		errs = append(errs, fmt.Errorf("JWTBearerConfig: Lifetime must not be negative, got %s", c.Lifetime))
 	}
 	var reserved []string
-	for name, value := range c.ExtraClaims {
+	for name := range c.ExtraClaims {
 		if slices.Contains(reservedClaims, name) {
 			reserved = append(reserved, name)
-			continue
-		}
-		if _, err := json.Marshal(value); err != nil {
-			errs = append(errs, fmt.Errorf("JWTBearerConfig: ExtraClaims %q: %w", name, err))
 		}
 	}
 	if len(reserved) > 0 {
