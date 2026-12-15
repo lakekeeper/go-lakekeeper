@@ -122,8 +122,8 @@
         },
         {
           "path": "pkg/client/client_options.go",
-          "line": 34,
-          "end_line": 42,
+          "line": 32,
+          "end_line": 40,
           "label": "retry settings"
         }
       ]

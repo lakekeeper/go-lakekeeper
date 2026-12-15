@@ -45,9 +45,9 @@
       "pos": [40, 600],
       "size": [200, 64],
       "sources": [
-        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 70, "end_line": 78, "label": "NewOAuthClientCredentials delegates" },
-        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 86, "end_line": 92, "label": "NewK8sServiceAccount" },
-        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 194, "end_line": 195, "label": "New, NewWithAuthSource" }
+        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 72, "end_line": 80, "label": "NewOAuthClientCredentials delegates" },
+        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 88, "end_line": 94, "label": "NewK8sServiceAccount" },
+        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 196, "end_line": 197, "label": "New, NewWithAuthSource" }
       ]
     },
     {
@@ -59,7 +59,7 @@
       "size": [200, 64],
       "sources": [
         { "path": "pkg/core/auth.go", "line": 38, "end_line": 49, "label": "AuthSource interface" },
-        { "path": "pkg/core/pem.go", "line": 21, "end_line": 52, "label": "ParsePrivateKeyPEM loads the signing key" }
+        { "path": "pkg/core/pem.go", "line": 18, "end_line": 49, "label": "ParsePrivateKeyPEM loads the signing key" }
       ]
     },
     {
@@ -71,9 +71,9 @@
       "pos": [340, 60],
       "size": [200, 64],
       "sources": [
-        { "path": "pkg/client/jwt_bearer.go", "line": 29, "end_line": 52, "label": "WithResource replaces the config's, first token" },
-        { "path": "pkg/core/jwtbearer.go", "line": 34, "end_line": 88, "label": "JWTBearerConfig: required and optional inputs" },
-        { "path": "pkg/core/jwtbearer.go", "line": 104, "end_line": 152, "label": "NewJWTBearerAuthSource: first token, TokenKind" }
+        { "path": "pkg/client/jwt_bearer.go", "line": 28, "end_line": 47, "label": "WithResource replaces the config's, first token" },
+        { "path": "pkg/core/jwtbearer.go", "line": 35, "end_line": 89, "label": "JWTBearerConfig: required and optional inputs" },
+        { "path": "pkg/core/jwtbearer.go", "line": 105, "end_line": 142, "label": "NewJWTBearerAuthSource: first token, TokenKind" }
       ]
     },
     {
@@ -87,7 +87,7 @@
       "sources": [
         { "path": "pkg/client/client.go", "line": 108, "end_line": 144, "label": "resource on token requests, first token" },
         { "path": "pkg/client/client.go", "line": 146, "end_line": 159, "label": "WithHTTPClient client for token requests" },
-        { "path": "pkg/client/client_options.go", "line": 62, "end_line": 125, "label": "WithResource" }
+        { "path": "pkg/client/client_options.go", "line": 60, "end_line": 89, "label": "WithResource" }
       ]
     },
     {
@@ -114,7 +114,7 @@
       "sources": [
         { "path": "pkg/client/client.go", "line": 129, "end_line": 143, "label": "resource parameter, first token" },
         { "path": "pkg/client/client.go", "line": 146, "end_line": 159, "label": "token requests through the WithHTTPClient client" },
-        { "path": "pkg/core/auth.go", "line": 150, "end_line": 210, "label": "NewClientCredentialsAuthSource, 30 s timeout" }
+        { "path": "pkg/core/auth.go", "line": 150, "end_line": 221, "label": "NewClientCredentialsAuthSource, 30 s timeout" }
       ]
     },
     {
@@ -126,8 +126,8 @@
       "pos": [1040, 40],
       "size": [220, 64],
       "sources": [
-        { "path": "pkg/core/jwtbearer.go", "line": 207, "end_line": 229, "label": "signs a new assertion, token request" },
-        { "path": "pkg/core/jwtbearer_sign.go", "line": 56, "end_line": 85, "label": "algorithm follows the key" },
+        { "path": "pkg/core/jwtbearer.go", "line": 214, "end_line": 244, "label": "signs a new assertion, token request" },
+        { "path": "pkg/core/jwtbearer_sign.go", "line": 84, "end_line": 130, "label": "algorithm follows the key" },
         { "path": "pkg/core/jwtbearer_claims.go", "line": 31, "end_line": 82, "label": "lifetime, reserved claims, jti, backdated iat" }
       ]
     },
@@ -142,7 +142,7 @@
       "sources": [
         { "path": "pkg/core/auth.go", "line": 75, "end_line": 99, "label": "wraps an oauth2.TokenSource" },
         { "path": "pkg/core/auth.go", "line": 138, "end_line": 148, "label": "Init checks the token source is set" },
-        { "path": "pkg/core/auth.go", "line": 223, "end_line": 286, "label": "Header: Bearer; waits only until ctx is done" }
+        { "path": "pkg/core/auth.go", "line": 234, "end_line": 297, "label": "Header: Bearer; waits only until ctx is done" }
       ]
     },
     {
@@ -155,8 +155,8 @@
       "size": [220, 64],
       "sources": [
         { "path": "pkg/core/auth.go", "line": 112, "end_line": 114, "label": "fixed Token" },
-        { "path": "pkg/core/auth.go", "line": 318, "end_line": 325, "label": "Init rejects empty token" },
-        { "path": "pkg/core/auth.go", "line": 327, "end_line": 329, "label": "Header" }
+        { "path": "pkg/core/auth.go", "line": 329, "end_line": 336, "label": "Init rejects empty token" },
+        { "path": "pkg/core/auth.go", "line": 338, "end_line": 340, "label": "Header" }
       ]
     },
     {
@@ -169,8 +169,8 @@
       "size": [220, 64],
       "sources": [
         { "path": "pkg/core/auth.go", "line": 17, "end_line": 21, "label": "default token path" },
-        { "path": "pkg/core/auth.go", "line": 335, "end_line": 346, "label": "Init reads the token file" },
-        { "path": "pkg/core/auth.go", "line": 368, "end_line": 374, "label": "Header re-reads the file" }
+        { "path": "pkg/core/auth.go", "line": 346, "end_line": 357, "label": "Init reads the token file" },
+        { "path": "pkg/core/auth.go", "line": 379, "end_line": 385, "label": "Header re-reads the file" }
       ]
     },
     {
@@ -194,7 +194,7 @@
       "pos": [660, 860],
       "size": [200, 64],
       "sources": [
-        { "path": "pkg/client/client_options.go", "line": 222, "end_line": 232, "label": "no-op without terms" },
+        { "path": "pkg/client/client_options.go", "line": 184, "end_line": 194, "label": "no-op without terms" },
         { "path": "pkg/client/client.go", "line": 237, "end_line": 242, "label": "runs after wiring" },
         { "path": "pkg/client/client.go", "line": 311, "end_line": 318, "label": "runBootstrap" }
       ]
@@ -281,8 +281,8 @@
       "dot": "violet",
       "title": "Resource indicator (RFC 8707)",
       "items": [
-        "WithResource adds a resource parameter to every token request of NewWithClientCredentials and NewWithJWTBearer: the Lakekeeper server URL, or a token audience URN that the identity provider defines.",
-        "An empty resource sends none; any other must be an absolute URI without a fragment or user information, with a host for http and https. New and NewWithAuthSource send no token requests and reject a non-empty one."
+        "WithResource adds a resource indicator to every token request of NewWithClientCredentials and NewWithJWTBearer: the Lakekeeper server URL, or a token audience URN that the identity provider defines.",
+        "An empty resource indicator sends none; any other must be an absolute URI without a fragment or user information, with a host for http and https. New and NewWithAuthSource send no token requests and reject a non-empty one."
       ]
     },
     {

@@ -56,8 +56,8 @@
       "pos": [280, 200],
       "size": [150, 64],
       "sources": [
-        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 16, "end_line": 45, "label": "what it re-exports" },
-        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 61, "end_line": 97, "label": "constructors and Client alias" }
+        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 16, "end_line": 47, "label": "what it re-exports" },
+        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 63, "end_line": 99, "label": "constructors and Client alias" }
       ]
     },
     {
@@ -108,7 +108,7 @@
       "pos": [730, 380],
       "size": [150, 64],
       "sources": [
-        { "path": "pkg/core/auth.go", "line": 267, "end_line": 316, "label": "auth source asks its token source for a token" },
+        { "path": "pkg/core/auth.go", "line": 278, "end_line": 327, "label": "auth source asks its token source for a token" },
         { "path": "pkg/client/client.go", "line": 108, "end_line": 144, "label": "NewWithClientCredentials: first token fetch" },
         { "path": "docker-compose.yml", "line": 280, "end_line": 294, "label": "Keycloak in the compose stack" }
       ]

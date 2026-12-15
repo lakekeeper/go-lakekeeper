@@ -43,8 +43,8 @@
       "pos": [40, 200],
       "size": [200, 324],
       "sources": [
-        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 16, "end_line": 45, "label": "what it re-exports" },
-        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 48, "end_line": 59, "label": "imports" }
+        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 16, "end_line": 47, "label": "what it re-exports" },
+        { "path": "pkg/lakekeeper/lakekeeper.go", "line": 50, "end_line": 61, "label": "imports" }
       ]
     },
     {
