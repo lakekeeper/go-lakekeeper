@@ -60,11 +60,12 @@ func WithUserAgent(userAgent string) Option {
 }
 
 // WithResource sets the resource indicator (RFC 8707) that
-// NewWithClientCredentials sends as the resource parameter on every token
-// request: the Lakekeeper server URL, or a token audience URN that the
-// identity provider defines. It asks the identity provider for a token bound
-// to that resource. Identity providers without resource indicators ignore
-// it. An empty resource adds none, so the option is a no-op.
+// NewWithClientCredentials and NewWithJWTBearer send as the resource
+// parameter on every token request: the Lakekeeper server URL, or a token
+// audience URN that the identity provider defines. It asks the identity
+// provider for a token bound to that resource. Identity providers without
+// resource indicators ignore it. An empty resource adds none, so the option
+// is a no-op.
 //
 // A non-empty resource must be an absolute URI without a fragment (RFC 8707,
 // section 2), with something after the scheme and without user information,
@@ -74,8 +75,9 @@ func WithUserAgent(userAgent string) Option {
 // resource goes to the identity provider on every token request.
 //
 // A non-empty resource replaces any resource already in the config's
-// EndpointParams; an empty one leaves them. New and NewWithAuthSource send no token requests,
-// so a non-empty resource fails their construction.
+// EndpointParams (client credentials) or Resource (JWT bearer); an empty one
+// leaves them. New and NewWithAuthSource send no token requests, so a
+// non-empty resource fails their construction.
 func WithResource(resource string) Option {
 	return func(s *settings) error {
 		if resource != "" {

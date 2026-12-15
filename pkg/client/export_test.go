@@ -16,3 +16,8 @@ func SupportedVersionsFrom(edition Edition, specRelease string) VersionRange {
 func CatalogAuthManager(as core.AuthSource) rest.ContextAuthManager {
 	return catalogAuthManager{source: as}
 }
+
+// CloneJWTBearerConfig exposes the deep copy NewWithJWTBearer makes.
+func CloneJWTBearerConfig(cfg *core.JWTBearerConfig) *core.JWTBearerConfig {
+	return cloneJWTBearerConfig(cfg)
+}
