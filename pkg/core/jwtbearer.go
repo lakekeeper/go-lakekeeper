@@ -1,0 +1,314 @@
+package core
+
+import (
+	"context"
+	"crypto"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"mime"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"golang.org/x/oauth2"
+)
+
+// jwtBearerGrantType is the grant_type of the JWT bearer grant (RFC 7523,
+// section 2.1).
+const jwtBearerGrantType = "urn:ietf:params:oauth:grant-type:jwt-bearer"
+
+// maxTokenResponseSize bounds how much of a token response is read.
+const maxTokenResponseSize = 1 << 20
+
+// JWTBearerConfig configures the OAuth 2.0 JWT bearer grant (RFC 7523,
+// section 2.1): a service account that holds a private key instead of a
+// client secret signs a short-lived assertion with it and trades the
+// assertion for a token at the token endpoint. Every fetch signs a new
+// assertion; a refresh token in the response is ignored.
+//
+// Key, Issuer, Subject, Audience and TokenURL are required.
+type JWTBearerConfig struct {
+	// Key signs the assertion. Any crypto.Signer works, so the private key
+	// can stay in a KMS or HSM; ParsePrivateKeyPEM loads one from PEM text.
+	Key crypto.Signer
+
+	// Issuer is the assertion's iss claim: who issued the assertion, as the
+	// identity provider knows the key's owner.
+	Issuer string
+
+	// Subject is the assertion's sub claim: the service account the token
+	// is issued for.
+	Subject string
+
+	// Audience is the assertion's aud claim, a single value: the identity
+	// provider that accepts the assertion, often its issuer or token URL.
+	// It is never defaulted to TokenURL.
+	Audience string
+
+	// TokenURL is the identity provider's token endpoint.
+	TokenURL string
+
+	// KeyID, if set, is sent as the assertion's kid header, so an identity
+	// provider that holds several public keys finds the right one.
+	KeyID string
+
+	// Algorithm is the signing algorithm. The zero value follows the key:
+	// RS256 for an RSA key.
+	Algorithm JWTAlgorithm
+
+	// Lifetime is how long the assertion is valid, from its iat claim to
+	// its exp claim. The zero value means 5 minutes.
+	Lifetime time.Duration
+
+	// Scopes, if set, are requested with the token request's scope
+	// parameter.
+	Scopes []string
+
+	// ExtraClaims are added to the assertion's claims. A name the SDK sets
+	// itself (iss, sub, aud, jti, iat, exp) is a configuration error.
+	ExtraClaims map[string]any
+
+	// Resource, if set, is sent as the token request's resource indicator
+	// (RFC 8707), so the identity provider issues a token for that server
+	// only.
+	Resource string
+
+	// ClientID and ClientSecret authenticate the client at the token
+	// endpoint, for identity providers that require client authentication
+	// with this grant. They are sent in the form body (client_id and
+	// client_secret), only when ClientID is set: without it, the token
+	// request carries no client authentication at all.
+	ClientID     string
+	ClientSecret string
+}
+
+// TokenSource checks the configuration and returns a token source for the
+// JWT bearer grant. Every missing required input and every other
+// configuration error is returned here; TokenSource fetches nothing itself.
+//
+// The token source caches the token and, before it expires, signs a new
+// assertion and fetches a new token. It works on a copy of c, so later
+// changes to c have no effect on it; the slices and maps in c are shared,
+// not copied.
+//
+// Every fetch has a timeout, as with NewClientCredentialsAuthSource: an
+// *http.Client set in ctx with the oauth2.HTTPClient key is used unchanged
+// if it has a Timeout and on a copy with a 30 second Timeout if not; without
+// one, fetches use http.DefaultTransport and the 30 second timeout. Fetches
+// use ctx's values but not its deadline or cancellation.
+func (c *JWTBearerConfig) TokenSource(ctx context.Context) (oauth2.TokenSource, error) {
+	f, err := c.newFetch(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return oauth2.ReuseTokenSource(nil, f), nil
+}
+
+// NewJWTBearerAuthSource returns a TokenSourceAuthSource for the JWT bearer
+// grant (RFC 7523) that sends the token kind selects, and fetches its first
+// token, so a configuration error, a wrong token URL, a rejected assertion
+// or a response without the selected token fail here rather than on the
+// first request. The token source caches the token and, before it expires,
+// signs a new assertion and fetches a new token. Only TokenKindAccess is
+// supported.
+//
+// ctx bounds the first fetch only. Later fetches use ctx's values, such as
+// an HTTP client set with the oauth2.HTTPClient key, but not its deadline or
+// cancellation, so the auth source keeps working after ctx ends. Every
+// fetch, the first included, has a timeout, as with
+// NewClientCredentialsAuthSource.
+func NewJWTBearerAuthSource(ctx context.Context, cfg *JWTBearerConfig, kind TokenKind) (*TokenSourceAuthSource, error) {
+	if cfg == nil {
+		return nil, errors.New("NewJWTBearerAuthSource: cfg is nil")
+	}
+	if kind == TokenKindID {
+		return nil, errors.New("NewJWTBearerAuthSource: TokenKindID is not supported yet; use TokenKindAccess")
+	}
+	ctx = withTokenFetchTimeout(ctx)
+	fetch, err := cfg.newFetch(ctx)
+	if err != nil {
+		return nil, err
+	}
+	first, err := fetch.fetch(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("initial token fetch failed (check token URL, key and assertion claims): %w", err)
+	}
+	as := &TokenSourceAuthSource{TokenSource: oauth2.ReuseTokenSource(first, fetch), TokenKind: kind}
+	if _, err := as.selectToken(first); err != nil {
+		return nil, fmt.Errorf("initial token: %w", err)
+	}
+	return as, nil
+}
+
+// validate returns every configuration error of c, joined.
+func (c *JWTBearerConfig) validate() error {
+	var errs []error
+	if c.Key == nil {
+		errs = append(errs, errors.New("JWTBearerConfig: Key is required"))
+	}
+	if c.Issuer == "" {
+		errs = append(errs, errors.New("JWTBearerConfig: Issuer is required"))
+	}
+	if c.Subject == "" {
+		errs = append(errs, errors.New("JWTBearerConfig: Subject is required"))
+	}
+	if c.Audience == "" {
+		errs = append(errs, errors.New("JWTBearerConfig: Audience is required"))
+	}
+	if c.TokenURL == "" {
+		errs = append(errs, errors.New("JWTBearerConfig: TokenURL is required"))
+	} else if u, err := url.Parse(c.TokenURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		errs = append(errs, fmt.Errorf("JWTBearerConfig: TokenURL %q is not an absolute http or https URL", c.TokenURL))
+	}
+	if c.Key != nil {
+		if err := c.validateAlgorithm(); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	if err := c.validateClaims(); err != nil {
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
+}
+
+// newFetch checks c and returns a fetch on a copy of c whose context keeps
+// ctx's values, with a token fetch timeout, but not its cancellation.
+func (c *JWTBearerConfig) newFetch(ctx context.Context) (jwtBearerFetch, error) {
+	if err := c.validate(); err != nil {
+		return jwtBearerFetch{}, err
+	}
+	cfg := *c
+	return jwtBearerFetch{ctx: context.WithoutCancel(withTokenFetchTimeout(ctx)), cfg: &cfg}, nil
+}
+
+// jwtBearerFetch signs a new assertion and fetches a new token on every
+// call. It holds a context because oauth2.TokenSource.Token takes none.
+type jwtBearerFetch struct {
+	ctx context.Context
+	cfg *JWTBearerConfig
+}
+
+func (f jwtBearerFetch) Token() (*oauth2.Token, error) {
+	return f.fetch(f.ctx)
+}
+
+// fetch signs a new assertion and trades it for a token within ctx.
+func (f jwtBearerFetch) fetch(ctx context.Context) (*oauth2.Token, error) {
+	assertion, err := f.cfg.signAssertion(time.Now())
+	if err != nil {
+		return nil, err
+	}
+	form := url.Values{
+		"grant_type": {jwtBearerGrantType},
+		"assertion":  {assertion},
+	}
+	f.cfg.setResource(form)
+	f.cfg.setScopes(form)
+	// Client authentication goes in the form, and only with a client ID: an
+	// identity provider that does not authenticate the client may reject an
+	// empty credential, such as the empty Basic header that
+	// golang.org/x/oauth2's auth style detection sends first.
+	if f.cfg.ClientID != "" {
+		form.Set("client_id", f.cfg.ClientID)
+		if f.cfg.ClientSecret != "" {
+			form.Set("client_secret", f.cfg.ClientSecret)
+		}
+	}
+	return postTokenRequest(ctx, f.cfg.TokenURL, form)
+}
+
+// signAssertion returns a new assertion signed at now.
+func (c *JWTBearerConfig) signAssertion(now time.Time) (string, error) {
+	alg, err := c.resolvedAlgorithm()
+	if err != nil {
+		return "", err
+	}
+	header := map[string]any{"alg": string(alg), "typ": "JWT"}
+	if c.KeyID != "" {
+		header["kid"] = c.KeyID
+	}
+	assertion, err := signJWT(c.Key, alg, header, c.assertionClaims(now))
+	if err != nil {
+		return "", fmt.Errorf("JWT bearer assertion: %w", err)
+	}
+	return assertion, nil
+}
+
+// postTokenRequest posts form to the token endpoint tokenURL with the HTTP
+// client in ctx under oauth2.HTTPClient and returns the token from the
+// response. A response with a status other than 2xx is an
+// *oauth2.RetrieveError. A refresh token in the response is dropped; the
+// response's other fields, such as id_token, are kept as the token's extra
+// fields.
+func postTokenRequest(ctx context.Context, tokenURL string, form url.Values) (*oauth2.Token, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, tokenURL, strings.NewReader(form.Encode()))
+	if err != nil {
+		return nil, fmt.Errorf("token request: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Accept", "application/json")
+	httpClient, ok := ctx.Value(oauth2.HTTPClient).(*http.Client)
+	if !ok || httpClient == nil {
+		httpClient = http.DefaultClient
+	}
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("token request: %w", err)
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxTokenResponseSize))
+	if err != nil {
+		return nil, fmt.Errorf("token request: read response: %w", err)
+	}
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		retrieveErr := &oauth2.RetrieveError{Response: resp, Body: body}
+		var oauthErr struct {
+			Error            string `json:"error"`
+			ErrorDescription string `json:"error_description"`
+			ErrorURI         string `json:"error_uri"`
+		}
+		if json.Unmarshal(body, &oauthErr) == nil {
+			retrieveErr.ErrorCode = oauthErr.Error
+			retrieveErr.ErrorDescription = oauthErr.ErrorDescription
+			retrieveErr.ErrorURI = oauthErr.ErrorURI
+		}
+		return nil, retrieveErr
+	}
+	return parseTokenResponse(resp.Header.Get("Content-Type"), body)
+}
+
+// parseTokenResponse returns the token in the JSON token response body.
+func parseTokenResponse(contentType string, body []byte) (*oauth2.Token, error) {
+	if mediaType, _, err := mime.ParseMediaType(contentType); err == nil &&
+		mediaType != "application/json" && !strings.HasSuffix(mediaType, "+json") {
+		return nil, fmt.Errorf("token response: unsupported content type %q, want JSON", mediaType)
+	}
+	var raw map[string]any
+	if err := json.Unmarshal(body, &raw); err != nil {
+		return nil, fmt.Errorf("token response: %w", err)
+	}
+	accessToken, _ := raw["access_token"].(string)
+	if accessToken == "" {
+		return nil, errors.New("token response: no access_token")
+	}
+	tokenType, _ := raw["token_type"].(string)
+	tok := &oauth2.Token{AccessToken: accessToken, TokenType: tokenType}
+	var expiresIn int64
+	switch v := raw["expires_in"].(type) {
+	case float64:
+		expiresIn = int64(v)
+	case string:
+		expiresIn, _ = strconv.ParseInt(v, 10, 64)
+	}
+	if expiresIn > 0 {
+		tok.ExpiresIn = expiresIn
+		tok.Expiry = time.Now().Add(time.Duration(expiresIn) * time.Second)
+	}
+	// Every refresh signs a new assertion; the refresh token is never used.
+	delete(raw, "refresh_token")
+	return tok.WithExtra(raw), nil
+}

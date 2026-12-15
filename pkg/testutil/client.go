@@ -60,11 +60,12 @@ func FailingTokenEndpoint(t *testing.T, status int) string {
 	return server.URL
 }
 
-// TokenRequests records the form values of the token requests a
+// TokenRequests records the form values and headers of the token requests a
 // TokenEndpoint receives. It is safe for concurrent use.
 type TokenRequests struct {
-	mu    sync.Mutex
-	forms []url.Values
+	mu      sync.Mutex
+	forms   []url.Values
+	headers []http.Header
 }
 
 // Len returns how many token requests were received.
@@ -93,25 +94,76 @@ func (r *TokenRequests) Last(t *testing.T) url.Values {
 	return r.forms[len(r.forms)-1]
 }
 
-// add records form and returns how many requests were received.
-func (r *TokenRequests) add(form url.Values) int {
+// Headers returns copies of the headers of every token request, oldest
+// first.
+func (r *TokenRequests) Headers() []http.Header {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	headers := make([]http.Header, len(r.headers))
+	for i, h := range r.headers {
+		headers[i] = h.Clone()
+	}
+	return headers
+}
+
+// LastHeader returns a copy of the headers of the most recent token request.
+// It fails the test immediately if no request was received.
+func (r *TokenRequests) LastHeader(t *testing.T) http.Header {
+	t.Helper()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if len(r.headers) == 0 {
+		t.Fatal("token endpoint received no request")
+	}
+	return r.headers[len(r.headers)-1].Clone()
+}
+
+// add records a request's form and header and returns how many requests
+// were received.
+func (r *TokenRequests) add(form url.Values, header http.Header) int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.forms = append(r.forms, form)
+	r.headers = append(r.headers, header.Clone())
 	return len(r.forms)
 }
 
+// tokenEndpointConfig holds the TokenEndpointOption settings.
+type tokenEndpointConfig struct {
+	refreshToken string
+	idToken      func(n int) string
+}
+
+// TokenEndpointOption changes the responses of a TokenEndpoint.
+type TokenEndpointOption func(*tokenEndpointConfig)
+
+// WithTokenRefreshToken adds the refresh token rt to every response.
+func WithTokenRefreshToken(rt string) TokenEndpointOption {
+	return func(c *tokenEndpointConfig) { c.refreshToken = rt }
+}
+
+// WithTokenIDToken adds an id_token to every response: idToken(n) for the
+// n-th request, counted from 1.
+func WithTokenIDToken(idToken func(n int) string) TokenEndpointOption {
+	return func(c *tokenEndpointConfig) { c.idToken = idToken }
+}
+
 // TokenEndpoint starts an OAuth token endpoint that grants every request and
-// returns its URL and a record of the requests' form values. Each response
-// carries a new access token ("token-1", "token-2", ...) of type Bearer.
+// returns its URL and a record of the requests' form values and headers.
+// Each response carries a new access token ("token-1", "token-2", ...) of
+// type Bearer, plus what opts add.
 //
 // lifetime, rounded down to whole seconds, is sent as expires_in; under a
 // second sends none, so the token never expires. golang.org/x/oauth2 treats a
 // token as expired 10 seconds before its expiry, so a lifetime under 10
 // seconds makes every use of the token fetch a new one: use it to force a
 // second token request. The server is closed when the test ends.
-func TokenEndpoint(t *testing.T, lifetime time.Duration) (string, *TokenRequests) {
+func TokenEndpoint(t *testing.T, lifetime time.Duration, opts ...TokenEndpointOption) (string, *TokenRequests) {
 	t.Helper()
+	var cfg tokenEndpointConfig
+	for _, opt := range opts {
+		opt(&cfg)
+	}
 	reqs := &TokenRequests{}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if err := r.ParseForm(); err != nil {
@@ -119,7 +171,7 @@ func TokenEndpoint(t *testing.T, lifetime time.Duration) (string, *TokenRequests
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		n := reqs.add(r.PostForm)
+		n := reqs.add(r.PostForm, r.Header)
 
 		resp := map[string]any{
 			"access_token": fmt.Sprintf("token-%d", n),
@@ -127,6 +179,12 @@ func TokenEndpoint(t *testing.T, lifetime time.Duration) (string, *TokenRequests
 		}
 		if secs := int64(lifetime / time.Second); secs > 0 {
 			resp["expires_in"] = secs
+		}
+		if cfg.refreshToken != "" {
+			resp["refresh_token"] = cfg.refreshToken
+		}
+		if cfg.idToken != nil {
+			resp["id_token"] = cfg.idToken(n)
 		}
 		w.Header().Set("Content-Type", "application/json")
 		if err := json.NewEncoder(w).Encode(resp); err != nil {
