@@ -12,9 +12,10 @@ import (
 // ParsePrivateKeyPEM parses the first PEM block of pemData as a private key
 // and returns it as a crypto.Signer, for JWTBearerConfig.Key. It accepts an
 // RSA key in PKCS#1 form ("RSA PRIVATE KEY"), an EC key in SEC 1 form ("EC
-// PRIVATE KEY") and an RSA or EC key in PKCS#8 form ("PRIVATE KEY"). An EC
-// key must be on P-256, P-384 or P-521. Other key types, such as Ed25519,
-// and encrypted PEM blocks are not supported.
+// PRIVATE KEY") and an RSA or EC key in PKCS#8 form ("PRIVATE KEY"). An RSA
+// key needs at least 2048 bits, and an EC key must be on P-256, P-384 or
+// P-521. Other key types, such as Ed25519, and encrypted PEM blocks are not
+// supported.
 func ParsePrivateKeyPEM(pemData []byte) (crypto.Signer, error) {
 	block, _ := pem.Decode(pemData)
 	if block == nil {
@@ -49,8 +50,8 @@ func ParsePrivateKeyPEM(pemData []byte) (crypto.Signer, error) {
 }
 
 // checkSigner returns key as a crypto.Signer if it is a private key of a
-// supported type, or an error: an RSA key, or an EC key on P-256, P-384 or
-// P-521.
+// supported type, or an error: an RSA key of at least 2048 bits, or an EC key
+// on P-256, P-384 or P-521.
 func checkSigner(key any) (crypto.Signer, error) {
 	signer, ok := key.(crypto.Signer)
 	if !ok {

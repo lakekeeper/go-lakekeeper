@@ -41,6 +41,7 @@ const maxExpiresIn = math.MaxInt32
 type JWTBearerConfig struct {
 	// Key signs the assertion. Any crypto.Signer works, so the private key
 	// can stay in a KMS or HSM; ParsePrivateKeyPEM loads one from PEM text.
+	// An RSA key needs at least 2048 bits.
 	Key crypto.Signer
 
 	// Issuer is the assertion's iss claim: who issued the assertion, as the

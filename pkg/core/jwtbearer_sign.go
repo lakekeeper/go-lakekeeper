@@ -81,13 +81,25 @@ var algorithms = map[JWTAlgorithm]algorithmSpec{
 	JWTAlgES512: {scheme: schemeECDSA, hash: crypto.SHA512, curve: elliptic.P521()},
 }
 
+// minRSAKeyBits is the smallest RSA key RS* and PS* may sign with (RFC 7518,
+// sections 3.3 and 3.5). crypto/rsa refuses only keys under 1024 bits.
+const minRSAKeyBits = 2048
+
 // defaultAlgorithm returns the algorithm that follows the public key pub:
-// RS256 for an RSA key, ES256, ES384 or ES512 for an EC key on P-256, P-384
-// or P-521. It is an error for any other key, so it is also the check that a
-// key is supported at all, for the configuration and for ParsePrivateKeyPEM.
+// RS256 for an RSA key of at least 2048 bits, ES256, ES384 or ES512 for an
+// EC key on P-256, P-384 or P-521. It is an error for any other key, so it is
+// also the check that a key is supported at all, for the configuration and
+// for ParsePrivateKeyPEM.
 func defaultAlgorithm(pub crypto.PublicKey) (JWTAlgorithm, error) {
 	switch pub := pub.(type) {
 	case *rsa.PublicKey:
+		if pub.N == nil || pub.N.BitLen() < minRSAKeyBits {
+			bits := 0
+			if pub.N != nil {
+				bits = pub.N.BitLen()
+			}
+			return "", fmt.Errorf("RSA key has %d bits; RS* and PS* need at least %d bits (RFC 7518, section 3.3)", bits, minRSAKeyBits)
+		}
 		return JWTAlgRS256, nil
 	case *ecdsa.PublicKey:
 		for alg, spec := range algorithms {

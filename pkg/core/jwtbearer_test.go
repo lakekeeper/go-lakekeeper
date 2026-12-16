@@ -404,19 +404,29 @@ func TestJWTBearerConfig_UnsupportedKey(t *testing.T) {
 	t.Parallel()
 	_, edKey, err := ed25519.GenerateKey(rand.Reader)
 	require.NoError(t, err)
-	for name, key := range map[string]crypto.Signer{
-		"Ed25519":     edKey,
-		"EC on P-224": newECKey(t, elliptic.P224()),
+	// RFC 7518, sections 3.3 and 3.5 require at least 2048 bits for RS* and
+	// PS*; crypto/rsa refuses only keys under 1024 bits.
+	rsa1024, err := rsa.GenerateKey(rand.Reader, 1024)
+	require.NoError(t, err)
+	for _, tc := range []struct {
+		name    string
+		key     crypto.Signer
+		wantErr string
+	}{
+		{"Ed25519", edKey, "unsupported key type"},
+		{"EC on P-224", newECKey(t, elliptic.P224()), "P-224"},
+		{"RSA with 1024 bits", rsa1024, "at least 2048 bits"},
+		{"RSA with 1024 bits behind a wrapped signer", kmsSigner{inner: rsa1024}, "at least 2048 bits"},
 	} {
-		t.Run(name, func(t *testing.T) {
+		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			tokenURL, reqs := testutil.TokenEndpoint(t, time.Hour)
-			cfg := baseJWTBearerConfig(t, key, tokenURL)
+			cfg := baseJWTBearerConfig(t, tc.key, tokenURL)
 
 			_, err := cfg.TokenSource(context.Background())
-			require.Error(t, err)
+			require.ErrorContains(t, err, tc.wantErr)
 			_, err = core.NewJWTBearerAuthSource(context.Background(), cfg, core.TokenKindAccess)
-			require.Error(t, err)
+			require.ErrorContains(t, err, tc.wantErr)
 			assert.Zero(t, reqs.Len())
 		})
 	}

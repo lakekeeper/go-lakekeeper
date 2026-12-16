@@ -94,6 +94,11 @@ func TestParsePrivateKeyPEM_RejectsUnsupportedKeys(t *testing.T) {
 	p224PKCS8, err := x509.MarshalPKCS8PrivateKey(p224)
 	require.NoError(t, err)
 
+	rsa1024, err := rsa.GenerateKey(rand.Reader, 1024)
+	require.NoError(t, err)
+	rsa1024PKCS8, err := x509.MarshalPKCS8PrivateKey(rsa1024)
+	require.NoError(t, err)
+
 	for _, tc := range []struct {
 		name    string
 		block   *pem.Block
@@ -102,6 +107,8 @@ func TestParsePrivateKeyPEM_RejectsUnsupportedKeys(t *testing.T) {
 		{"Ed25519 PKCS#8", &pem.Block{Type: "PRIVATE KEY", Bytes: edPKCS8}, "ed25519"},
 		{"EC on P-224 SEC 1", &pem.Block{Type: "EC PRIVATE KEY", Bytes: p224SEC1}, "P-224"},
 		{"EC on P-224 PKCS#8", &pem.Block{Type: "PRIVATE KEY", Bytes: p224PKCS8}, "P-224"},
+		{"RSA with 1024 bits PKCS#1", &pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(rsa1024)}, "at least 2048 bits"},
+		{"RSA with 1024 bits PKCS#8", &pem.Block{Type: "PRIVATE KEY", Bytes: rsa1024PKCS8}, "at least 2048 bits"},
 		{"corrupt SEC 1", &pem.Block{Type: "EC PRIVATE KEY", Bytes: []byte{1, 2, 3}}, "EC PRIVATE KEY"},
 		{"encrypted PKCS#8", &pem.Block{Type: "ENCRYPTED PRIVATE KEY", Bytes: []byte{1, 2, 3}}, "ENCRYPTED PRIVATE KEY"},
 		{"legacy encrypted PEM", &pem.Block{
