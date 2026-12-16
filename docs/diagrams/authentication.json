@@ -3,14 +3,14 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "Authentication: auth sources, construction and requests",
-    "output": ".archify/architecture-authentication-20261211-091027/authentication.html",
+    "output": ".archify/architecture-authentication-20261216-110212/authentication.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:lakekeeper/go-lakekeeper.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "472a107099d1c7403aed8a682d743c60bdc42b0b"
+      "revision": "d89f4715622474d9503a89086a4bb56410739d9e"
     },
     "legend": {
       "entries": {
@@ -42,7 +42,7 @@
       "type": "backend",
       "label": "Umbrella constructors",
       "sublabel": "pkg/lakekeeper",
-      "pos": [40, 340],
+      "pos": [40, 600],
       "size": [200, 64],
       "sources": [
         { "path": "pkg/lakekeeper/lakekeeper.go", "line": 70, "end_line": 78, "label": "NewOAuthClientCredentials delegates" },
@@ -55,10 +55,25 @@
       "type": "external",
       "label": "Application code",
       "sublabel": "builds its own AuthSource",
-      "pos": [40, 480],
+      "pos": [40, 60],
       "size": [200, 64],
       "sources": [
-        { "path": "pkg/core/auth.go", "line": 38, "end_line": 49, "label": "AuthSource interface" }
+        { "path": "pkg/core/auth.go", "line": 38, "end_line": 49, "label": "AuthSource interface" },
+        { "path": "pkg/core/pem.go", "line": 22, "end_line": 50, "label": "ParsePrivateKeyPEM loads the signing key" }
+      ]
+    },
+    {
+      "id": "njb",
+      "type": "backend",
+      "label": "NewWithJWTBearer",
+      "sublabel": "pkg/client",
+      "tag": "first token · WithResource",
+      "pos": [340, 60],
+      "size": [200, 64],
+      "sources": [
+        { "path": "pkg/client/jwt_bearer.go", "line": 28, "end_line": 47, "label": "WithResource replaces the config's, first token" },
+        { "path": "pkg/core/jwtbearer.go", "line": 43, "end_line": 116, "label": "JWTBearerConfig: required and optional inputs" },
+        { "path": "pkg/core/jwtbearer.go", "line": 134, "end_line": 172, "label": "NewJWTBearerAuthSource: first token, TokenKind" }
       ]
     },
     {
@@ -67,12 +82,12 @@
       "label": "NewWithClientCredentials",
       "sublabel": "pkg/client",
       "tag": "first token · WithResource",
-      "pos": [380, 200],
+      "pos": [340, 400],
       "size": [200, 64],
       "sources": [
         { "path": "pkg/client/client.go", "line": 108, "end_line": 144, "label": "resource on token requests, first token" },
         { "path": "pkg/client/client.go", "line": 146, "end_line": 159, "label": "WithHTTPClient client for token requests" },
-        { "path": "pkg/client/client_options.go", "line": 62, "end_line": 125, "label": "WithResource" }
+        { "path": "pkg/client/client_options.go", "line": 60, "end_line": 89, "label": "WithResource" }
       ]
     },
     {
@@ -81,7 +96,7 @@
       "label": "NewWithAuthSource",
       "sublabel": "pkg/client",
       "tag": "options, then Init once",
-      "pos": [380, 340],
+      "pos": [660, 400],
       "size": [200, 64],
       "sources": [
         { "path": "pkg/client/client.go", "line": 79, "end_line": 106, "label": "New, NewWithAuthSource: options, no resource" },
@@ -94,12 +109,26 @@
       "type": "cloud",
       "label": "Identity provider",
       "sublabel": "OAuth2 token endpoint",
-      "pos": [800, 40],
+      "pos": [1040, 220],
       "size": [220, 64],
       "sources": [
         { "path": "pkg/client/client.go", "line": 129, "end_line": 143, "label": "resource parameter, first token" },
         { "path": "pkg/client/client.go", "line": 146, "end_line": 159, "label": "token requests through the WithHTTPClient client" },
-        { "path": "pkg/core/auth.go", "line": 150, "end_line": 210, "label": "NewClientCredentialsAuthSource, 30 s timeout" }
+        { "path": "pkg/core/auth.go", "line": 150, "end_line": 228, "label": "NewClientCredentialsAuthSource, 30 s timeout" }
+      ]
+    },
+    {
+      "id": "jwt",
+      "type": "security",
+      "label": "JWT bearer",
+      "sublabel": "TokenSourceAuthSource",
+      "tag": "service account key · NewJWTBearerAuthSource",
+      "pos": [1040, 40],
+      "size": [220, 64],
+      "sources": [
+        { "path": "pkg/core/jwtbearer.go", "line": 256, "end_line": 291, "label": "signs a new assertion, token request" },
+        { "path": "pkg/core/jwtbearer_sign.go", "line": 88, "end_line": 142, "label": "algorithm follows the key" },
+        { "path": "pkg/core/jwtbearer_claims.go", "line": 38, "end_line": 87, "label": "lifetime, reserved claims, jti, backdated iat" }
       ]
     },
     {
@@ -108,12 +137,12 @@
       "label": "OAuth2 client credentials",
       "sublabel": "TokenSourceAuthSource",
       "tag": "oauth2 · NewOAuthClientCredentials",
-      "pos": [800, 200],
+      "pos": [1040, 400],
       "size": [220, 64],
       "sources": [
         { "path": "pkg/core/auth.go", "line": 75, "end_line": 99, "label": "wraps an oauth2.TokenSource" },
         { "path": "pkg/core/auth.go", "line": 138, "end_line": 148, "label": "Init checks the token source is set" },
-        { "path": "pkg/core/auth.go", "line": 223, "end_line": 286, "label": "Header: Bearer; waits only until ctx is done" }
+        { "path": "pkg/core/auth.go", "line": 275, "end_line": 338, "label": "Header: Bearer; waits only until ctx is done" }
       ]
     },
     {
@@ -122,12 +151,12 @@
       "label": "Static access token",
       "sublabel": "AccessTokenAuthSource",
       "tag": "token · New",
-      "pos": [800, 340],
+      "pos": [1040, 540],
       "size": [220, 64],
       "sources": [
         { "path": "pkg/core/auth.go", "line": 112, "end_line": 114, "label": "fixed Token" },
-        { "path": "pkg/core/auth.go", "line": 318, "end_line": 325, "label": "Init rejects empty token" },
-        { "path": "pkg/core/auth.go", "line": 327, "end_line": 329, "label": "Header" }
+        { "path": "pkg/core/auth.go", "line": 370, "end_line": 377, "label": "Init rejects empty token" },
+        { "path": "pkg/core/auth.go", "line": 379, "end_line": 381, "label": "Header" }
       ]
     },
     {
@@ -136,12 +165,12 @@
       "label": "Kubernetes service account",
       "sublabel": "K8sServiceAccountAuthSource",
       "tag": "k8s · NewK8sServiceAccount",
-      "pos": [800, 480],
+      "pos": [1040, 680],
       "size": [220, 64],
       "sources": [
         { "path": "pkg/core/auth.go", "line": 17, "end_line": 21, "label": "default token path" },
-        { "path": "pkg/core/auth.go", "line": 335, "end_line": 346, "label": "Init reads the token file" },
-        { "path": "pkg/core/auth.go", "line": 368, "end_line": 374, "label": "Header re-reads the file" }
+        { "path": "pkg/core/auth.go", "line": 387, "end_line": 398, "label": "Init reads the token file" },
+        { "path": "pkg/core/auth.go", "line": 420, "end_line": 426, "label": "Header re-reads the file" }
       ]
     },
     {
@@ -150,7 +179,7 @@
       "label": "AuthRoundTripper",
       "sublabel": "pkg/core",
       "tag": "every request, every retry",
-      "pos": [1200, 340],
+      "pos": [1440, 400],
       "size": [180, 64],
       "sources": [
         { "path": "pkg/core/transport.go", "line": 74, "end_line": 96, "label": "RoundTrip calls Header" }
@@ -162,10 +191,10 @@
       "label": "WithInitialBootstrap",
       "sublabel": "optional, at construction",
       "tag": "skipped if bootstrapped",
-      "pos": [380, 640],
+      "pos": [660, 860],
       "size": [200, 64],
       "sources": [
-        { "path": "pkg/client/client_options.go", "line": 222, "end_line": 232, "label": "no-op without terms" },
+        { "path": "pkg/client/client_options.go", "line": 185, "end_line": 195, "label": "no-op without terms" },
         { "path": "pkg/client/client.go", "line": 237, "end_line": 242, "label": "runs after wiring" },
         { "path": "pkg/client/client.go", "line": 311, "end_line": 318, "label": "runBootstrap" }
       ]
@@ -175,7 +204,7 @@
       "type": "cloud",
       "label": "Lakekeeper server",
       "sublabel": "Management API",
-      "pos": [1200, 640],
+      "pos": [1440, 860],
       "size": [180, 64],
       "sources": [
         { "path": "pkg/client/server.go", "line": 23, "end_line": 79, "label": "Info, Bootstrap, BootstrapIfNeeded" }
@@ -185,32 +214,30 @@
   "connections": [
     { "id": "lkctl-ncc", "from": "lkctl", "to": "ncc", "label": "oauth2, --resource" },
     { "id": "lkctl-construct", "from": "lkctl", "to": "construct", "label": "token | k8s" },
-    {
-      "id": "umbrella-ncc",
-      "from": "umbrella",
-      "to": "ncc",
-      "label": "NewOAuthClientCredentials",
-      "fromSide": "left",
-      "toSide": "top",
-      "via": [[20, 372], [20, 170], [480, 170]]
-    },
+    { "id": "umbrella-ncc", "from": "umbrella", "to": "ncc", "label": "NewOAuthClientCredentials" },
     { "id": "umbrella-construct", "from": "umbrella", "to": "construct", "label": "by constructor", "variant": "emphasis" },
     { "id": "ncc-construct", "from": "ncc", "to": "construct", "label": "shares Init and wiring", "variant": "dashed" },
     { "id": "app-construct", "from": "app", "to": "construct", "label": "any AuthSource" },
+    { "id": "app-njb", "from": "app", "to": "njb", "label": "service account key" },
+    {
+      "id": "njb-construct",
+      "from": "njb",
+      "to": "construct",
+      "label": "shares Init and wiring",
+      "variant": "dashed"
+    },
+    { "id": "init-jwt", "from": "construct", "to": "jwt", "label": "Init: token source set", "variant": "security" },
     { "id": "init-oauth", "from": "construct", "to": "oauth", "label": "Init: token source set", "variant": "security" },
     { "id": "init-token", "from": "construct", "to": "token", "label": "Init: token not empty", "variant": "security" },
     { "id": "init-k8s", "from": "construct", "to": "k8s", "label": "Init: file readable", "variant": "security" },
-    { "id": "oauth-idp", "from": "oauth", "to": "idp", "label": "token request + resource, 30 s default timeout" },
     {
-      "id": "ncc-idp",
-      "from": "ncc",
+      "id": "oauth-idp",
+      "from": "oauth",
       "to": "idp",
-      "label": "first token + resource",
-      "variant": "dashed",
-      "fromSide": "right",
-      "toSide": "left",
-      "via": [[690, 232], [690, 72]]
+      "label": "token request + resource indicator, 30 s default timeout"
     },
+    { "id": "jwt-idp", "from": "jwt", "to": "idp", "label": "signed assertion + resource indicator, 30 s default timeout" },
+    { "id": "header-jwt", "from": "art", "to": "jwt", "label": "Header: cached or new token" },
     { "id": "header-oauth", "from": "art", "to": "oauth", "label": "Header: cached or new token" },
     { "id": "header-token", "from": "art", "to": "token", "label": "Header: Bearer access token", "variant": "emphasis" },
     { "id": "header-k8s", "from": "art", "to": "k8s", "label": "Header: re-read file" },
@@ -224,8 +251,9 @@
       "title": "Init at construction",
       "items": [
         "NewWithAuthSource calls Init once, before any request, and fails with \"init auth source\" if it errors.",
-        "The static token must not be empty and the Kubernetes token file must be readable and non-empty; OAuth2 only checks that its token source is set and never fetches a token.",
-        "NewWithClientCredentials, behind lakekeeper.NewOAuthClientCredentials and lkctl's oauth2 mode, fetches the first OAuth2 token through core.NewClientCredentialsAuthSource, then runs the same steps as NewWithAuthSource, so a wrong token URL or wrong credentials still fail at construction."
+        "The static token must not be empty and the Kubernetes token file must be readable and non-empty; the OAuth2 and JWT bearer sources only check that their token source is set and never fetch a token.",
+        "NewWithClientCredentials, behind lakekeeper.NewOAuthClientCredentials and lkctl's oauth2 mode, fetches the first OAuth2 token through core.NewClientCredentialsAuthSource, then runs the same steps as NewWithAuthSource, so a wrong token URL or wrong credentials still fail at construction.",
+        "NewWithJWTBearer does the same through core.NewJWTBearerAuthSource, so a wrong token URL or a rejected assertion fails at construction. Only application code reaches it."
       ]
     },
     {
@@ -234,7 +262,7 @@
       "items": [
         "--auth-mode (or LAKEKEEPER_AUTH_MODE) picks oauth2, token or k8s; oauth2 is the default.",
         "lkctl first checks the flags the mode needs and rejects an unknown mode.",
-        "In oauth2 mode it calls NewWithClientCredentials with --resource (or LAKEKEEPER_RESOURCE); token and k8s build their auth source and call NewWithAuthSource."
+        "In oauth2 mode it calls NewWithClientCredentials with --resource (or LAKEKEEPER_RESOURCE); token and k8s build their auth source and call NewWithAuthSource. It has no JWT bearer mode."
       ]
     },
     {
@@ -242,18 +270,19 @@
       "title": "Header on every request",
       "items": [
         "AuthRoundTripper calls Header on every attempt, retries included, and keeps a header the caller already set.",
-        "All three send the Bearer scheme. OAuth2 fetches a token on the first request if none is cached and reuses it until it expires, the static token never changes, and the Kubernetes token file is re-read each time.",
-        "When OAuth2 must fetch, a request waits for the token only until its context is done, then fails without a retry. Concurrent requests share one fetch, which keeps running; with a caching token source, which the core constructors build, its token serves later requests.",
-        "NewClientCredentialsAuthSource, used by NewWithClientCredentials, bounds each fetch with a 30 s timeout unless the HTTP client set in its ctx with oauth2.HTTPClient has its own; a timeout is transient, so the request is retried.",
-        "NewWithClientCredentials sends token requests through the WithHTTPClient client, which gets the 30 s timeout if it has no Timeout; an HTTP client already in ctx wins."
+        "All four send the Bearer scheme. OAuth2 and JWT bearer fetch a token on the first request if none is cached and reuse it until it expires, the static token never changes, and the Kubernetes token file is re-read each time.",
+        "JWT bearer signs a new assertion, with a new jti and an iat 10 s in the past, for every fetch and ignores any refresh token.",
+        "When OAuth2 or JWT bearer must fetch, a request waits for the token only until its context is done, then fails without a retry. Concurrent requests share one fetch, which keeps running; with a caching token source, which the core constructors build, its token serves later requests.",
+        "NewClientCredentialsAuthSource and NewJWTBearerAuthSource, used by NewWithClientCredentials and NewWithJWTBearer, bound each fetch with a 30 s timeout unless the HTTP client set in its ctx with oauth2.HTTPClient has its own; a timeout is transient, so the request is retried.",
+        "NewWithClientCredentials and NewWithJWTBearer send token requests through the WithHTTPClient client, which gets the 30 s timeout if it has no Timeout; an HTTP client already in ctx wins."
       ]
     },
     {
       "dot": "violet",
       "title": "Resource indicator (RFC 8707)",
       "items": [
-        "WithResource adds a resource parameter to every token request of NewWithClientCredentials: the Lakekeeper server URL, or a token audience URN that the identity provider defines.",
-        "An empty resource sends none; any other must be an absolute URI without a fragment or user information, with a host for http and https. New and NewWithAuthSource send no token requests and reject a non-empty one."
+        "WithResource adds a resource indicator to every token request of NewWithClientCredentials and NewWithJWTBearer: the Lakekeeper server URL, or a token audience URN that the identity provider defines.",
+        "An empty resource indicator sends none; any other must be an absolute URI without a fragment or user information, with a host for http and https. New and NewWithAuthSource send no token requests and reject a non-empty one."
       ]
     },
     {

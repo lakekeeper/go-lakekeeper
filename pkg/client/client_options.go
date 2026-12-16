@@ -2,15 +2,13 @@ package client
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
-	"net/url"
-	"strings"
 	"time"
 
 	"github.com/hashicorp/go-retryablehttp"
 
 	managementv1 "github.com/lakekeeper/go-lakekeeper/pkg/apis/management/v1"
+	"github.com/lakekeeper/go-lakekeeper/pkg/core"
 )
 
 // Option customises a Client at construction time. Options apply in order,
@@ -60,11 +58,12 @@ func WithUserAgent(userAgent string) Option {
 }
 
 // WithResource sets the resource indicator (RFC 8707) that
-// NewWithClientCredentials sends as the resource parameter on every token
-// request: the Lakekeeper server URL, or a token audience URN that the
-// identity provider defines. It asks the identity provider for a token bound
-// to that resource. Identity providers without resource indicators ignore
-// it. An empty resource adds none, so the option is a no-op.
+// NewWithClientCredentials and NewWithJWTBearer send as the resource
+// parameter on every token request: the Lakekeeper server URL, or a token
+// audience URN that the identity provider defines. It asks the identity
+// provider for a token bound to that resource. Identity providers without
+// resource indicators ignore it. An empty resource adds none, so the option
+// is a no-op.
 //
 // A non-empty resource must be an absolute URI without a fragment (RFC 8707,
 // section 2), with something after the scheme and without user information,
@@ -74,54 +73,19 @@ func WithUserAgent(userAgent string) Option {
 // resource goes to the identity provider on every token request.
 //
 // A non-empty resource replaces any resource already in the config's
-// EndpointParams; an empty one leaves them. New and NewWithAuthSource send no token requests,
-// so a non-empty resource fails their construction.
+// EndpointParams (client credentials) or Resource (JWT bearer); an empty one
+// leaves them. New and NewWithAuthSource send no token requests, so a
+// non-empty resource fails their construction.
 func WithResource(resource string) Option {
 	return func(s *settings) error {
 		if resource != "" {
-			if err := validateResource(resource); err != nil {
+			if err := core.ValidateResource(resource); err != nil {
 				return err
 			}
 		}
 		s.resource = resource
 		return nil
 	}
-}
-
-// validateResource returns an error unless resource is an absolute URI
-// without a fragment or user information, with something after the scheme
-// and, for http and https, with a host. The error never shows a password.
-func validateResource(resource string) error {
-	invalid := func(shown string) error {
-		return fmt.Errorf("resource %q must be an absolute URI without a fragment or user information, "+
-			"with a host for http and https (RFC 8707)", shown)
-	}
-	u, err := url.Parse(resource)
-	if err != nil {
-		// url.Parse's error quotes the input, which may hold a password, so
-		// it is not wrapped.
-		return invalid("<unparsable>")
-	}
-	if u.User != nil {
-		return invalid(u.Redacted())
-	}
-	if !u.IsAbs() {
-		return invalid(resource)
-	}
-	// A "#" can only start a fragment; url.Parse drops an empty one.
-	if strings.Contains(resource, "#") {
-		return invalid(resource)
-	}
-	// IsAbs only needs a scheme, so "urn:" and "x:" would pass.
-	if u.Opaque == "" && u.Host == "" && u.Path == "" && u.RawQuery == "" {
-		return invalid(resource)
-	}
-	// url.Parse lowercases the scheme. Hostname drops the port, so
-	// "https://:8443" has no host either.
-	if (u.Scheme == "http" || u.Scheme == "https") && u.Hostname() == "" {
-		return invalid(resource)
-	}
-	return nil
 }
 
 // WithHTTPClient supplies the HTTP client whose settings the SDK builds on.
@@ -136,8 +100,9 @@ func validateResource(resource string) error {
 // The supplied client is copied, never mutated. It also applies to the
 // requests sent by WithInitialBootstrap and to the token requests of
 // NewWithClientCredentials (see there), and CatalogV1 uses its transport
-// (see CatalogV1). Token requests get all of it, its Jar and CheckRedirect
-// included, so cookies and redirect rules reach the identity provider too.
+// (see CatalogV1). Token requests get all of it, its Jar included, so
+// cookies reach the identity provider too, but they follow no redirects,
+// whatever CheckRedirect says.
 // A nil client fails construction.
 func WithHTTPClient(httpClient *http.Client) Option {
 	return func(s *settings) error {

@@ -1,6 +1,8 @@
 package lakekeeper_test
 
 import (
+	"crypto/rand"
+	"crypto/rsa"
 	"net/http"
 	"testing"
 	"time"
@@ -9,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	managementv1 "github.com/lakekeeper/go-lakekeeper/pkg/apis/management/v1"
+	"github.com/lakekeeper/go-lakekeeper/pkg/core"
 	"github.com/lakekeeper/go-lakekeeper/pkg/lakekeeper"
 	"github.com/lakekeeper/go-lakekeeper/pkg/testutil"
 )
@@ -185,4 +188,29 @@ func TestNewOAuthClientCredentialsSendsResource(t *testing.T) {
 	form := tokens.Last(t)
 	assert.Equal(t, "https://lakekeeper.example.com", form.Get("resource"))
 	assert.Equal(t, "lakekeeper", form.Get("scope"))
+}
+
+// TestNewWithJWTBearerSendsResource confirms umbrella callers reach the JWT
+// bearer login: the constructor signs an assertion, sends it with the
+// resource indicator WithResource sets, and fetches the first token.
+func TestNewWithJWTBearerSendsResource(t *testing.T) {
+	t.Parallel()
+
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	require.NoError(t, err)
+	tokenURL, tokens := testutil.TokenEndpoint(t, time.Hour)
+
+	_, err = lakekeeper.NewWithJWTBearer(t.Context(), "http://lakekeeper.invalid", &core.JWTBearerConfig{
+		Key:      key,
+		Issuer:   "service-account",
+		Subject:  "service-account",
+		Audience: tokenURL,
+		TokenURL: tokenURL,
+	}, lakekeeper.WithResource("https://lakekeeper.example.com"))
+
+	require.NoError(t, err)
+	form := tokens.Last(t)
+	assert.Equal(t, "urn:ietf:params:oauth:grant-type:jwt-bearer", form.Get("grant_type"))
+	assert.NotEmpty(t, form.Get("assertion"))
+	assert.Equal(t, "https://lakekeeper.example.com", form.Get("resource"))
 }

@@ -154,6 +154,8 @@ func (as *TokenSourceAuthSource) Init(_ context.Context) error {
 // request. The token source caches the token and fetches a new one before
 // it expires; with TokenKindID, also before the ID token expires, as
 // ReuseIDTokenSource does. TokenKindID needs the openid scope in cfg.Scopes.
+// A token response without expires_in expires at the access token's exp
+// claim if the access token is a JWT, or else 5 minutes after the fetch.
 //
 // ctx bounds the first fetch only. Later fetches use ctx's values, such as
 // an HTTP client set with the oauth2.HTTPClient key, but not its deadline or
@@ -162,18 +164,33 @@ func (as *TokenSourceAuthSource) Init(_ context.Context) error {
 // Every fetch, the first included, has a timeout, so a token endpoint that
 // never answers fails the fetch rather than blocking every request behind
 // the token cache's lock. To use another transport or timeout, set an
-// *http.Client with the oauth2.HTTPClient key in ctx. A client with a
-// Timeout is used unchanged; one without gets a 30 second Timeout on a copy.
-// Without a client in ctx, fetches use http.DefaultTransport and the 30
-// second timeout.
+// *http.Client with the oauth2.HTTPClient key in ctx. Fetches use a copy of
+// it, with a 30 second Timeout if it has none. Without a client in ctx,
+// fetches use http.DefaultTransport and the 30 second timeout.
+//
+// Token requests follow no redirects, whatever the client's CheckRedirect
+// says: on a 307 or 308, Go would send the client secret again to the new
+// location, on any host. A redirect fails the fetch with its status.
 func NewClientCredentialsAuthSource(ctx context.Context, cfg *clientcredentials.Config, kind TokenKind) (*TokenSourceAuthSource, error) {
-	ctx = withTokenFetchTimeout(ctx)
-	first, err := cfg.Token(ctx)
+	ctx = withTokenFetchClient(ctx)
+	fetch := tokenFetch{ctx: context.WithoutCancel(ctx), fetch: cfg.Token}
+	first, err := fetch.within(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("initial token fetch failed (check token URL and credentials): %w", err)
 	}
-	var fetch oauth2.TokenSource = clientCredentialsFetch{ctx: context.WithoutCancel(ctx), cfg: cfg}
+	return newTokenSourceAuthSource(first, fetch, kind)
+}
+
+// newTokenSourceAuthSource returns the TokenSourceAuthSource that sends the
+// token kind selects, from the first token and fetch, which gets every later
+// token. The token source caches the token and fetches a new one before it
+// expires; with TokenKindID, also before the ID token expires, as
+// ReuseIDTokenSource does, and the first token's ID token is checked. It
+// fails when first lacks the selected token. The constructors of auth sources
+// that fetch their first token share it.
+func newTokenSourceAuthSource(first *oauth2.Token, fetch oauth2.TokenSource, kind TokenKind) (*TokenSourceAuthSource, error) {
 	if kind == TokenKindID {
+		var err error
 		if first, err = idTokenExpiryOf(first); err != nil {
 			return nil, fmt.Errorf("initial token: %w", err)
 		}
@@ -186,38 +203,73 @@ func NewClientCredentialsAuthSource(ctx context.Context, cfg *clientcredentials.
 	return as, nil
 }
 
-// defaultTokenFetchTimeout bounds each token fetch of
-// NewClientCredentialsAuthSource whose HTTP client has no Timeout. A variable
-// so tests can shorten it.
+// defaultTokenFetchTimeout bounds each token fetch whose HTTP client has no
+// Timeout; withTokenFetchClient applies it. A variable so tests can shorten
+// it.
 var defaultTokenFetchTimeout = 30 * time.Second
 
-// withTokenFetchTimeout returns ctx with an oauth2.HTTPClient that has a
-// Timeout: ctx's own if it has one, a copy of it with
-// defaultTokenFetchTimeout if not, or a new client with that timeout.
-func withTokenFetchTimeout(ctx context.Context) context.Context {
-	c, ok := ctx.Value(oauth2.HTTPClient).(*http.Client)
-	switch {
-	case !ok || c == nil:
-		c = &http.Client{}
-	case c.Timeout != 0:
-		return ctx
-	default:
-		copied := *c
-		c = &copied
+// withTokenFetchClient returns ctx with the oauth2.HTTPClient for token
+// requests: a copy of ctx's own client, or a new client, that follows no
+// redirects and has a Timeout, defaultTokenFetchTimeout if the client has
+// none. A token endpoint has no reason to redirect, and on a 307 or 308 Go
+// sends the form again to the new location, on any host, so the client
+// secret or the assertion would go along. The redirect's response is
+// returned instead and fails the fetch. ctx's client is not changed.
+func withTokenFetchClient(ctx context.Context) context.Context {
+	var c http.Client
+	if ctxClient, ok := ctx.Value(oauth2.HTTPClient).(*http.Client); ok && ctxClient != nil {
+		c = *ctxClient
 	}
-	c.Timeout = defaultTokenFetchTimeout
-	return context.WithValue(ctx, oauth2.HTTPClient, c)
+	if c.Timeout == 0 {
+		c.Timeout = defaultTokenFetchTimeout
+	}
+	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return context.WithValue(ctx, oauth2.HTTPClient, &c)
 }
 
-// clientCredentialsFetch fetches a new client-credentials token on every call.
-// It holds a context because oauth2.TokenSource.Token takes none.
-type clientCredentialsFetch struct {
-	ctx context.Context
-	cfg *clientcredentials.Config
+// tokenFetch fetches a new token on every call. It holds a context because
+// oauth2.TokenSource.Token takes none. A token whose response gave no expiry
+// gets one (see withExpiry).
+type tokenFetch struct {
+	ctx   context.Context
+	fetch func(ctx context.Context) (*oauth2.Token, error)
 }
 
-func (f clientCredentialsFetch) Token() (*oauth2.Token, error) {
-	return f.cfg.Token(f.ctx)
+func (f tokenFetch) Token() (*oauth2.Token, error) {
+	return f.within(f.ctx)
+}
+
+// within fetches a new token within ctx instead of f's own context.
+func (f tokenFetch) within(ctx context.Context) (*oauth2.Token, error) {
+	t, err := f.fetch(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return withExpiry(t), nil
+}
+
+// defaultTokenLifetime is how long a token is cached when its response has
+// no expires_in and its access token is no JWT with an exp claim.
+const defaultTokenLifetime = 5 * time.Minute
+
+// withExpiry returns t with an Expiry when the token response gave none
+// (RFC 6749, section 5.1 only recommends expires_in): the access token's exp
+// claim if the access token is a JWT that has one, else defaultTokenLifetime
+// from now. Without an Expiry, oauth2.ReuseTokenSource would cache the token
+// forever, and once the server expired it every request would fail with 401.
+// The access token's signature is not verified: the client only reads exp
+// to schedule the refresh. t itself is not changed.
+func withExpiry(t *oauth2.Token) *oauth2.Token {
+	if !t.Expiry.IsZero() {
+		return t
+	}
+	adjusted := *t
+	if exp, err := jwtExpiry(t.AccessToken, "access token"); err == nil && !exp.IsZero() {
+		adjusted.Expiry = exp
+	} else {
+		adjusted.Expiry = time.Now().Add(defaultTokenLifetime)
+	}
+	return &adjusted
 }
 
 // Header returns the Authorization header carrying the token TokenKind
