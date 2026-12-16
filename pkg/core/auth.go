@@ -162,12 +162,15 @@ func (as *TokenSourceAuthSource) Init(_ context.Context) error {
 // Every fetch, the first included, has a timeout, so a token endpoint that
 // never answers fails the fetch rather than blocking every request behind
 // the token cache's lock. To use another transport or timeout, set an
-// *http.Client with the oauth2.HTTPClient key in ctx. A client with a
-// Timeout is used unchanged; one without gets a 30 second Timeout on a copy.
-// Without a client in ctx, fetches use http.DefaultTransport and the 30
-// second timeout.
+// *http.Client with the oauth2.HTTPClient key in ctx. Fetches use a copy of
+// it, with a 30 second Timeout if it has none. Without a client in ctx,
+// fetches use http.DefaultTransport and the 30 second timeout.
+//
+// Token requests follow no redirects, whatever the client's CheckRedirect
+// says: on a 307 or 308, Go would send the client secret again to the new
+// location, on any host. A redirect fails the fetch with its status.
 func NewClientCredentialsAuthSource(ctx context.Context, cfg *clientcredentials.Config, kind TokenKind) (*TokenSourceAuthSource, error) {
-	ctx = withTokenFetchTimeout(ctx)
+	ctx = withTokenFetchClient(ctx)
 	first, err := cfg.Token(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("initial token fetch failed (check token URL and credentials): %w", err)
@@ -198,26 +201,27 @@ func newTokenSourceAuthSource(first *oauth2.Token, fetch oauth2.TokenSource, kin
 }
 
 // defaultTokenFetchTimeout bounds each token fetch whose HTTP client has no
-// Timeout; withTokenFetchTimeout applies it. A variable so tests can shorten
+// Timeout; withTokenFetchClient applies it. A variable so tests can shorten
 // it.
 var defaultTokenFetchTimeout = 30 * time.Second
 
-// withTokenFetchTimeout returns ctx with an oauth2.HTTPClient that has a
-// Timeout: ctx's own if it has one, a copy of it with
-// defaultTokenFetchTimeout if not, or a new client with that timeout.
-func withTokenFetchTimeout(ctx context.Context) context.Context {
-	c, ok := ctx.Value(oauth2.HTTPClient).(*http.Client)
-	switch {
-	case !ok || c == nil:
-		c = &http.Client{}
-	case c.Timeout != 0:
-		return ctx
-	default:
-		copied := *c
-		c = &copied
+// withTokenFetchClient returns ctx with the oauth2.HTTPClient for token
+// requests: a copy of ctx's own client, or a new client, that follows no
+// redirects and has a Timeout, defaultTokenFetchTimeout if the client has
+// none. A token endpoint has no reason to redirect, and on a 307 or 308 Go
+// sends the form again to the new location, on any host, so the client
+// secret or the assertion would go along. The redirect's response is
+// returned instead and fails the fetch. ctx's client is not changed.
+func withTokenFetchClient(ctx context.Context) context.Context {
+	var c http.Client
+	if ctxClient, ok := ctx.Value(oauth2.HTTPClient).(*http.Client); ok && ctxClient != nil {
+		c = *ctxClient
 	}
-	c.Timeout = defaultTokenFetchTimeout
-	return context.WithValue(ctx, oauth2.HTTPClient, c)
+	if c.Timeout == 0 {
+		c.Timeout = defaultTokenFetchTimeout
+	}
+	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return context.WithValue(ctx, oauth2.HTTPClient, &c)
 }
 
 // tokenFetch fetches a new token on every call. It holds a context because

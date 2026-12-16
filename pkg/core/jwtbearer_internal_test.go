@@ -58,7 +58,7 @@ func TestJWTBearer_DefaultTimeout(t *testing.T) {
 		assert.True(t, (&AuthSourceError{Err: err}).Transient(), "a timeout is transient: %v", err)
 	})
 
-	t.Run("a ctx client with Timeout is used unchanged", func(t *testing.T) {
+	t.Run("a ctx client keeps its Timeout", func(t *testing.T) {
 		ctxClient := &http.Client{Timeout: 100 * time.Millisecond}
 		ctx := context.WithValue(context.Background(), oauth2.HTTPClient, ctxClient)
 		cfg := hangingConfig(t)

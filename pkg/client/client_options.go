@@ -100,8 +100,9 @@ func WithResource(resource string) Option {
 // The supplied client is copied, never mutated. It also applies to the
 // requests sent by WithInitialBootstrap and to the token requests of
 // NewWithClientCredentials (see there), and CatalogV1 uses its transport
-// (see CatalogV1). Token requests get all of it, its Jar and CheckRedirect
-// included, so cookies and redirect rules reach the identity provider too.
+// (see CatalogV1). Token requests get all of it, its Jar included, so
+// cookies reach the identity provider too, but they follow no redirects,
+// whatever CheckRedirect says.
 // A nil client fails construction.
 func WithHTTPClient(httpClient *http.Client) Option {
 	return func(s *settings) error {

@@ -19,9 +19,9 @@ import (
 // effect. baseURL is treated as in NewWithAuthSource.
 //
 // Token requests use the HTTP client set in ctx with the oauth2.HTTPClient
-// key, if any; else the WithHTTPClient client; else a default client. One
-// without a Timeout gets a 30 second Timeout on a copy (see
-// core.NewJWTBearerAuthSource).
+// key, if any; else the WithHTTPClient client; else a default client. They
+// get a copy that follows no redirects, with a 30 second Timeout if the
+// client has none (see core.NewJWTBearerAuthSource).
 //
 // To send the ID token instead of the access token, or to chain the token
 // into another flow, build the token source with core.JWTBearerConfig.

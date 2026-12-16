@@ -268,8 +268,8 @@ request. With the default 4 retries (go-retryablehttp's default; see
 `client.WithRetryMax`), a request with no deadline can wait through 5
 fetches, about 2.5 minutes plus backoff, before it fails, so give requests
 a deadline. For another timeout or transport, pass an HTTP client in the
-context. A client with a `Timeout` is used unchanged for every fetch; one
-without gets the 30 second timeout on a copy:
+context. Every fetch uses a copy of it, with the 30 second timeout if it
+has no `Timeout`:
 
 ```go
 ctx = context.WithValue(ctx, oauth2.HTTPClient, &http.Client{Timeout: 10 * time.Second})
@@ -282,6 +282,12 @@ the client given to `client.WithHTTPClient`, so its proxy or private CA
 reaches the identity provider too. Like a client in the context, it gets
 the 30 second timeout on a copy if it has no `Timeout`. An HTTP client in
 the context wins over it.
+
+Token requests follow no redirects, whatever the HTTP client's
+`CheckRedirect` says: on a 307 or 308, Go would send the client secret or
+the assertion again to the new location, on any host. A token endpoint
+that redirects fails the fetch with the redirect's status; set the token
+URL to the final location.
 
 A token source you build yourself, such as `cfg.TokenSource(ctx)`, has no
 default: `golang.org/x/oauth2` uses `http.DefaultClient`, which has no

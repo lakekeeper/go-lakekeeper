@@ -115,9 +115,9 @@ func NewWithAuthSource(ctx context.Context, baseURL string, as core.AuthSource, 
 // it have no effect. baseURL is treated as in NewWithAuthSource.
 //
 // Token requests use the HTTP client set in ctx with the oauth2.HTTPClient
-// key, if any; else the WithHTTPClient client; else a default client. One
-// without a Timeout gets a 30 second Timeout on a copy (see
-// core.NewClientCredentialsAuthSource).
+// key, if any; else the WithHTTPClient client; else a default client. They
+// get a copy that follows no redirects, with a 30 second Timeout if the
+// client has none (see core.NewClientCredentialsAuthSource).
 func NewWithClientCredentials(ctx context.Context, baseURL string, cfg *clientcredentials.Config, options ...Option) (*Client, error) {
 	if cfg == nil {
 		return nil, errors.New("client credentials config must not be nil")

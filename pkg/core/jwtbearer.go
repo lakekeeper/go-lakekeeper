@@ -113,13 +113,13 @@ type JWTBearerConfig struct {
 // changes to c, to its Scopes or to its ExtraClaims have no effect on it; the
 // signer in Key is shared.
 //
-// Every fetch has a timeout, as with NewClientCredentialsAuthSource: an
-// *http.Client set in ctx with the oauth2.HTTPClient key is used unchanged
-// if it has a Timeout and on a copy with a 30 second Timeout if not; without
-// one, fetches use http.DefaultTransport and the 30 second timeout. Fetches
-// use ctx's values but not its deadline or cancellation.
+// Every fetch has a timeout and follows no redirects, as with
+// NewClientCredentialsAuthSource: fetches use a copy of an *http.Client set
+// in ctx with the oauth2.HTTPClient key, with a 30 second Timeout if it has
+// none; without one, they use http.DefaultTransport and the 30 second
+// timeout. Fetches use ctx's values but not its deadline or cancellation.
 func (c *JWTBearerConfig) TokenSource(ctx context.Context) (oauth2.TokenSource, error) {
-	f, err := c.newFetch(withTokenFetchTimeout(ctx))
+	f, err := c.newFetch(withTokenFetchClient(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +145,7 @@ func NewJWTBearerAuthSource(ctx context.Context, cfg *JWTBearerConfig, kind Toke
 	if cfg == nil {
 		return nil, errors.New("NewJWTBearerAuthSource: cfg is nil")
 	}
-	ctx = withTokenFetchTimeout(ctx)
+	ctx = withTokenFetchClient(ctx)
 	fetch, err := cfg.newFetch(ctx)
 	if err != nil {
 		return nil, err

@@ -519,7 +519,7 @@ Management API client). Transport options in `opts` take precedence:
 |---|---|
 | `WithUserAgent(ua)` | Override the `User-Agent` header (default: `go-lakekeeper/<version>`) |
 | `WithResource(r)` | `NewWithClientCredentials` and `NewWithJWTBearer` send `r` as the `resource` parameter (RFC 8707 resource indicator) on every token request: the server URL or a token audience URN the identity provider defines. Replaces any `resource` in the client credentials config's `EndpointParams` or the JWT bearer config's `Resource`. Empty adds none and leaves a `resource` already in `EndpointParams` (a no-op); any other `r` must be an absolute URI without a fragment or user information, with a host for `http` and `https`, or construction fails. Identity providers without resource indicators ignore it. `New` and `NewWithAuthSource` build no token requests and fail construction on a non-empty `r` |
-| `WithHTTPClient(hc)` | Build on `hc`: its `Transport` (nil → `http.DefaultTransport`) sits under the auth and retry layers; `Timeout`, `CheckRedirect` and `Jar` carry over. `hc` is copied, never mutated. Also used by `WithInitialBootstrap` and by the token requests of `NewWithClientCredentials` and `NewWithJWTBearer`, `Jar` and `CheckRedirect` included (a copy with a 30 second `Timeout` if `hc` has none; an `oauth2.HTTPClient` in `ctx` wins); `CatalogV1` uses its transport (see [Catalog helper](#catalog-helper)). For a private CA, `InsecureSkipVerify`, a proxy, or timeouts. `nil` fails construction |
+| `WithHTTPClient(hc)` | Build on `hc`: its `Transport` (nil → `http.DefaultTransport`) sits under the auth and retry layers; `Timeout`, `CheckRedirect` and `Jar` carry over. `hc` is copied, never mutated. Also used by `WithInitialBootstrap` and by the token requests of `NewWithClientCredentials` and `NewWithJWTBearer`, `Jar` included, on a copy that follows no redirects whatever `CheckRedirect` says (with a 30 second `Timeout` if `hc` has none; an `oauth2.HTTPClient` in `ctx` wins); `CatalogV1` uses its transport (see [Catalog helper](#catalog-helper)). For a private CA, `InsecureSkipVerify`, a proxy, or timeouts. `nil` fails construction |
 | `WithoutRetries()` | Disable the retry layer entirely |
 | `WithRetryMax(n)` | Override the maximum retry count |
 | `WithRetryWait(min, max)` | Override the backoff window |
@@ -629,9 +629,9 @@ construction; `client.NewWithClientCredentials` (and so
 Its `ctx` bounds that first fetch only: later fetches keep the context's
 values (such as an HTTP client set with `oauth2.HTTPClient`) but not its
 deadline or cancellation, so the client keeps working after `ctx` ends.
-Every fetch, the first included, has a timeout: an `*http.Client` set
-with `oauth2.HTTPClient` is used unchanged if it has a `Timeout` and gets a
-30 second one on a copy if not; without one, fetches use a client with a
+Every fetch, the first included, has a timeout and follows no redirects:
+fetches use a copy of an `*http.Client` set with `oauth2.HTTPClient`, with
+a 30 second `Timeout` if it has none; without one, they use a client with a
 30 second timeout.
 `client.NewWithClientCredentials` sets the `WithHTTPClient` client there
 when `ctx` has none. A token source you build yourself has no such default (see
