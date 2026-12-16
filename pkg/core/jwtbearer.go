@@ -86,7 +86,8 @@ type JWTBearerConfig struct {
 	// endpoint, for identity providers that require client authentication
 	// with this grant. They are sent in the form body (client_id and
 	// client_secret), only when ClientID is set: without it, the token
-	// request carries no client authentication at all.
+	// request carries no client authentication at all. A ClientSecret
+	// without a ClientID is a configuration error.
 	ClientID     string
 	ClientSecret string
 }
@@ -169,6 +170,10 @@ func (c *JWTBearerConfig) validate() error {
 		if err := ValidateResource(c.Resource); err != nil {
 			errs = append(errs, fmt.Errorf("JWTBearerConfig: Resource: %w", err))
 		}
+	}
+	if c.ClientSecret != "" && c.ClientID == "" {
+		errs = append(errs, errors.New("JWTBearerConfig: ClientSecret is set but ClientID is not; "+
+			"client authentication is sent only with a ClientID"))
 	}
 	if c.Key != nil {
 		if _, err := c.resolvedAlgorithm(); err != nil {

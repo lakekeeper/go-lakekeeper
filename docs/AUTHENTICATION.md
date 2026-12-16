@@ -395,7 +395,7 @@ grant says which value it expects for each one.
 | `Scopes` | Sent as the `scope` parameter of the token request, never as a claim. For an identity provider that wants a `scope` claim in the assertion too, set `ExtraClaims["scope"]` yourself |
 | `ExtraClaims` | More claims for the assertion. A name the SDK sets itself (`iss`, `sub`, `aud`, `jti`, `iat`, `exp`) is an error, as is a value that cannot be encoded as JSON |
 | `Resource` | The [resource indicator](#oauth2-client-credentials) (RFC 8707) sent as the `resource` parameter of the token request. It must be an absolute URI without a fragment or user information, as for `client.WithResource`, which replaces it |
-| `ClientID`, `ClientSecret` | For an identity provider that also authenticates the client with this grant. They go in the form body (`client_id`, `client_secret`) and only when `ClientID` is set; without it the token request carries no client authentication at all |
+| `ClientID`, `ClientSecret` | For an identity provider that also authenticates the client with this grant. They go in the form body (`client_id`, `client_secret`) and only when `ClientID` is set; without it the token request carries no client authentication at all. A `ClientSecret` without a `ClientID` is an error |
 
 ### Algorithm
 

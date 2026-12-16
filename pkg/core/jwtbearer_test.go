@@ -172,13 +172,27 @@ func TestJWTBearerConfig_TokenSource_ClientAuthentication(t *testing.T) {
 		t.Parallel()
 		tokenURL, reqs := testutil.TokenEndpoint(t, time.Hour)
 		cfg := baseJWTBearerConfig(t, newRSAKey(t), tokenURL)
-		cfg.ClientSecret = "ignored"
 
 		form, header := signedIn(t, cfg, reqs)
 
 		assert.NotContains(t, form, "client_id")
 		assert.NotContains(t, form, "client_secret")
 		assert.Empty(t, header.Values("Authorization"), "no Authorization header, not even an empty one")
+	})
+
+	// The secret would go nowhere, and the identity provider would answer
+	// invalid_client without a hint why.
+	t.Run("a client secret without a client ID fails before any request", func(t *testing.T) {
+		t.Parallel()
+		tokenURL, reqs := testutil.TokenEndpoint(t, time.Hour)
+		cfg := baseJWTBearerConfig(t, newRSAKey(t), tokenURL)
+		cfg.ClientSecret = "secret-1"
+
+		_, err := cfg.TokenSource(context.Background())
+		require.ErrorContains(t, err, "ClientSecret is set but ClientID is not")
+		_, err = core.NewJWTBearerAuthSource(context.Background(), cfg, core.TokenKindAccess)
+		require.ErrorContains(t, err, "ClientSecret is set but ClientID is not")
+		assert.Zero(t, reqs.Len(), "no token request is sent")
 	})
 }
 
