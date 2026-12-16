@@ -86,7 +86,7 @@ func TestTokenRequests_DoNotFollowRedirects(t *testing.T) {
 					err := logIn(ctx, tokenURL)
 
 					require.Error(t, err)
-					assert.Contains(t, err.Error(), fmt.Sprint(status))
+					assert.Contains(t, err.Error(), strconv.Itoa(status))
 					assert.NotZero(t, hits.Load(), "the token URL was asked")
 					assert.Zero(t, reqs.Len(), "the redirect target received nothing")
 					if ctxClient != nil {
