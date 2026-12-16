@@ -35,7 +35,9 @@ const maxExpiresIn = math.MaxInt32
 // section 2.1): a service account that holds a private key instead of a
 // client secret signs a short-lived assertion with it and trades the
 // assertion for a token at the token endpoint. Every fetch signs a new
-// assertion; a refresh token in the response is ignored.
+// assertion; a refresh token in the response is ignored. It is not
+// private_key_jwt client authentication (RFC 7523, section 2.2), where a
+// client signs a JWT instead of sending its client secret.
 //
 // Key, Issuer, Subject, Audience and TokenURL are required.
 type JWTBearerConfig struct {
@@ -57,7 +59,9 @@ type JWTBearerConfig struct {
 	// It is never defaulted to TokenURL.
 	Audience string
 
-	// TokenURL is the identity provider's token endpoint.
+	// TokenURL is the identity provider's token endpoint. Use https: the
+	// token request carries the assertion and any client secret. http is
+	// accepted too, for test stacks and internal networks.
 	TokenURL string
 
 	// KeyID, if set, is sent as the assertion's kid header, so an identity

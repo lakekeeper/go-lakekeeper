@@ -74,8 +74,9 @@ Request Lifecycle, and these:
   not a person, logs in as. The JWT bearer login is for one that holds a
   private key instead of a client secret.
 - **Assertion**: the short-lived signed JWT that a service account trades
-  for a token at the token endpoint (RFC 7523). The SDK signs a new one
-  whenever the token expires.
+  for a token at the token endpoint (RFC 7523, section 2.1). The SDK signs a
+  new one whenever the token expires. Not a client assertion, the signed JWT
+  a client authenticates itself with (`private_key_jwt`, section 2.2).
 - **Resource indicator**: the optional `resource` parameter (RFC 8707) on
   every token request, set with `--resource` in `lkctl` or `WithResource`
   in the SDK. Its value is the Lakekeeper server URL, or a token audience
@@ -383,6 +384,11 @@ OAuth 2.0 JWT bearer grant (RFC 7523, section 2.1). The SDK signs a new
 assertion whenever the token expires. This login is SDK only: `lkctl` has
 no auth mode for it.
 
+This is the JWT bearer authorization grant (RFC 7523, section 2.1). It does
+not cover `private_key_jwt` client authentication (section 2.2), where a
+client signs a JWT instead of sending its client secret, as Keycloak's
+"Signed JWT" client authenticator does.
+
 `core.JWTBearerConfig` ([`pkg/core/jwtbearer.go`](../pkg/core/jwtbearer.go))
 holds the inputs. Your identity provider's documentation for its JWT bearer
 grant says which value it expects for each one.
@@ -395,7 +401,7 @@ grant says which value it expects for each one.
 | `Issuer` | The assertion's `iss` claim: who issued the assertion, as the identity provider knows the owner of the key |
 | `Subject` | The assertion's `sub` claim: the service account's identifier at the identity provider |
 | `Audience` | The assertion's `aud` claim, a single value: what the identity provider expects there, often its issuer URL or its token URL. The SDK never defaults it to `TokenURL` |
-| `TokenURL` | The identity provider's token endpoint |
+| `TokenURL` | The identity provider's token endpoint. Use `https`: the token request carries the assertion and any client secret. The SDK also accepts `http`, for test stacks and internal networks, as for client credentials |
 
 **Optional inputs.**
 

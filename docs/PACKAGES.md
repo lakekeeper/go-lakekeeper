@@ -753,7 +753,8 @@ without exchanging it through an IdP.
 
 For a service account that holds a private key instead of a client secret.
 `JWTBearerConfig` ([`pkg/core/jwtbearer.go`](../pkg/core/jwtbearer.go))
-configures the OAuth 2.0 JWT bearer grant (RFC 7523): the SDK signs an
+configures the OAuth 2.0 JWT bearer grant (RFC 7523, section 2.1; not
+`private_key_jwt` client authentication, section 2.2): the SDK signs an
 assertion with `Key`, trades it for a token at `TokenURL`, and signs a new
 assertion whenever the token expires. `Key`, `Issuer`, `Subject`, `Audience`
 and `TokenURL` are required; `KeyID`, `Algorithm`, `Lifetime`, `Scopes`,
