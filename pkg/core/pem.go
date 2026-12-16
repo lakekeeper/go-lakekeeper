@@ -6,28 +6,28 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 )
 
-// ParsePrivateKeyPEM parses the first PEM block of pemData as a private key
-// and returns it as a crypto.Signer, for JWTBearerConfig.Key. It accepts an
+// ParsePrivateKeyPEM parses the first private key in pemData and returns it
+// as a crypto.Signer, for JWTBearerConfig.Key. It skips the PEM blocks before
+// it that hold no private key, such as a certificate, a public key or EC
+// parameters, and the text around them. It accepts an
 // RSA key in PKCS#1 form ("RSA PRIVATE KEY"), an EC key in SEC 1 form ("EC
 // PRIVATE KEY") and an RSA or EC key in PKCS#8 form ("PRIVATE KEY"). An RSA
 // key needs at least 2048 bits, and an EC key must be on P-256, P-384 or
 // P-521. Other key types, such as Ed25519, and encrypted PEM blocks are not
 // supported.
 func ParsePrivateKeyPEM(pemData []byte) (crypto.Signer, error) {
-	block, _ := pem.Decode(pemData)
-	if block == nil {
-		return nil, errors.New("ParsePrivateKeyPEM: no PEM block found")
+	block, err := firstPrivateKeyBlock(pemData)
+	if err != nil {
+		return nil, fmt.Errorf("ParsePrivateKeyPEM: %w", err)
 	}
 	if strings.Contains(block.Headers["Proc-Type"], "ENCRYPTED") {
 		return nil, errors.New("ParsePrivateKeyPEM: encrypted PEM is not supported; decrypt the key first")
 	}
-	var (
-		key any
-		err error
-	)
+	var key any
 	switch block.Type {
 	case "RSA PRIVATE KEY":
 		key, err = x509.ParsePKCS1PrivateKey(block.Bytes)
@@ -47,6 +47,27 @@ func ParsePrivateKeyPEM(pemData []byte) (crypto.Signer, error) {
 		return nil, fmt.Errorf("ParsePrivateKeyPEM: %w", err)
 	}
 	return signer, nil
+}
+
+// firstPrivateKeyBlock returns the first PEM block in pemData whose type
+// names a private key ("... PRIVATE KEY"), an encrypted one included, so that
+// ParsePrivateKeyPEM can say why it cannot use it.
+func firstPrivateKeyBlock(pemData []byte) (*pem.Block, error) {
+	var skipped []string
+	for rest := pemData; ; {
+		var block *pem.Block
+		block, rest = pem.Decode(rest)
+		switch {
+		case block == nil && len(skipped) == 0:
+			return nil, errors.New("no PEM block found")
+		case block == nil:
+			return nil, fmt.Errorf("no private key among the PEM blocks %s", strings.Join(skipped, ", "))
+		case strings.HasSuffix(block.Type, "PRIVATE KEY"):
+			return block, nil
+		default:
+			skipped = append(skipped, strconv.Quote(block.Type))
+		}
+	}
 }
 
 // checkSigner returns key as a crypto.Signer if it is a private key of a

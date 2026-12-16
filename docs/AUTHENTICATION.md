@@ -434,7 +434,9 @@ standard library only, through the `crypto.Signer`.
 an RSA key in PKCS#1 form (`RSA PRIVATE KEY`), an EC key in SEC 1 form
 (`EC PRIVATE KEY`) and an RSA or EC key in PKCS#8 form (`PRIVATE KEY`). RSA
 keys need at least 2048 bits (RFC 7518, section 3.3), for `Key` too, and EC
-keys must be on P-256, P-384 or P-521. Ed25519 keys and encrypted PEM are
+keys must be on P-256, P-384 or P-521. It reads the first private key in the
+text and skips the blocks before it that hold none, such as the certificate
+of a combined certificate and key file. Ed25519 keys and encrypted PEM are
 errors.
 
 `Key` takes any `crypto.Signer`, so a key held in a KMS or HSM works

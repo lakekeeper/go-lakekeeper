@@ -1,6 +1,7 @@
 package core_test
 
 import (
+	"crypto"
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/elliptic"
@@ -122,6 +123,53 @@ func TestParsePrivateKeyPEM_RejectsUnsupportedKeys(t *testing.T) {
 			_, err := core.ParsePrivateKeyPEM(pem.EncodeToMemory(tc.block))
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), tc.wantErr)
+		})
+	}
+}
+
+// ParsePrivateKeyPEM reads the first private key in the text and skips the
+// blocks before it that hold none, such as the certificate of a combined
+// certificate and key file, or the EC PARAMETERS block that
+// `openssl ecparam -genkey` writes before the key.
+func TestParsePrivateKeyPEM_SkipsBlocksThatHoldNoKey(t *testing.T) {
+	t.Parallel()
+	rsaKey := newRSAKey(t)
+	ecKey := newECKey(t, elliptic.P256())
+	sec1, err := x509.MarshalECPrivateKey(ecKey)
+	require.NoError(t, err)
+	block := func(typ string, b []byte) string { return string(pem.EncodeToMemory(&pem.Block{Type: typ, Bytes: b})) }
+	rsaBlock := block("RSA PRIVATE KEY", x509.MarshalPKCS1PrivateKey(rsaKey))
+
+	for _, tc := range []struct {
+		name string
+		text string
+		want crypto.PublicKey
+	}{
+		{"a certificate before an RSA key", block("CERTIFICATE", []byte{1, 2, 3}) + rsaBlock, &rsaKey.PublicKey},
+		{"EC parameters before an EC key", block("EC PARAMETERS", []byte{1, 2, 3}) + block("EC PRIVATE KEY", sec1), &ecKey.PublicKey},
+		{"text and a public key before an RSA key", "subject=CN=sa\n" + block("PUBLIC KEY", []byte{1, 2, 3}) + rsaBlock, &rsaKey.PublicKey},
+		{"the first of two keys", rsaBlock + block("EC PRIVATE KEY", sec1), &rsaKey.PublicKey},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			signer, err := core.ParsePrivateKeyPEM([]byte(tc.text))
+			require.NoError(t, err)
+			assert.True(t, signer.Public().(interface{ Equal(crypto.PublicKey) bool }).Equal(tc.want))
+		})
+	}
+
+	for _, tc := range []struct {
+		name    string
+		text    string
+		wantErr string
+	}{
+		{"only a certificate", block("CERTIFICATE", []byte{1, 2, 3}), "no private key"},
+		{"a certificate before an encrypted key", block("CERTIFICATE", []byte{1, 2, 3}) + block("ENCRYPTED PRIVATE KEY", []byte{1, 2, 3}), "ENCRYPTED PRIVATE KEY"},
+	} {
+		t.Run("rejects "+tc.name, func(t *testing.T) {
+			t.Parallel()
+			_, err := core.ParsePrivateKeyPEM([]byte(tc.text))
+			require.ErrorContains(t, err, tc.wantErr)
 		})
 	}
 }
