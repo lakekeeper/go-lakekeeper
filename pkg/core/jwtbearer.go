@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"mime"
 	"net/http"
 	"net/url"
@@ -24,6 +25,11 @@ const jwtBearerGrantType = "urn:ietf:params:oauth:grant-type:jwt-bearer"
 
 // maxTokenResponseSize bounds how much of a token response is read.
 const maxTokenResponseSize = 1 << 20
+
+// maxExpiresIn caps a token response's expires_in, in seconds, as
+// golang.org/x/oauth2 caps it, so a huge value cannot overflow the expiry
+// into the past.
+const maxExpiresIn = math.MaxInt32
 
 // JWTBearerConfig configures the OAuth 2.0 JWT bearer grant (RFC 7523,
 // section 2.1): a service account that holds a private key instead of a
@@ -109,7 +115,9 @@ type JWTBearerConfig struct {
 // configuration error is returned here; TokenSource fetches nothing itself.
 //
 // The token source caches the token and, before it expires, signs a new
-// assertion and fetches a new token. It works on a deep copy of c, so later
+// assertion and fetches a new token. A token response without expires_in
+// expires at the access token's exp claim if the access token is a JWT, or
+// else 5 minutes after the fetch. It works on a deep copy of c, so later
 // changes to c, to its Scopes or to its ExtraClaims have no effect on it; the
 // signer in Key is shared.
 //
@@ -134,7 +142,8 @@ func (c *JWTBearerConfig) TokenSource(ctx context.Context) (oauth2.TokenSource, 
 // signs a new assertion and fetches a new token; with TokenKindID, also
 // before the ID token expires, as ReuseIDTokenSource does, and the first
 // token's ID token is checked. TokenKindID needs the openid scope in
-// cfg.Scopes.
+// cfg.Scopes. A token response without expires_in expires as with
+// TokenSource.
 //
 // ctx bounds the first fetch only. Later fetches use ctx's values, such as
 // an HTTP client set with the oauth2.HTTPClient key, but not its deadline or
@@ -150,7 +159,7 @@ func NewJWTBearerAuthSource(ctx context.Context, cfg *JWTBearerConfig, kind Toke
 	if err != nil {
 		return nil, err
 	}
-	first, err := fetch.fetch(ctx)
+	first, err := fetch.within(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("initial token fetch failed (check token URL, key and assertion claims): %w", err)
 	}
@@ -351,12 +360,20 @@ func parseTokenResponse(contentType string, body []byte) (*oauth2.Token, error) 
 	}
 	tokenType, _ := raw["token_type"].(string)
 	tok := &oauth2.Token{AccessToken: accessToken, TokenType: tokenType}
+	// A missing, unreadable or non-positive expires_in leaves Expiry zero;
+	// tokenFetch then sets one.
 	var expiresIn int64
 	switch v := raw["expires_in"].(type) {
 	case float64:
-		expiresIn = int64(v)
+		// Converting a float outside the int64 range gives an
+		// implementation-defined result, so clamp before converting.
+		if v > 0 {
+			expiresIn = int64(min(v, maxExpiresIn))
+		}
 	case string:
+		// On overflow, ParseInt returns the largest int64 with its error.
 		expiresIn, _ = strconv.ParseInt(v, 10, 64)
+		expiresIn = min(expiresIn, maxExpiresIn)
 	}
 	if expiresIn > 0 {
 		tok.ExpiresIn = expiresIn

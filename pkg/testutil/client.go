@@ -154,7 +154,9 @@ func WithTokenIDToken(idToken func(n int) string) TokenEndpointOption {
 // type Bearer, plus what opts add.
 //
 // lifetime, rounded down to whole seconds, is sent as expires_in; under a
-// second sends none, so the token never expires. golang.org/x/oauth2 treats a
+// second sends none, so the SDK's auth sources cache the token for 5
+// minutes, and a plain golang.org/x/oauth2 token source forever.
+// golang.org/x/oauth2 treats a
 // token as expired 10 seconds before its expiry, so a lifetime under 10
 // seconds makes every use of the token fetch a new one: use it to force a
 // second token request. The server is closed when the test ends.

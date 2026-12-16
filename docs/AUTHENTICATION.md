@@ -289,6 +289,12 @@ the assertion again to the new location, on any host. A token endpoint
 that redirects fails the fetch with the redirect's status; set the token
 URL to the final location.
 
+**Token expiry.** The token is cached and renewed shortly before it
+expires. A token response without `expires_in` (RFC 6749 only recommends
+it) expires at the access token's `exp` claim if the access token is a JWT,
+or else 5 minutes after the fetch, so the token is renewed even when the
+identity provider does not say when it expires.
+
 A token source you build yourself, such as `cfg.TokenSource(ctx)`, has no
 default: `golang.org/x/oauth2` uses `http.DefaultClient`, which has no
 timeout. Requests still stop waiting at their own context, but a token
@@ -494,7 +500,9 @@ construction. `New` and `NewWithAuthSource` still reject it.
   `ClientSecret`, unless `AuthStyle` asks for the form body.
 - **Renewal.** The token is cached and renewed shortly before it expires,
   with a new assertion each time. A refresh token in the response is
-  ignored. Concurrent requests share one fetch.
+  ignored. Concurrent requests share one fetch. A token response without
+  `expires_in` is handled as for client credentials (see
+  [Token expiry](#oauth2-client-credentials)).
 - **Errors.** As for client credentials, a token endpoint that answers 429
   or a 5xx other than 501, or that cannot be reached for a reason
   go-retryablehttp's default policy retries, such as a timeout, is a

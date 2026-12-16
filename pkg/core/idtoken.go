@@ -3,7 +3,6 @@ package core
 import (
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -79,29 +78,30 @@ func idTokenOf(t *oauth2.Token) (string, time.Time, error) {
 	if idToken == "" {
 		return "", time.Time{}, nil
 	}
-	exp, err := idTokenExpiry(idToken)
+	exp, err := jwtExpiry(idToken, "ID token")
 	if err != nil {
 		return "", time.Time{}, err
 	}
 	return idToken, exp, nil
 }
 
-// idTokenExpiry reads the exp claim of a JWT without verifying its signature.
-// It returns the zero time when the token has no exp claim.
-func idTokenExpiry(token string) (time.Time, error) {
+// jwtExpiry reads the exp claim of a JWT without verifying its signature;
+// name names the token in errors. It returns the zero time when the token has
+// no exp claim.
+func jwtExpiry(token, name string) (time.Time, error) {
 	parts := strings.Split(token, ".")
 	if len(parts) != 3 {
-		return time.Time{}, errors.New("ID token is not a JWT")
+		return time.Time{}, fmt.Errorf("%s is not a JWT", name)
 	}
 	payload, err := base64.RawURLEncoding.DecodeString(strings.TrimRight(parts[1], "="))
 	if err != nil {
-		return time.Time{}, fmt.Errorf("decode ID token claims: %w", err)
+		return time.Time{}, fmt.Errorf("decode %s claims: %w", name, err)
 	}
 	var claims struct {
 		Exp *json.Number `json:"exp"`
 	}
 	if err := json.Unmarshal(payload, &claims); err != nil {
-		return time.Time{}, fmt.Errorf("parse ID token claims: %w", err)
+		return time.Time{}, fmt.Errorf("parse %s claims: %w", name, err)
 	}
 	if claims.Exp == nil {
 		return time.Time{}, nil
@@ -110,13 +110,13 @@ func idTokenExpiry(token string) (time.Time, error) {
 	// section 2).
 	exp, err := claims.Exp.Float64()
 	if err != nil {
-		return time.Time{}, fmt.Errorf("parse ID token exp: %w", err)
+		return time.Time{}, fmt.Errorf("parse %s exp: %w", name, err)
 	}
 	// Converting a float outside the int64 range gives an
 	// implementation-defined result. float64(math.MaxInt64) rounds up to
 	// 2^63, which is itself out of range.
 	if exp < math.MinInt64 || exp >= math.MaxInt64 {
-		return time.Time{}, fmt.Errorf("ID token exp %s is out of range", claims.Exp)
+		return time.Time{}, fmt.Errorf("%s exp %s is out of range", name, claims.Exp)
 	}
 	return time.Unix(int64(exp), 0), nil
 }

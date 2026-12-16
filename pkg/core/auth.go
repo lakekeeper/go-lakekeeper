@@ -154,6 +154,8 @@ func (as *TokenSourceAuthSource) Init(_ context.Context) error {
 // request. The token source caches the token and fetches a new one before
 // it expires; with TokenKindID, also before the ID token expires, as
 // ReuseIDTokenSource does. TokenKindID needs the openid scope in cfg.Scopes.
+// A token response without expires_in expires at the access token's exp
+// claim if the access token is a JWT, or else 5 minutes after the fetch.
 //
 // ctx bounds the first fetch only. Later fetches use ctx's values, such as
 // an HTTP client set with the oauth2.HTTPClient key, but not its deadline or
@@ -171,11 +173,12 @@ func (as *TokenSourceAuthSource) Init(_ context.Context) error {
 // location, on any host. A redirect fails the fetch with its status.
 func NewClientCredentialsAuthSource(ctx context.Context, cfg *clientcredentials.Config, kind TokenKind) (*TokenSourceAuthSource, error) {
 	ctx = withTokenFetchClient(ctx)
-	first, err := cfg.Token(ctx)
+	fetch := tokenFetch{ctx: context.WithoutCancel(ctx), fetch: cfg.Token}
+	first, err := fetch.within(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("initial token fetch failed (check token URL and credentials): %w", err)
 	}
-	return newTokenSourceAuthSource(first, tokenFetch{ctx: context.WithoutCancel(ctx), fetch: cfg.Token}, kind)
+	return newTokenSourceAuthSource(first, fetch, kind)
 }
 
 // newTokenSourceAuthSource returns the TokenSourceAuthSource that sends the
@@ -225,14 +228,48 @@ func withTokenFetchClient(ctx context.Context) context.Context {
 }
 
 // tokenFetch fetches a new token on every call. It holds a context because
-// oauth2.TokenSource.Token takes none.
+// oauth2.TokenSource.Token takes none. A token whose response gave no expiry
+// gets one (see withExpiry).
 type tokenFetch struct {
 	ctx   context.Context
 	fetch func(ctx context.Context) (*oauth2.Token, error)
 }
 
 func (f tokenFetch) Token() (*oauth2.Token, error) {
-	return f.fetch(f.ctx)
+	return f.within(f.ctx)
+}
+
+// within fetches a new token within ctx instead of f's own context.
+func (f tokenFetch) within(ctx context.Context) (*oauth2.Token, error) {
+	t, err := f.fetch(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return withExpiry(t), nil
+}
+
+// defaultTokenLifetime is how long a token is cached when its response has
+// no expires_in and its access token is no JWT with an exp claim.
+const defaultTokenLifetime = 5 * time.Minute
+
+// withExpiry returns t with an Expiry when the token response gave none
+// (RFC 6749, section 5.1 only recommends expires_in): the access token's exp
+// claim if the access token is a JWT that has one, else defaultTokenLifetime
+// from now. Without an Expiry, oauth2.ReuseTokenSource would cache the token
+// forever, and once the server expired it every request would fail with 401.
+// The access token's signature is not verified: the client only reads exp
+// to schedule the refresh. t itself is not changed.
+func withExpiry(t *oauth2.Token) *oauth2.Token {
+	if !t.Expiry.IsZero() {
+		return t
+	}
+	adjusted := *t
+	if exp, err := jwtExpiry(t.AccessToken, "access token"); err == nil && !exp.IsZero() {
+		adjusted.Expiry = exp
+	} else {
+		adjusted.Expiry = time.Now().Add(defaultTokenLifetime)
+	}
+	return &adjusted
 }
 
 // Header returns the Authorization header carrying the token TokenKind
