@@ -285,10 +285,12 @@ func TestNewWithJWTBearer_LaterConfigChangesHaveNoEffect(t *testing.T) {
 	require.NoError(t, err)
 	cfg.Subject, cfg.Issuer, cfg.Audience, cfg.KeyID = "other", "other", "other", "other"
 	cfg.Resource, cfg.ClientID, cfg.ClientSecret = "https://other.example.com", "other", "other"
+	cfg.AuthStyle = oauth2.AuthStyleInParams
 	_, err = c.Warehouses.List(t.Context(), nil)
 	require.NoError(t, err)
 
 	require.Equal(t, 2, tokens.Len())
+	headers := tokens.Headers()
 	for i, form := range tokens.All() {
 		header, claims := assertionClaims(t, form.Get("assertion"))
 		assert.Equal(t, "sa-1", claims["sub"], "token request %d", i+1)
@@ -296,7 +298,10 @@ func TestNewWithJWTBearer_LaterConfigChangesHaveNoEffect(t *testing.T) {
 		assert.Equal(t, "https://idp.test", claims["aud"], "token request %d", i+1)
 		assert.Equal(t, "kid-1", header["kid"], "token request %d", i+1)
 		assert.Equal(t, []string{testResource}, form["resource"], "token request %d", i+1)
-		assert.Equal(t, "id", form.Get("client_id"), "token request %d", i+1)
-		assert.Equal(t, "secret", form.Get("client_secret"), "token request %d", i+1)
+		user, pass, ok := (&http.Request{Header: headers[i]}).BasicAuth()
+		assert.True(t, ok, "token request %d authenticates the client with HTTP Basic", i+1)
+		assert.Equal(t, "id", user, "token request %d", i+1)
+		assert.Equal(t, "secret", pass, "token request %d", i+1)
+		assert.NotContains(t, form, "client_secret", "token request %d", i+1)
 	}
 }

@@ -84,12 +84,24 @@ type JWTBearerConfig struct {
 
 	// ClientID and ClientSecret authenticate the client at the token
 	// endpoint, for identity providers that require client authentication
-	// with this grant. They are sent in the form body (client_id and
-	// client_secret), only when ClientID is set: without it, the token
-	// request carries no client authentication at all. A ClientSecret
-	// without a ClientID is a configuration error.
+	// with this grant. They are sent only when ClientID is set: without it,
+	// the token request carries no client authentication at all. With a
+	// ClientSecret, AuthStyle selects how both are sent; a ClientID alone
+	// goes in the form body (client_id). A ClientSecret without a ClientID
+	// is a configuration error.
 	ClientID     string
 	ClientSecret string
+
+	// AuthStyle selects how ClientID and ClientSecret are sent when both
+	// are set. oauth2.AuthStyleAutoDetect, the zero value, and
+	// oauth2.AuthStyleInHeader send them with HTTP Basic (RFC 6749, section
+	// 2.3.1), which every identity provider must accept.
+	// oauth2.AuthStyleInParams sends them in the form body (client_id and
+	// client_secret), for one that accepts only that. Unlike
+	// golang.org/x/oauth2, the zero value never retries with the other
+	// style: each try would need a new assertion, whose jti the identity
+	// provider accepts only once. Another value is a configuration error.
+	AuthStyle oauth2.AuthStyle
 }
 
 // TokenSource checks the configuration and returns a token source for the
@@ -175,6 +187,11 @@ func (c *JWTBearerConfig) validate() error {
 		errs = append(errs, errors.New("JWTBearerConfig: ClientSecret is set but ClientID is not; "+
 			"client authentication is sent only with a ClientID"))
 	}
+	switch c.AuthStyle {
+	case oauth2.AuthStyleAutoDetect, oauth2.AuthStyleInHeader, oauth2.AuthStyleInParams:
+	default:
+		errs = append(errs, fmt.Errorf("JWTBearerConfig: unknown AuthStyle %d", c.AuthStyle))
+	}
 	if c.Key != nil {
 		if _, err := c.resolvedAlgorithm(); err != nil {
 			errs = append(errs, err)
@@ -241,32 +258,42 @@ func (c *JWTBearerConfig) fetch(ctx context.Context) (*oauth2.Token, error) {
 	if len(c.Scopes) > 0 {
 		form.Set("scope", strings.Join(c.Scopes, " "))
 	}
-	// Client authentication goes in the form, and only with a client ID: an
-	// identity provider that does not authenticate the client may reject an
-	// empty credential, such as the empty Basic header that
-	// golang.org/x/oauth2's auth style detection sends first.
-	if c.ClientID != "" {
+	// Client authentication goes only with a client ID: an identity provider
+	// that does not authenticate the client may reject an empty credential,
+	// such as the empty Basic header that golang.org/x/oauth2's auth style
+	// detection sends first.
+	var basic *url.Userinfo
+	switch {
+	case c.ClientID == "":
+	case c.ClientSecret != "" && c.AuthStyle != oauth2.AuthStyleInParams:
+		basic = url.UserPassword(c.ClientID, c.ClientSecret)
+	default:
 		form.Set("client_id", c.ClientID)
 		if c.ClientSecret != "" {
 			form.Set("client_secret", c.ClientSecret)
 		}
 	}
-	return postTokenRequest(ctx, c.TokenURL, form)
+	return postTokenRequest(ctx, c.TokenURL, form, basic)
 }
 
 // postTokenRequest posts form to the token endpoint tokenURL with the HTTP
 // client in ctx under oauth2.HTTPClient and returns the token from the
-// response. A response with a status other than 2xx is an
-// *oauth2.RetrieveError. A refresh token in the response is dropped; the
-// response's other fields, such as id_token, are kept as the token's extra
-// fields.
-func postTokenRequest(ctx context.Context, tokenURL string, form url.Values) (*oauth2.Token, error) {
+// response. A non-nil basic is sent with HTTP Basic, user name and password
+// form-encoded first (RFC 6749, section 2.3.1). A response with a status
+// other than 2xx is an *oauth2.RetrieveError. A refresh token in the
+// response is dropped; the response's other fields, such as id_token, are
+// kept as the token's extra fields.
+func postTokenRequest(ctx context.Context, tokenURL string, form url.Values, basic *url.Userinfo) (*oauth2.Token, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, tokenURL, strings.NewReader(form.Encode()))
 	if err != nil {
 		return nil, fmt.Errorf("token request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
+	if basic != nil {
+		password, _ := basic.Password()
+		req.SetBasicAuth(url.QueryEscape(basic.Username()), url.QueryEscape(password))
+	}
 	httpClient, ok := ctx.Value(oauth2.HTTPClient).(*http.Client)
 	if !ok || httpClient == nil {
 		httpClient = http.DefaultClient

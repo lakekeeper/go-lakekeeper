@@ -149,23 +149,72 @@ func TestJWTBearerConfig_TokenSource_NewAssertionPerFetch(t *testing.T) {
 	assert.Len(t, jtis, 3, "every assertion has a new jti")
 }
 
-// With a client ID, the form carries client_id and client_secret; without
-// one, the request carries no client authentication at all: no client_id
-// and no Authorization header.
+// A client ID and secret go with HTTP Basic (RFC 6749, section 2.3.1), or
+// in the form with AuthStyleInParams; a client ID alone goes in the form;
+// without a client ID, the request carries no client authentication at all:
+// no client_id and no Authorization header.
 func TestJWTBearerConfig_TokenSource_ClientAuthentication(t *testing.T) {
 	t.Parallel()
 
-	t.Run("with a client ID", func(t *testing.T) {
+	// RFC 6749, section 2.3.1 form-encodes both before Basic encodes them,
+	// as golang.org/x/oauth2 does.
+	const clientID, clientSecret = "client 1:a", "s3cr%t&="
+	for name, style := range map[string]oauth2.AuthStyle{
+		"zero value":        oauth2.AuthStyleAutoDetect,
+		"AuthStyleInHeader": oauth2.AuthStyleInHeader,
+	} {
+		t.Run("with a client ID and secret, by HTTP Basic, "+name, func(t *testing.T) {
+			t.Parallel()
+			tokenURL, reqs := testutil.TokenEndpoint(t, time.Hour)
+			cfg := baseJWTBearerConfig(t, newRSAKey(t), tokenURL)
+			cfg.ClientID, cfg.ClientSecret, cfg.AuthStyle = clientID, clientSecret, style
+
+			form, header := signedIn(t, cfg, reqs)
+
+			user, pass, ok := (&http.Request{Header: header}).BasicAuth()
+			require.True(t, ok, "Basic credentials, got Authorization %q", header.Get("Authorization"))
+			assert.Equal(t, url.QueryEscape(clientID), user)
+			assert.Equal(t, url.QueryEscape(clientSecret), pass)
+			assert.NotContains(t, form, "client_id")
+			assert.NotContains(t, form, "client_secret")
+		})
+	}
+
+	t.Run("with a client ID and secret, in the form with AuthStyleInParams", func(t *testing.T) {
 		t.Parallel()
 		tokenURL, reqs := testutil.TokenEndpoint(t, time.Hour)
 		cfg := baseJWTBearerConfig(t, newRSAKey(t), tokenURL)
-		cfg.ClientID, cfg.ClientSecret = "client-1", "secret-1"
+		cfg.ClientID, cfg.ClientSecret, cfg.AuthStyle = clientID, clientSecret, oauth2.AuthStyleInParams
 
 		form, header := signedIn(t, cfg, reqs)
 
-		assert.Equal(t, "client-1", form["client_id"][0])
-		assert.Equal(t, "secret-1", form["client_secret"][0])
+		assert.Equal(t, clientID, form.Get("client_id"))
+		assert.Equal(t, clientSecret, form.Get("client_secret"))
 		assert.Empty(t, header.Values("Authorization"))
+	})
+
+	t.Run("with a client ID alone, in the form", func(t *testing.T) {
+		t.Parallel()
+		tokenURL, reqs := testutil.TokenEndpoint(t, time.Hour)
+		cfg := baseJWTBearerConfig(t, newRSAKey(t), tokenURL)
+		cfg.ClientID = clientID
+
+		form, header := signedIn(t, cfg, reqs)
+
+		assert.Equal(t, clientID, form.Get("client_id"))
+		assert.NotContains(t, form, "client_secret")
+		assert.Empty(t, header.Values("Authorization"))
+	})
+
+	t.Run("an unknown AuthStyle fails before any request", func(t *testing.T) {
+		t.Parallel()
+		tokenURL, reqs := testutil.TokenEndpoint(t, time.Hour)
+		cfg := baseJWTBearerConfig(t, newRSAKey(t), tokenURL)
+		cfg.ClientID, cfg.ClientSecret, cfg.AuthStyle = clientID, clientSecret, oauth2.AuthStyle(7)
+
+		_, err := cfg.TokenSource(context.Background())
+		require.ErrorContains(t, err, "AuthStyle")
+		assert.Zero(t, reqs.Len(), "no token request is sent")
 	})
 
 	t.Run("without a client ID", func(t *testing.T) {

@@ -757,7 +757,8 @@ configures the OAuth 2.0 JWT bearer grant (RFC 7523): the SDK signs an
 assertion with `Key`, trades it for a token at `TokenURL`, and signs a new
 assertion whenever the token expires. `Key`, `Issuer`, `Subject`, `Audience`
 and `TokenURL` are required; `KeyID`, `Algorithm`, `Lifetime`, `Scopes`,
-`ExtraClaims`, `Resource`, `ClientID` and `ClientSecret` are optional.
+`ExtraClaims`, `Resource`, `ClientID`, `ClientSecret` and `AuthStyle` are
+optional.
 [AUTHENTICATION.md](AUTHENTICATION.md#jwt-bearer-service-account-with-a-private-key)
 explains each input, the algorithm default per key type and what the SDK
 sends.

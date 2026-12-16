@@ -395,7 +395,8 @@ grant says which value it expects for each one.
 | `Scopes` | Sent as the `scope` parameter of the token request, never as a claim. For an identity provider that wants a `scope` claim in the assertion too, set `ExtraClaims["scope"]` yourself |
 | `ExtraClaims` | More claims for the assertion. A name the SDK sets itself (`iss`, `sub`, `aud`, `jti`, `iat`, `exp`) is an error, as is a value that cannot be encoded as JSON |
 | `Resource` | The [resource indicator](#oauth2-client-credentials) (RFC 8707) sent as the `resource` parameter of the token request. It must be an absolute URI without a fragment or user information, as for `client.WithResource`, which replaces it |
-| `ClientID`, `ClientSecret` | For an identity provider that also authenticates the client with this grant. They go in the form body (`client_id`, `client_secret`) and only when `ClientID` is set; without it the token request carries no client authentication at all. A `ClientSecret` without a `ClientID` is an error |
+| `ClientID`, `ClientSecret` | For an identity provider that also authenticates the client with this grant. They are sent only when `ClientID` is set; without it the token request carries no client authentication at all. With a `ClientSecret` they go as `AuthStyle` says; a `ClientID` alone goes in the form body (`client_id`). A `ClientSecret` without a `ClientID` is an error |
+| `AuthStyle` | How `ClientID` and `ClientSecret` are sent: the zero value and `oauth2.AuthStyleInHeader` send HTTP Basic (RFC 6749, section 2.3.1), which every identity provider must accept; `oauth2.AuthStyleInParams` sends them in the form body (`client_id`, `client_secret`) for one that accepts only that. Unlike `golang.org/x/oauth2`, the zero value does not retry with the other style |
 
 ### Algorithm
 
@@ -459,7 +460,7 @@ cfg := &core.JWTBearerConfig{
     Audience: "<audience the identity provider expects>",
     TokenURL: "https://idp.example.com/oauth2/token",
     // Optional: KeyID, Algorithm, Lifetime, Scopes, ExtraClaims,
-    // Resource, ClientID and ClientSecret.
+    // Resource, ClientID, ClientSecret and AuthStyle.
 }
 c, err := client.NewWithJWTBearer(ctx, baseURL, cfg,
     client.WithResource("<server URL or token audience URN>"))
@@ -483,7 +484,8 @@ construction. `New` and `NewWithAuthSource` still reject it.
 - **The token request.** A form POST to `TokenURL` with `grant_type`
   `urn:ietf:params:oauth:grant-type:jwt-bearer` and the `assertion`, plus
   `scope` when `Scopes` is set, `resource` when the resource indicator is
-  set, and client authentication when `ClientID` is set.
+  set, and client authentication when `ClientID` is set: HTTP Basic with a
+  `ClientSecret`, unless `AuthStyle` asks for the form body.
 - **Renewal.** The token is cached and renewed shortly before it expires,
   with a new assertion each time. A refresh token in the response is
   ignored. Concurrent requests share one fetch.
