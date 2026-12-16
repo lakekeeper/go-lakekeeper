@@ -63,7 +63,10 @@ type JWTBearerConfig struct {
 	Algorithm JWTAlgorithm
 
 	// Lifetime is how long the assertion is valid, from its iat claim to
-	// its exp claim. The zero value means 5 minutes.
+	// its exp claim. iat lies 10 seconds before the assertion is signed, so
+	// the assertion stays valid for Lifetime minus 10 seconds after that.
+	// The zero value means 2 minutes; any other value must be more than 10
+	// seconds and at most 1 hour.
 	Lifetime time.Duration
 
 	// Scopes, if set, are requested with the token request's scope

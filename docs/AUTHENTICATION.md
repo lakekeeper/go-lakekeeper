@@ -391,7 +391,7 @@ grant says which value it expects for each one.
 |---|---|
 | `KeyID` | Sent as the `kid` header, so an identity provider that holds several public keys finds the right one. Leave it empty for one that trusts a single fixed key |
 | `Algorithm` | The signing algorithm; empty follows the key (see [Algorithm](#algorithm)) |
-| `Lifetime` | How long an assertion is valid; default 5 minutes. Lower it to meet an identity provider's maximum. A negative value is an error |
+| `Lifetime` | How long an assertion is valid, from `iat` to `exp`; default 2 minutes. Lower it to meet an identity provider's maximum. It must be more than 10 seconds, because `iat` lies 10 seconds back, and at most 1 hour; another value is an error |
 | `Scopes` | Sent as the `scope` parameter of the token request, never as a claim. For an identity provider that wants a `scope` claim in the assertion too, set `ExtraClaims["scope"]` yourself |
 | `ExtraClaims` | More claims for the assertion. A name the SDK sets itself (`iss`, `sub`, `aud`, `jti`, `iat`, `exp`) is an error, as is a value that cannot be encoded as JSON |
 | `Resource` | The [resource indicator](#oauth2-client-credentials) (RFC 8707) sent as the `resource` parameter of the token request. It must be an absolute URI without a fragment or user information, as for `client.WithResource`, which replaces it |
@@ -477,7 +477,9 @@ construction. `New` and `NewWithAuthSource` still reject it.
   every assertion (identity providers that reject replays accept every
   login), `iat`, `exp` and your `ExtraClaims`. `iat` is 10 seconds in the
   past, so an identity provider that allows no clock skew accepts a client
-  clock that runs a few seconds ahead. `exp` is `Lifetime` after `iat`.
+  clock that runs a few seconds ahead. `exp` is `Lifetime` after `iat`, so
+  an assertion stays valid for `Lifetime` minus 10 seconds after it is
+  signed.
 - **The token request.** A form POST to `TokenURL` with `grant_type`
   `urn:ietf:params:oauth:grant-type:jwt-bearer` and the `assertion`, plus
   `scope` when `Scopes` is set, `resource` when the resource indicator is

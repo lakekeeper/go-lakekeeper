@@ -11,15 +11,23 @@ import (
 )
 
 // defaultAssertionLifetime is the assertion's lifetime when
-// JWTBearerConfig.Lifetime is unset.
-const defaultAssertionLifetime = 5 * time.Minute
+// JWTBearerConfig.Lifetime is unset. Every assertion is sent once, right
+// after it is signed, so a short lifetime costs nothing and stays below the
+// maximum of identity providers that bound exp against their own clock.
+const defaultAssertionLifetime = 2 * time.Minute
 
 // assertionIssuedAtBackdate is how far the assertion's iat lies before the
 // fetch. Some identity providers allow no clock skew and reject an iat later
 // than their own clock; golang.org/x/oauth2/jwt backdates by 10 seconds for
 // the same reason. exp counts from iat, so exp - iat never exceeds the
-// lifetime.
+// lifetime, and a lifetime must be longer than the backdate.
 const assertionIssuedAtBackdate = 10 * time.Second
+
+// maxAssertionLifetime bounds JWTBearerConfig.Lifetime. Identity providers
+// may reject an exp far in the future (RFC 7523, section 3); Google, for one,
+// accepts at most an hour after iat. A leaked assertion can be replayed until
+// it expires.
+const maxAssertionLifetime = time.Hour
 
 // reservedClaims are the claims the SDK sets itself; ExtraClaims must not
 // use them, so a caller cannot break replay protection (jti), the audience
@@ -35,11 +43,14 @@ func (c *JWTBearerConfig) lifetime() time.Duration {
 }
 
 // validateClaims reports configuration errors in the claim inputs: a
-// negative Lifetime and an extra claim named like a claim the SDK sets.
+// Lifetime that is set but not longer than the iat backdate or over the
+// maximum, and an extra claim named like a claim the SDK sets.
 func (c *JWTBearerConfig) validateClaims() error {
 	var errs []error
-	if c.Lifetime < 0 {
-		errs = append(errs, fmt.Errorf("JWTBearerConfig: Lifetime must not be negative, got %s", c.Lifetime))
+	if c.Lifetime != 0 && (c.Lifetime <= assertionIssuedAtBackdate || c.Lifetime > maxAssertionLifetime) {
+		errs = append(errs, fmt.Errorf("JWTBearerConfig: Lifetime must be more than %s and at most %s, got %s; "+
+			"iat lies %s back, so a shorter assertion has expired when it is sent",
+			assertionIssuedAtBackdate, maxAssertionLifetime, c.Lifetime, assertionIssuedAtBackdate))
 	}
 	var reserved []string
 	for name := range c.ExtraClaims {

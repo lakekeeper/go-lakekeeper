@@ -13,7 +13,8 @@ import (
 	"github.com/lakekeeper/go-lakekeeper/pkg/testutil"
 )
 
-// exp is iat plus the lifetime: 5 minutes by default.
+// exp is iat plus the lifetime: 2 minutes by default. A lifetime of 10
+// seconds or less, iat's backdate, or over an hour is a configuration error.
 func TestJWTBearerConfig_Lifetime(t *testing.T) {
 	t.Parallel()
 
@@ -31,36 +32,42 @@ func TestJWTBearerConfig_Lifetime(t *testing.T) {
 		return exp.Sub(iat.Time)
 	}
 
-	t.Run("defaults to 5 minutes", func(t *testing.T) {
+	t.Run("defaults to 2 minutes", func(t *testing.T) {
 		t.Parallel()
 		tokenURL, reqs := testutil.TokenEndpoint(t, time.Hour)
 		cfg := baseJWTBearerConfig(t, newRSAKey(t), tokenURL)
-		assert.Equal(t, 5*time.Minute, assertionLifetime(t, cfg, reqs))
+		assert.Equal(t, 2*time.Minute, assertionLifetime(t, cfg, reqs))
 	})
 
-	t.Run("uses a custom lifetime", func(t *testing.T) {
-		t.Parallel()
-		tokenURL, reqs := testutil.TokenEndpoint(t, time.Hour)
-		cfg := baseJWTBearerConfig(t, newRSAKey(t), tokenURL)
-		cfg.Lifetime = 90 * time.Second
-		assert.Equal(t, 90*time.Second, assertionLifetime(t, cfg, reqs))
-	})
+	for _, lifetime := range []time.Duration{11 * time.Second, 90 * time.Second, time.Hour} {
+		t.Run("uses a custom lifetime of "+lifetime.String(), func(t *testing.T) {
+			t.Parallel()
+			tokenURL, reqs := testutil.TokenEndpoint(t, time.Hour)
+			cfg := baseJWTBearerConfig(t, newRSAKey(t), tokenURL)
+			cfg.Lifetime = lifetime
+			assert.Equal(t, lifetime, assertionLifetime(t, cfg, reqs))
+		})
+	}
 
-	t.Run("rejects a negative lifetime before any request", func(t *testing.T) {
-		t.Parallel()
-		tokenURL, reqs := testutil.TokenEndpoint(t, time.Hour)
-		cfg := baseJWTBearerConfig(t, newRSAKey(t), tokenURL)
-		cfg.Lifetime = -time.Second
+	// iat lies 10 seconds back, so a lifetime of 10 seconds or less gives an
+	// assertion that has expired when it is sent.
+	for _, lifetime := range []time.Duration{-time.Second, time.Second, 10 * time.Second, time.Hour + time.Second} {
+		t.Run("rejects a lifetime of "+lifetime.String()+" before any request", func(t *testing.T) {
+			t.Parallel()
+			tokenURL, reqs := testutil.TokenEndpoint(t, time.Hour)
+			cfg := baseJWTBearerConfig(t, newRSAKey(t), tokenURL)
+			cfg.Lifetime = lifetime
 
-		_, err := cfg.TokenSource(context.Background())
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "Lifetime")
+			_, err := cfg.TokenSource(context.Background())
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "Lifetime must be more than 10s and at most 1h0m0s")
 
-		_, err = core.NewJWTBearerAuthSource(context.Background(), cfg, core.TokenKindAccess)
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "Lifetime")
-		assert.Zero(t, reqs.Len())
-	})
+			_, err = core.NewJWTBearerAuthSource(context.Background(), cfg, core.TokenKindAccess)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "Lifetime")
+			assert.Zero(t, reqs.Len())
+		})
+	}
 }
 
 func TestJWTBearerConfig_ExtraClaims(t *testing.T) {

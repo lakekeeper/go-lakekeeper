@@ -90,7 +90,7 @@ func TestJWTBearerConfig_TokenSource_KeyID(t *testing.T) {
 }
 
 // The assertion's iat is 10 seconds before the fetch, so an identity
-// provider whose clock runs a little behind still accepts it, and exp is 5
+// provider whose clock runs a little behind still accepts it, and exp is 2
 // minutes after iat.
 func TestJWTBearerConfig_TokenSource_Times(t *testing.T) {
 	t.Parallel()
@@ -113,7 +113,7 @@ func TestJWTBearerConfig_TokenSource_Times(t *testing.T) {
 	// iat and exp have whole seconds: allow one second of truncation.
 	assert.WithinRange(t, iat.Time,
 		before.Add(-10*time.Second).Truncate(time.Second), after.Add(-10*time.Second))
-	assert.Equal(t, 5*time.Minute, exp.Sub(iat.Time))
+	assert.Equal(t, 2*time.Minute, exp.Sub(iat.Time))
 }
 
 // Every fetch signs a new assertion with a new jti, and a refresh token in
