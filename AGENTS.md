@@ -42,7 +42,7 @@ Every workflow has a `make` target; use it rather than the raw tool, because the
 - `make test-e2e-versions` — runs the `e2e_versions` lkctl tests against Lakekeeper pinned to the two minors before the Lakekeeper spec release (`api/openapi/spec-releases.yaml`): the oldest supported one, and one outside the supported range. Local only; CI does not run it.
 - `make test-plus` — runs the Lakekeeper+ tests (`e2e_plus`, `integration_plus`) against the public Lakekeeper+ image on the compose stack (profiles `plus` for Cedar, `plus-openfga` for OpenFGA). `LAKEKEEPER__LICENSE__KEY` is passed to the server when set; it is optional for local runs. CI runs the target on `main` with a license.
 - `make spec-breaking-changes` — prints a Markdown report of the breaking changes in each spec between `BASE` (default `origin/main`) and the working tree, via a pinned oasdiff run with `go run`. Paste it into the PR body of a spec bump; CI writes it to the job summary of PRs that change a spec. `make test-spec-breaking-changes` tests it.
-- `make clean` — tears down the compose stack (`down --volumes`), removes `bin/`, the coverage files, `.env`.
+- `make clean` — tears down the compose stack (`down --volumes`), removes `bin/`, `dist/`, the coverage files, `.env`.
 
 `KEEP_STACK=1` leaves the compose stack running after integration/e2e tests, for iterative debugging; tear down with `make clean`.
 
