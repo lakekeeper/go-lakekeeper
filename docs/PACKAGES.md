@@ -173,6 +173,10 @@ client, err := client.NewWithAuthSource(ctx, baseURL, authSource, options...)
 
 // OAuth 2.0 client credentials; fetches the first token.
 client, err := client.NewWithClientCredentials(ctx, baseURL, cfg, options...)
+
+// OAuth 2.0 JWT bearer grant for a service account with a private key;
+// fetches the first token.
+client, err := client.NewWithJWTBearer(ctx, baseURL, jwtCfg, options...)
 ```
 
 `AuthSource.Init` is invoked **once during construction** — no lazy
@@ -184,6 +188,13 @@ have no effect), and fetches the first token through
 `core.NewClientCredentialsAuthSource`, so a wrong token URL or wrong
 credentials fail at construction. It checks the base URL and options
 first. With `WithResource`, the copy's `EndpointParams` carry `resource`.
+
+`NewWithJWTBearer` takes a `*core.JWTBearerConfig`, copies it deeply (the
+signer in `Key` stays shared), and fetches the first token through
+`core.NewJWTBearerAuthSource`, so a wrong token URL or a rejected assertion
+fails at construction. It always sends the access token. With
+`WithResource`, the copy's `Resource` is replaced. See
+[JWT bearer](#jwtbearerconfig--jwt-bearer-login).
 
 `baseURL` is the server root (`https://host`). A trailing `/management/v1`
 (with or without a trailing slash) is trimmed, because the generated client
@@ -507,8 +518,8 @@ Management API client). Transport options in `opts` take precedence:
 | Option | Effect |
 |---|---|
 | `WithUserAgent(ua)` | Override the `User-Agent` header (default: `go-lakekeeper/<version>`) |
-| `WithResource(r)` | `NewWithClientCredentials` sends `r` as the `resource` parameter (RFC 8707 resource indicator) on every token request: the server URL or a token audience URN the identity provider defines. Replaces any `resource` in the config's `EndpointParams`. Empty adds none and leaves a `resource` already in `EndpointParams` (a no-op); any other `r` must be an absolute URI without a fragment or user information, with a host for `http` and `https`, or construction fails. Identity providers without resource indicators ignore it. `New` and `NewWithAuthSource` build no token requests and fail construction on a non-empty `r` |
-| `WithHTTPClient(hc)` | Build on `hc`: its `Transport` (nil → `http.DefaultTransport`) sits under the auth and retry layers; `Timeout`, `CheckRedirect` and `Jar` carry over. `hc` is copied, never mutated. Also used by `WithInitialBootstrap` and by the token requests of `NewWithClientCredentials`, `Jar` and `CheckRedirect` included (a copy with a 30 second `Timeout` if `hc` has none; an `oauth2.HTTPClient` in `ctx` wins); `CatalogV1` uses its transport (see [Catalog helper](#catalog-helper)). For a private CA, `InsecureSkipVerify`, a proxy, or timeouts. `nil` fails construction |
+| `WithResource(r)` | `NewWithClientCredentials` and `NewWithJWTBearer` send `r` as the `resource` parameter (RFC 8707 resource indicator) on every token request: the server URL or a token audience URN the identity provider defines. Replaces any `resource` in the client credentials config's `EndpointParams` or the JWT bearer config's `Resource`. Empty adds none and leaves a `resource` already in `EndpointParams` (a no-op); any other `r` must be an absolute URI without a fragment or user information, with a host for `http` and `https`, or construction fails. Identity providers without resource indicators ignore it. `New` and `NewWithAuthSource` build no token requests and fail construction on a non-empty `r` |
+| `WithHTTPClient(hc)` | Build on `hc`: its `Transport` (nil → `http.DefaultTransport`) sits under the auth and retry layers; `Timeout`, `CheckRedirect` and `Jar` carry over. `hc` is copied, never mutated. Also used by `WithInitialBootstrap` and by the token requests of `NewWithClientCredentials` and `NewWithJWTBearer`, `Jar` included, on a copy that follows no redirects whatever `CheckRedirect` says (with a 30 second `Timeout` if `hc` has none; an `oauth2.HTTPClient` in `ctx` wins); `CatalogV1` uses its transport (see [Catalog helper](#catalog-helper)). For a private CA, `InsecureSkipVerify`, a proxy, or timeouts. `nil` fails construction |
 | `WithoutRetries()` | Disable the retry layer entirely |
 | `WithRetryMax(n)` | Override the maximum retry count |
 | `WithRetryWait(min, max)` | Override the backoff window |
@@ -544,11 +555,11 @@ type AuthSource interface {
 
 | Method | Called | Purpose |
 |---|---|---|
-| `Init` | Once, during construction (`client.NewWithAuthSource` or `client.NewWithClientCredentials`) | One-time check — e.g. that a file is readable; must not start a login |
+| `Init` | Once, during construction (`client.NewWithAuthSource`, `client.NewWithClientCredentials` or `client.NewWithJWTBearer`) | One-time check — e.g. that a file is readable; must not start a login |
 | `Header` | Every request, by `AuthRoundTripper` | Returns the `Authorization` header key+value to inject |
 | `GetToken` | On demand | Returns the raw token that `Header` sends |
 
-Three implementations ship in the package.
+Three implementations ship in the package. Client credentials and [JWT bearer](#jwtbearerconfig--jwt-bearer-login) both build a `TokenSourceAuthSource`.
 
 `Init` checks each implementation during construction: an
 empty access token or an unreadable service-account file surfaces there rather
@@ -618,9 +629,9 @@ construction; `client.NewWithClientCredentials` (and so
 Its `ctx` bounds that first fetch only: later fetches keep the context's
 values (such as an HTTP client set with `oauth2.HTTPClient`) but not its
 deadline or cancellation, so the client keeps working after `ctx` ends.
-Every fetch, the first included, has a timeout: an `*http.Client` set
-with `oauth2.HTTPClient` is used unchanged if it has a `Timeout` and gets a
-30 second one on a copy if not; without one, fetches use a client with a
+Every fetch, the first included, has a timeout and follows no redirects:
+fetches use a copy of an `*http.Client` set with `oauth2.HTTPClient`, with
+a 30 second `Timeout` if it has none; without one, they use a client with a
 30 second timeout.
 `client.NewWithClientCredentials` sets the `WithHTTPClient` client there
 when `ctx` has none. A token source you build yourself has no such default (see
@@ -738,12 +749,38 @@ reads are impossible. Lakekeeper must be configured to trust your
 cluster's OIDC issuer; the auth source sends the raw k8s JWT directly
 without exchanging it through an IdP.
 
+#### `JWTBearerConfig` — JWT bearer login
+
+For a service account that holds a private key instead of a client secret.
+`JWTBearerConfig` ([`pkg/core/jwtbearer.go`](../pkg/core/jwtbearer.go))
+configures the OAuth 2.0 JWT bearer grant (RFC 7523, section 2.1; not
+`private_key_jwt` client authentication, section 2.2): the SDK signs an
+assertion with `Key`, trades it for a token at `TokenURL`, and signs a new
+assertion whenever the token expires. `Key`, `Issuer`, `Subject`, `Audience`
+and `TokenURL` are required; `KeyID`, `Algorithm`, `Lifetime`, `Scopes`,
+`ExtraClaims`, `Resource`, `ClientID`, `ClientSecret` and `AuthStyle` are
+optional.
+[AUTHENTICATION.md](AUTHENTICATION.md#jwt-bearer-service-account-with-a-private-key)
+explains each input, the algorithm default per key type and what the SDK
+sends.
+
+| Function | Use |
+|---|---|
+| `client.NewWithJWTBearer(ctx, baseURL, cfg, opts...)` | A client that sends the access token; fetches the first token at construction |
+| `core.NewJWTBearerAuthSource(ctx, cfg, kind)` | A `TokenSourceAuthSource` for `client.NewWithAuthSource`; `core.TokenKindID` sends the ID token (needs the `openid` scope) |
+| `(*core.JWTBearerConfig).TokenSource(ctx)` | A plain `oauth2.TokenSource` that fetches nothing until used; the entry point for chaining the grant into a later flow such as token exchange |
+| `core.ParsePrivateKeyPEM(pemData)` | A `crypto.Signer` from PKCS#1, SEC 1 or PKCS#8 PEM text; `Key` also takes any other `crypto.Signer`, such as a KMS key |
+
+The umbrella package re-exports the constructor as
+`lakekeeper.NewWithJWTBearer`.
+
 #### Choosing an `AuthSource`
 
 | Scenario | Recommended |
 |---|---|
 | Production service with an OIDC IdP (Keycloak, Dex, …) | `TokenSourceAuthSource` (or `lakekeeper.NewOAuthClientCredentials`) |
 | Short-lived script or manual testing | `AccessTokenAuthSource` (or `lakekeeper.New`) |
+| Service account that holds a private key, not a client secret | `TokenSourceAuthSource` from `core.NewJWTBearerAuthSource` (or `lakekeeper.NewWithJWTBearer`) |
 | Workload running inside Kubernetes | `K8sServiceAccountAuthSource` (or `lakekeeper.NewK8sServiceAccount`) |
 | Custom token logic (refresh token, device flow, …) | Build an `oauth2.TokenSource` and wrap it in `TokenSourceAuthSource`, or implement `AuthSource` directly |
 
@@ -755,6 +792,11 @@ without exchanging it through an IdP.
 | `AuthSourceError` | The error `AuthRoundTripper` returns when the `AuthSource` fails to produce a header; the request was not sent. Detect it with `errors.As`. `Transient()` reports whether asking again may succeed: the token endpoint answered 429 or a 5xx other than 501, or could not be reached for a reason `retryablehttp.DefaultRetryPolicy` retries; not for a missing or expired ID token, rejected credentials, an untrusted certificate, an unsupported URL scheme or a cancelled token source context |
 | `TokenKind`, `TokenKindAccess`, `TokenKindID` | Which token of a token response `TokenSourceAuthSource` sends (see [TokenSourceAuthSource](#tokensourceauthsource--oauth-2-token-sources)) |
 | `NewClientCredentialsAuthSource(ctx, cfg, kind)` | Builds a client-credentials `TokenSourceAuthSource` that sends the token `kind` selects, and fetches its first token. With `TokenKindID`, it refreshes before the ID token's `exp` too |
+| `JWTBearerConfig` | The configuration of the JWT bearer login (see [below](#jwtbearerconfig--jwt-bearer-login)) |
+| `JWTAlgorithm`, `JWTAlgRS256` … `JWTAlgES512` | The nine signing algorithms of `JWTBearerConfig.Algorithm` |
+| `NewJWTBearerAuthSource(ctx, cfg, kind)` | Builds a JWT bearer `TokenSourceAuthSource` that sends the token `kind` selects, and fetches its first token. With `TokenKindID`, it refreshes before the ID token's `exp` too |
+| `ParsePrivateKeyPEM(pemData)` | Turns PKCS#1, SEC 1 or PKCS#8 PEM text of an RSA or EC key into a `crypto.Signer` for `JWTBearerConfig.Key` |
+| `ValidateResource(resource)` | Checks a resource indicator the way `client.WithResource` and `JWTBearerConfig.Resource` need it: an absolute URI without a fragment or user information, with a host for `http` and `https` |
 | `ReuseIDTokenSource(fetch)` | Caches the tokens of an uncached `oauth2.TokenSource`, like `oauth2.ReuseTokenSource`, and refreshes before the ID token's `exp` as well as before the access token's expiry |
 | `RequestOptionFunc`, `WithHeader`, `WithHeaders`, `WithContext`, `WithQueryParams` | Per-request modifiers |
 | `Ptr[T any](v T) *T` | Convenience helper for taking the address of a literal — useful when calling generated setters that expect `*T` |
@@ -1003,11 +1045,13 @@ for use outside tests.
 | `Respond(t, mux, pattern, status, body)` | Registers a canned response and returns a `*RequestLog` |
 | `RequestLog.Last(t)` / `Len()` | The recorded requests as `CapturedRequest` (method, path, query, header, body) |
 | `FailingTokenEndpoint(t, status)` | Starts an OAuth 2.0 token endpoint that fails every request with `status` (4xx or 5xx), with the OAuth error that status carries; returns its URL |
-| `TokenEndpoint(t, lifetime)` | Starts an OAuth 2.0 token endpoint that grants every request with a new Bearer token (`token-1`, `token-2`, …) valid for `lifetime`; returns its URL and a `*TokenRequests`. A lifetime under 10 seconds makes every use fetch a new token |
+| `TokenEndpoint(t, lifetime, opts...)` | Starts an OAuth 2.0 token endpoint that grants every request with a new Bearer token (`token-1`, `token-2`, …) valid for `lifetime`; returns its URL and a `*TokenRequests`. A lifetime under 10 seconds makes every use fetch a new token. `WithTokenRefreshToken(rt)` adds a refresh token to every response, `WithTokenIDToken(f)` an `id_token` that `f(n)` returns for the n-th request |
 | `TokenRequests.Last(t)` / `All()` / `Len()` | The form values (`url.Values`) of the token requests received |
+| `TokenRequests.LastHeader(t)` / `Headers()` | The headers of the token requests received, for checking `Authorization` |
 
-Façade tests live in `package client_test` (an internal test importing
-`testutil` would be an import cycle).
+Façade tests live in `package client_test`, and tests in `pkg/core` that use
+`testutil` in `package core_test` (an internal test importing `testutil`
+would be an import cycle).
 
 `pkg/testutil/jwttest` builds unsigned JWTs (`jwttest.Unsigned(t, claims)`)
 for tests that read ID token claims, and reads a token's `aud` claim

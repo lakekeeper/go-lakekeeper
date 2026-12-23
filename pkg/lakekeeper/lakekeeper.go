@@ -16,10 +16,10 @@
 // What it re-exports:
 //
 //   - Client + constructors (New, NewWithAuthSource,
-//     NewWithClientCredentials) and client Options (WithResource,
-//     WithHTTPClient, …), APIError and WrapAPIError from pkg/client, plus two
-//     convenience constructors of its own (NewOAuthClientCredentials,
-//     NewK8sServiceAccount)
+//     NewWithClientCredentials, NewWithJWTBearer) and client Options
+//     (WithResource, WithHTTPClient, …), APIError and WrapAPIError from
+//     pkg/client, plus two convenience constructors of its own
+//     (NewOAuthClientCredentials, NewK8sServiceAccount)
 //   - CallOption, WithProject and WithBreakGlass, and every façade
 //     …Options type (e.g. ListWarehousesOptions, ListRolesOptions,
 //     GetServerAccessOptions, PredefinedPoliciesOptions)
@@ -194,6 +194,7 @@ var (
 	New                      = client.New
 	NewWithAuthSource        = client.NewWithAuthSource
 	NewWithClientCredentials = client.NewWithClientCredentials
+	NewWithJWTBearer         = client.NewWithJWTBearer
 	WithUserAgent            = client.WithUserAgent
 	WithResource             = client.WithResource
 	WithHTTPClient           = client.WithHTTPClient

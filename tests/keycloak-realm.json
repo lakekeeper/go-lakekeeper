@@ -530,6 +530,27 @@
       ],
       "notBefore": 0,
       "groups": []
+    },
+    {
+      "id": "5b0d8f3e-6c1a-4f4e-9d52-0e7a2c9b4f11",
+      "username": "jwt-bearer-service-account",
+      "emailVerified": true,
+      "enabled": true,
+      "totp": false,
+      "federatedIdentities": [
+        {
+          "identityProvider": "jwt-bearer-test",
+          "userId": "jwt-bearer-sa",
+          "userName": "jwt-bearer-sa"
+        }
+      ],
+      "disableableCredentialTypes": [],
+      "requiredActions": [],
+      "realmRoles": [
+        "default-roles-iceberg"
+      ],
+      "notBefore": 0,
+      "groups": []
     }
   ],
   "scopeMappings": [
@@ -899,6 +920,52 @@
       ],
       "optionalClientScopes": [
         "lakekeeper",
+        "address",
+        "phone",
+        "offline_access",
+        "microprofile-jwt"
+      ]
+    },
+    {
+      "clientId": "lakekeeper-jwt-bearer",
+      "name": "",
+      "description": "Logs in the service account jwt-bearer-service-account with the JWT authorization grant",
+      "surrogateAuthRequired": false,
+      "enabled": true,
+      "alwaysDisplayInConsole": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "jwt-bearer-test-secret",
+      "redirectUris": [],
+      "webOrigins": [],
+      "notBefore": 0,
+      "bearerOnly": false,
+      "consentRequired": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "publicClient": false,
+      "frontchannelLogout": true,
+      "protocol": "openid-connect",
+      "attributes": {
+        "realm_client": "false",
+        "oauth2.jwt.authorization.grant.enabled": "true",
+        "oauth2.jwt.authorization.grant.idp": "jwt-bearer-test",
+        "display.on.consent.screen": "false"
+      },
+      "authenticationFlowBindingOverrides": {},
+      "fullScopeAllowed": true,
+      "nodeReRegistrationTimeout": -1,
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "lakekeeper",
+        "roles",
+        "profile",
+        "basic",
+        "email"
+      ],
+      "optionalClientScopes": [
         "address",
         "phone",
         "offline_access",
@@ -1699,7 +1766,28 @@
   "enabledEventTypes": [],
   "adminEventsEnabled": false,
   "adminEventsDetailsEnabled": false,
-  "identityProviders": [],
+  "identityProviders": [
+    {
+      "alias": "jwt-bearer-test",
+      "displayName": "JWT bearer grant test issuer",
+      "providerId": "jwt-authorization-grant",
+      "enabled": true,
+      "trustEmail": false,
+      "storeToken": false,
+      "addReadTokenRoleOnCreate": false,
+      "authenticateByDefault": false,
+      "linkOnly": false,
+      "hideOnLogin": true,
+      "config": {
+        "issuer": "https://jwt-issuer.example.test",
+        "useJwksUrl": "false",
+        "publicKeySignatureVerifier": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxdp4bpnGCc1kh09/i90WIQtlszQZDbNFx/d/CkddAin9hSO0ZySAQKHZNLXdzIZcxBCI6C7fxxLq9rSWbHzFwFJTtRHI5/cxDMTDOEqpiXSXuysx59bf/0jjoXIvgZBZNRavOVVSszIVG2W6jI14x8o5D9s6J9lJpXkVb+q5HgKaWb+JutBUgcARF6xE+kOEu9f2UblWZkR8RHPmgN3d+tBiEGCe8gMGS92t+mC9tPBywAdQ6/6us2wuEaJZRS/8HZeFqzqifjRUizhnU59dr4a3lRubeTYUjej2UsA7dCulBzaBo6yQ07NJ6j2DpG5uRp0/aEbTiyXDMCaYtUPcUwIDAQAB",
+        "jwtAuthorizationGrantEnabled": "true",
+        "jwtAuthorizationGrantAssertionReuseAllowed": "false",
+        "jwtAuthorizationGrantMaxAllowedAssertionExpiration": "300"
+      }
+    }
+  ],
   "identityProviderMappers": [],
   "components": {
     "org.keycloak.services.clientregistration.policy.ClientRegistrationPolicy": [

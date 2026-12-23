@@ -3,14 +3,14 @@
   "diagram_type": "sequence",
   "meta": {
     "title": "Request lifecycle: one façade call",
-    "output": ".archify/sequence-request-lifecycle-20261211-091037/request-lifecycle.html",
+    "output": ".archify/sequence-request-lifecycle-20261215-090338/request-lifecycle.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:lakekeeper/go-lakekeeper.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "472a107099d1c7403aed8a682d743c60bdc42b0b"
+      "revision": "bb6d2786d5a6a30019f7bbcf9ea36a8160eb8152"
     },
     "legend": {
       "entries": {
@@ -122,8 +122,8 @@
         },
         {
           "path": "pkg/client/client_options.go",
-          "line": 34,
-          "end_line": 42,
+          "line": 32,
+          "end_line": 40,
           "label": "retry settings"
         }
       ]

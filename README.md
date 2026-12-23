@@ -25,8 +25,8 @@ graph LR
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md) — component overview, request lifecycle, bootstrap flow
-- [Package Reference](docs/PACKAGES.md) — every `pkg/` package, including `pkg/core` auth (`TokenSourceAuthSource`, `AccessTokenAuthSource`, `K8sServiceAccountAuthSource`)
-- [Authentication](docs/AUTHENTICATION.md) — choose a flow (OAuth2, static token, k8s) with CLI ↔ SDK side-by-side examples
+- [Package Reference](docs/PACKAGES.md) — every `pkg/` package, including `pkg/core` auth (`TokenSourceAuthSource`, `AccessTokenAuthSource`, `K8sServiceAccountAuthSource`, `JWTBearerConfig`)
+- [Authentication](docs/AUTHENTICATION.md) — choose a flow (OAuth2 client credentials, a service account's signed JWT, static token, k8s) with CLI ↔ SDK side-by-side examples
 - [Authorization](docs/AUTHORIZATION.md) — the permission model and end-to-end grant/revoke workflows
 - [Generated client](docs/GENERATION.md) — what's generated, how to regenerate, why a postprocessor is involved
 - [CLI Reference](docs/CLI.md) — `lkctl` command tree, environment variables, examples

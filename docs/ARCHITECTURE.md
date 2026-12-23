@@ -44,11 +44,11 @@ The diagram uses these terms:
 - **Escape hatch**: the embedded `APIClient`, whose generated services stay
   reachable for operations without a façade.
 - **Auth source**: a `core.AuthSource` that supplies the `Authorization`
-  header: OAuth2 client credentials, a static access token, or a Kubernetes
-  service account token.
+  header: OAuth2 client credentials, a service account's signed JWT (JWT
+  bearer), a static access token, or a Kubernetes service account token.
 - **Identity provider**: the OAuth2 / OpenID Connect server that issues
-  access tokens, for example Keycloak. Only the client credentials auth
-  source fetches tokens from it; the Lakekeeper server validates every
+  access tokens, for example Keycloak. Only the client credentials and JWT
+  bearer logins fetch tokens from it; the Lakekeeper server validates every
   token against it.
 - **`iceberg-go`**: `apache/iceberg-go`, the Apache Iceberg library for
   Go. The client's `CatalogV1` helper returns its REST catalog
@@ -147,8 +147,8 @@ Key points:
   ([`pkg/client/client.go`](../pkg/client/client.go)) and never changes
   per-request.
 - **Auth is per-request.** `AuthSource.Init` runs once during
-  construction (`NewWithAuthSource` or `NewWithClientCredentials`);
-  `AuthSource.Header` is then called by
+  construction (`NewWithAuthSource`, `NewWithClientCredentials` or
+  `NewWithJWTBearer`); `AuthSource.Header` is then called by
   `AuthRoundTripper` on every attempt, including retries. A header the
   caller already set is kept. `TokenSourceAuthSource` defers
   cache and renewal logic to `golang.org/x/oauth2`, so token refresh is
@@ -179,7 +179,7 @@ Key points:
 ## Bootstrap Flow
 
 When `WithInitialBootstrap(true, isOperator, userType)` is passed to
-`NewWithAuthSource` or `NewWithClientCredentials`, the client calls
+`NewWithAuthSource`, `NewWithClientCredentials` or `NewWithJWTBearer`, the client calls
 `Server.BootstrapIfNeeded` during construction: it reads `Server.Info`, and if the server reports
 `bootstrapped: false`, it calls `Server.Bootstrap`. An already bootstrapped
 server is left alone. This happens at most once per client instance (see

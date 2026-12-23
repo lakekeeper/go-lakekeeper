@@ -3,14 +3,14 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "System context: go-lakekeeper",
-    "output": ".archify/architecture-system-context-20261211-091041/system-context.html",
+    "output": ".archify/architecture-system-context-20261216-110218/system-context.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:lakekeeper/go-lakekeeper.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "472a107099d1c7403aed8a682d743c60bdc42b0b"
+      "revision": "d89f4715622474d9503a89086a4bb56410739d9e"
     },
     "legend": {
       "entries": {
@@ -108,7 +108,7 @@
       "pos": [730, 380],
       "size": [150, 64],
       "sources": [
-        { "path": "pkg/core/auth.go", "line": 267, "end_line": 316, "label": "auth source asks its token source for a token" },
+        { "path": "pkg/core/auth.go", "line": 319, "end_line": 368, "label": "auth source asks its token source for a token" },
         { "path": "pkg/client/client.go", "line": 108, "end_line": 144, "label": "NewWithClientCredentials: first token fetch" },
         { "path": "docker-compose.yml", "line": 280, "end_line": 294, "label": "Keycloak in the compose stack" }
       ]
@@ -228,8 +228,8 @@
       "dot": "rose",
       "title": "Authentication",
       "items": [
-        "Three auth sources: OAuth2 client credentials, static access token, Kubernetes service account token",
-        "Only client credentials fetches a token from the identity provider; Lakekeeper validates tokens against it",
+        "Four logins build an auth source: OAuth2 client credentials, JWT bearer for a service account with a private key, static access token, Kubernetes service account token",
+        "Only client credentials and JWT bearer fetch a token from the identity provider; Lakekeeper validates tokens against it",
         "CatalogV1 hands iceberg-go the same auth source, asked for the header on every catalog request"
       ]
     },
