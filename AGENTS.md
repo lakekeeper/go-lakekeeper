@@ -76,7 +76,7 @@ Skills live in `.agents/skills/<name>/SKILL.md`, in a format any agent can read:
 
 - Never edit `pkg/apis/management/v1/` by hand; regenerate it (see Generation).
 - Never edit `CHANGELOG.md` or `.release-please-manifest.json`; release-please maintains them.
-- Never push to `main`; work on a branch and open a pull request. Force-push only your own branch, and only with `--force-with-lease` (as after a rebase of stacked PRs).
+- Never push to `main`; work on a branch and open a pull request. Force-push only a development branch, and only with `--force-with-lease` (as after a rebase of stacked PRs).
 
 ## Commits and branches
 
