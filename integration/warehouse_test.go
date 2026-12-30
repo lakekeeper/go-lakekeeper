@@ -22,14 +22,15 @@ func TestWarehouse_Create_Default(t *testing.T) {
 	t.Parallel()
 	c := sharedClient
 
+	name := randomName("test-wh-default")
 	sp := profile.NewS3Profile(
 		"testacc", "eu-local-1",
 		profile.WithS3Endpoint("http://minio:9000/"),
+		profile.WithS3KeyPrefix(name),
 		profile.WithS3PathStyleAccess(),
 	)
 	sc := credential.NewS3AccessKey("minio-root-user", "minio-root-password")
 
-	name := randomName("test-wh-default")
 	req := managementv1.NewCreateWarehouseRequest(sp, name)
 	req.SetStorageCredential(sc)
 
@@ -55,18 +56,20 @@ func TestWarehouse_Create_Default(t *testing.T) {
 	s3, ok := profile.AsS3(got.GetStorageProfile())
 	require.True(t, ok, "the storage profile must be S3")
 	assert.Equal(t, "testacc", s3.GetBucket())
+	assert.Equal(t, name, s3.GetKeyPrefix())
 	assert.Equal(t, "eu-local-1", s3.GetRegion())
 }
 
-// Not parallel: TestWarehouse_Create_Default also creates a warehouse on the
-// same bucket and prefix in the default project, and the server rejects
-// overlapping storage profiles within a project.
 func TestWarehouse_Create_WithoutProjectUsesDefaultProject(t *testing.T) {
+	t.Parallel()
 	c := sharedClient
-	whID, _ := MustCreateWarehouse(t, c, "")
+	whID, name := MustCreateWarehouse(t, c, "")
 
 	got, err := c.Warehouses.Get(t.Context(), whID)
 	require.NoError(t, err)
+	s3, ok := profile.AsS3(got.GetStorageProfile())
+	require.True(t, ok)
+	assert.Equal(t, name, s3.GetKeyPrefix())
 	assert.Equal(t, defaultProjectID, got.GetProjectId(), "a create without a project must land in the default project")
 }
 
@@ -131,20 +134,27 @@ func TestWarehouse_Create_NewProject(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, p)
 
+	name := randomName("test-wh-project")
 	sp := profile.NewS3Profile(
 		"testacc", "eu-local-1",
 		profile.WithS3Endpoint("http://minio:9000/"),
+		profile.WithS3KeyPrefix(name),
 		profile.WithS3PathStyleAccess(),
 	)
 	sc := credential.NewS3AccessKey("minio-root-user", "minio-root-password")
 
-	req := managementv1.NewCreateWarehouseRequest(sp, "test")
+	req := managementv1.NewCreateWarehouseRequest(sp, name)
 	req.SetStorageCredential(sc)
 
 	wh, err := c.Warehouses.Create(t.Context(), req, client.WithProject(p.GetProjectId()))
 	require.NoError(t, err)
 	require.NotNil(t, wh)
 	assert.Equal(t, p.GetProjectId(), wh.GetProjectId())
+	s3, ok := profile.AsS3(wh.GetStorageProfile())
+	assert.True(t, ok)
+	if ok {
+		assert.Equal(t, name, s3.GetKeyPrefix())
+	}
 
 	t.Cleanup(func() {
 		if err := c.Warehouses.Delete(context.Background(), wh.GetWarehouseId()); err != nil {
