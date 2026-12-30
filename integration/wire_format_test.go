@@ -114,14 +114,16 @@ func TestWireFormat_CredentialVariants(t *testing.T) {
 func TestWireFormat_AccessKeyEndToEnd(t *testing.T) {
 	c := sharedClient
 
+	name := randomName("wire-format-roundtrip")
 	sp := profile.NewS3Profile(
 		"testacc", "eu-local-1",
 		profile.WithS3Endpoint("http://minio:9000/"),
+		profile.WithS3KeyPrefix(name),
 		profile.WithS3PathStyleAccess(),
 	)
 	sc := credential.NewS3AccessKey("minio-root-user", "minio-root-password")
 
-	req := managementv1.NewCreateWarehouseRequest(sp, "wire-format-roundtrip")
+	req := managementv1.NewCreateWarehouseRequest(sp, name)
 	req.SetStorageCredential(sc)
 
 	wh, err := c.Warehouses.Create(t.Context(), req, client.WithProject(defaultProjectID))
@@ -147,6 +149,7 @@ func TestWireFormat_AccessKeyEndToEnd(t *testing.T) {
 
 	assert.Equal(t, "s3", wire["type"])
 	assert.Equal(t, "testacc", wire["bucket"])
+	assert.Equal(t, name, wire["key-prefix"])
 	for _, ghost := range []string{"filesystem", "account-name", "host", "shared-access-key"} {
 		_, ok := wire[ghost]
 		assert.Falsef(t, ok, "sibling-variant field %q leaked into round-tripped StorageProfile: %v", ghost, wire)

@@ -188,6 +188,7 @@ func MustCreateWarehouse(t *testing.T, c *client.Client, projectID string) (stri
 	sp := profile.NewS3Profile(
 		"testacc", "eu-local-1",
 		profile.WithS3Endpoint("http://minio:9000/"),
+		profile.WithS3KeyPrefix(name),
 		profile.WithS3PathStyleAccess(),
 	)
 	sc := credential.NewS3AccessKey("minio-root-user", "minio-root-password")
